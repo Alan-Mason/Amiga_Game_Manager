@@ -49,7 +49,8 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 **The rest**
 - Works with THEGamepad or a keyboard. The buttons on screen have the gamepad's colours.
-- Five Amiga style backgrounds.
+- Four looks: standard, blue, grey and demo. The last three have square boxes and a pixel font from the Amiga scene.
+- Five Amiga style backgrounds for the standard look.
 - Can start by itself when you switch the THEA1200 on.
 - Opens the THEA1200's own Workbench when you want it.
 - Help page and version number on screen, and a log file if something goes wrong.
@@ -72,11 +73,15 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![The page with the views, tabs and types of game](docs/filter.jpg)
 
-**Backgrounds:** dusk, grid, colour bars, plasma and floppy disks. Press F5 to change.
+**Looks:** blue, grey and demo. Press F9, or use the menu.
+
+![The blue, grey and demo looks, each with the carousel and the list](docs/looks.jpg)
+
+**Backgrounds** of the standard look: dusk, grid, colour bars, plasma and floppy disks. Press F5 to change.
 
 ![The five backgrounds](docs/backgrounds.jpg)
 
-*Made with version 0.23 on a PC, with example games and saves. The covers and game pictures belong to their owners and are only here to show how the program looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
+*Made with versions 0.23 and 0.25 on a PC, with example games and saves. The covers and game pictures belong to their owners and are only here to show how the program looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
 
 ## Install it
 

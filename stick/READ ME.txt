@@ -1,4 +1,4 @@
-AMIGA GAME MANAGER 0.24 (test version)
+AMIGA GAME MANAGER 0.25 (test version)
 For the THEA1200. Unofficial, and not connected to the owners of the Amiga or THEA1200 names. Test version: most games are untested. Use a spare USB stick.
 
 Setting up a stick for the first time? See FIRST INSTALL.txt. It also explains how to add a newer WHDLoad.
@@ -26,9 +26,10 @@ KEYS
   F3                  ADF games: which Amiga and Kickstart to use
   F4                  fast or normal speed for this game
   F5                  background: dusk, grid, colour bars, plasma, floppy disks
+  F9                  look: standard, blue, grey, demo
   B or F7             saved games
   HOME or F6          resume the paused game
-  Esc or MENU         menu: help, background, the THEA1200's Workbench, leave
+  Esc or MENU         menu: help, look, background, the THEA1200's Workbench, leave
   F10                 help page with all buttons
   In a game, HOME or the game's own quit key should bring you back to the launcher.
   A WHDLoad game can show a black screen for half a minute or more while it loads. That is normal.
@@ -42,6 +43,13 @@ VIEWS AND FILTERS
   L and R go through the same Show choices without opening the page. The view is remembered. The filters start at All again each time.
   The types come from the first line of each game's .nfo file in Covers, which the two tools below make.
   Games without one are under "Type not known".
+
+LOOKS
+  Press F9, or choose "Change the look" in the menu (MENU or Esc). Your choice is remembered.
+    Standard        round corners, and the five backgrounds of F5
+    Blue, Grey      square boxes, few colours and a pixel font
+    Demo            colour bars, stars and shining letters on black
+  Blue, Grey and Demo have a background of their own, so F5 only works in the standard look.
 
 SAVING WHILE YOU PLAY
   Press HOME in a game. It pauses, and the launcher shows a small picture of it at the top left.
@@ -74,7 +82,7 @@ ADF GAMES
   Does a game not start? Try F3 for another one. WHDLoad games choose their own Kickstart.
   A game that saves on its disk never changes your .adf file. The saved copy is in AGM Data/Saved disks.
   Delete that copy to go back to the original disk.
-  Favourites, the view and the F3, F4 and F5 choices are in AGM Data/my games.txt.
+  Favourites, the view, the look and the F3, F4 and F5 choices are in AGM Data/my games.txt.
 
 SPEED
   Games start in fast mode: WHDLoad games get all the speed the THEA1200 has, floppy games get faster drives.

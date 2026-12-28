@@ -1,0 +1,104 @@
+AMIGA GAME MANAGER 0.23 (test version)
+For the THEA1200. Unofficial, and not connected to the owners of the Amiga or THEA1200 names. Test version: most games are untested. Use a spare USB stick.
+
+Setting up a stick for the first time? See FIRST INSTALL.txt. It also explains how to add a newer WHDLoad.
+
+UPDATING FROM 0.21 OR OLDER
+  Rename the folder Launcher on the stick to AGM Data before you unzip this version. Your saved games and favourites are in it.
+
+GAMES ON SEVERAL DISKS
+  Name the disks alike and they show as one game, for example:
+    Turrican (Disk 1 of 2).adf  and  Turrican (Disk 2 of 2).adf      or      Turrican_Disk1.adf  and  Turrican_Disk2.adf
+  All disks in one .zip works too. If a disk is missing, the launcher borrows it from another version of the same game.
+  The first four disks are in the four drives. Many games find them there and never ask.
+  If a game asks for the next disk, press R on the gamepad once, wait a moment, then carry on as the game says.
+  Each press goes one disk on, and after the last comes disk 1. Don't press HOME for this: that leaves the game.
+  WHDLoad versions of games never ask for disks.
+
+START IT
+  Put only this stick in the THEA1200, open Media Access and pick "Amiga Game Manager".
+  Or use Options > Switch to Workbench mode. To start it at power-on, set Options > Device options > Boot mode to Workbench mode.
+
+KEYS
+  Arrows              choose a game            A or Enter     play
+  Y or F1             favourite, on and off    X or F2        view and filter, see below
+  F8                  next view
+  L / R or Tab        next tab at the top: All, Favourites, WHDLoad, ADF
+  A to Z              jump to a letter         PgUp / PgDn    previous or next letter
+                      On the gamepad: Up / Down in the carousel, Left / Right in the list
+  F3                  ADF games: which Amiga and Kickstart to use
+  F4                  fast or normal speed for this game
+  F5                  background: dusk, grid, colour bars, plasma, floppy disks
+  B or F7             saved games
+  HOME or F6          resume the paused game
+  Esc or MENU         menu: help, background, the THEA1200's Workbench, leave
+  F10                 help page with all buttons
+  In a game, HOME or the game's own quit key should bring you back to the launcher.
+  A WHDLoad game can show a black screen for half a minute or more while it loads. That is normal.
+
+VIEWS AND FILTERS
+  X or F2 opens a page with three lists. Choose with the arrows, then press A or Enter. B or Esc closes it.
+    View            Carousel (large cards in a row), Tiles (24 covers at a time) or List (names, with the cover beside them)
+    Show            All, Favourites, WHDLoad or ADF
+    Type of game    Puzzle, Shooter, Platform and so on, with the number of games. A game can have more than one type.
+  Show and Type work together: ADF and Puzzle gives the puzzle games on floppy. "All types" takes the type filter off.
+  L and R go through the same Show choices without opening the page. The view is remembered. The filters start at All again each time.
+  The types come from the first line of each game's .nfo file in Covers, which the two tools below make.
+  Games without one are under "Type not known".
+
+SAVING WHILE YOU PLAY
+  Press HOME in a game. It pauses, and the launcher shows a small picture of it at the top left.
+    HOME or F6   resumes it.
+    B or F7      shows four slots for the chosen game. Pick an empty one with Left or Right and press A or Enter to save.
+                 In a filled slot, A or Enter resumes that saved game, and Y or F1, pressed twice, saves over it.
+  A paused game that is not in a slot is lost when you start another game, leave the launcher or switch off.
+  Saved games are in AGM Data/Saved games on the stick. Keep the game file's name the same, or they are not found.
+  Try not to pause while a game is loading from disk or saving. A saved game may not work after the game file is replaced.
+
+THE THEA1200'S OWN WORKBENCH
+  To open it:
+    1. In the launcher, press MENU or Esc and choose "Go to the THEA1200's Workbench". The launcher closes.
+    2. In the THEA1200's own menu, choose "Switch to Workbench mode", or "Start Workbench" if you see that instead.
+    3. The first time, wait while the THEA1200 copies its Workbench to the stick. This needs some free space.
+  To go back to the launcher, save your work, close your programs, then do one of these:
+    - Hold the HOME button on the side of the THEA1200 for two seconds and choose "Switch to Carousel mode".
+      Then open Media Access and pick "Amiga Game Manager".
+    - Switch the THEA1200 off and on. If Boot mode is set to Workbench mode, the launcher starts by itself.
+      Otherwise, open Media Access and pick "Amiga Game Manager".
+  Your Workbench is kept in AGM Data/Workbench, with everything you change in it. Don't rename or delete files there.
+  While you use it, Workbench and Media Access may show the game folders as empty. Your games are still on the stick.
+
+ADF GAMES
+  The launcher picks the Amiga for each game and shows it at the top right:
+    Amiga 500, Kickstart 1.3         most games
+    Amiga 500, Kickstart 1.2         if the name has [KS1.2]
+    Amiga 500 Plus, Kickstart 2.04   if the name has [KS2.0] or [KS2.04], or the disk has the newer format
+    Amiga 1200, Kickstart 3.1        if the name has (AGA)
+  Does a game not start? Try F3 for another one. WHDLoad games choose their own Kickstart.
+  A game that saves on its disk never changes your .adf file. The saved copy is in AGM Data/Saved disks.
+  Delete that copy to go back to the original disk.
+  Favourites, the view and the F3, F4 and F5 choices are in AGM Data/my games.txt.
+
+SPEED
+  Games start in fast mode: WHDLoad games get all the speed the THEA1200 has, floppy games get faster drives.
+  In fast mode the drives are silent. For the sound of a real drive, use normal speed.
+  Does a game stutter, run too fast or not load? Choose it and press F4 for normal speed. That is remembered.
+  To give every game normal speed, add this line to AGM Data/my games.txt:   normal *
+  Games that the WHDLoad package lists with a speed of their own keep it.
+
+COVERS, DATES AND DESCRIPTIONS
+  Amiga Game Manager Companion, the program for Windows and Mac, fetches a cover, release date and short description
+  for each game from the LaunchBox Games Database (gamesdb.launchbox-app.com) and puts them in the folder Covers.
+  Without it: put the stick in a Windows PC and double-click "Get covers and details.bat" at the top of the stick.
+
+  To use your own instead, for a game called Lemmings_v1.0.lha:
+  Lemmings_v1.0.jpg (or .png) is the cover. Put it next to the game or in Covers.
+  Lemmings_v1.0.nfo is a text file: line 1 shows under the name, the rest is the description.
+  For the type filter, end line 1 with the type, for example:   1991  ·  Psygnosis  ·  Puzzle
+  For an ADF game, leave the disk number out: Turrican.jpg for Turrican (Disk 1 of 2).adf.
+  Games without a picture get a plain card with their name.
+
+IF IT GOES WRONG
+  Nothing is written to the THEA1200 itself. Switch it off, take the stick out, and it is as it was.
+  The file AGM Data/log.txt on the stick says what happened. Its first lines give the version number,
+  which is also in the menu (MENU or Esc), on the help page (F10) and on the start screen.

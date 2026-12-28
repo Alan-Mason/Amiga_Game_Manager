@@ -1,0 +1,2 @@
+Put floppy disk games (.adf) here. Folders inside this one are fine.
+Name the disks of one game alike: Turrican (Disk 1 of 2).adf and Turrican (Disk 2 of 2).adf show as one game.

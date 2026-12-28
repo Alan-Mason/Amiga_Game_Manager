@@ -1,0 +1,1 @@
+Put WHDLoad games (.lha) here. Folders inside this one are fine.

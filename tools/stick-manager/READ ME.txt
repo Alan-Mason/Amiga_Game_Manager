@@ -1,0 +1,48 @@
+AMIGA GAME MANAGER COMPANION 0.11 (test version)
+Choose Amiga games from folders on your computer and copy them to the USB stick for Amiga Game Manager on THEA1200.
+It was called Game Launcher Stick Manager before. Your settings carry over.
+
+START IT
+  Windows: run "Amiga Game Manager Companion Setup", then start it from the Start menu. Remove it in Settings > Apps.
+    From the zip: unzip, then double-click "Amiga Game Manager Companion.exe". That needs no installing.
+    If Windows says it protected your PC, choose "More info", then "Run anyway". It says so because
+    the program is not signed.
+  Mac (macOS 13 or later): open the .dmg file, drag the program to Applications and start it there.
+    The Mac will block it the first time, because the program is not signed by Apple. Open System Settings >
+    Privacy & Security, scroll down and choose "Open Anyway".
+  The window is a page in your browser. It only works on this computer.
+  It uses the internet only for covers, "Get game types and pictures", and the pictures of a game you click.
+
+USE IT
+  1. Choose stick: pick your USB stick.
+  2. Add folder: pick the folders with your games. Folders inside them are searched too.
+     Windows shows only folders in that window, not the games in them. The box at the top lists every folder that is searched, with the number of games found in it.
+  3. Use the filters, and tick the games you want. Shift-click ticks all games in between.
+     Click a game's name to see its pictures and description on the right. Click the
+     picture to see it larger. "Get game types and pictures" fetches the
+     LaunchBox Games Database for that, about 110 MB. Pictures are fetched when you click a game, and kept.
+  4. Copy to stick. WHDLoad games go in the folder WHDLoad, floppy games in ADF, with all their disks.
+     With "Get covers and descriptions too" ticked, a cover, date and description for those games follow.
+  5. Get covers: adds a cover, date and description for every game on the stick that has none, also for games
+     that you put there yourself. They come from the LaunchBox Games Database. It uses the same download.
+  6. Eject the stick before you take it out.
+
+GOOD TO KNOW
+  - The list of games is remembered. When you start the program it shows at once, and your folders are checked for
+    changes in the meantime.
+  - Your game folders are only read. On the stick, nothing is replaced or deleted.
+  - The tabs WHDLoad and ADF show what you can copy. "On your stick" shows what is there already.
+    That compares file names and sizes, so a renamed file or another version counts as a different game.
+    "Not in your folders": the game is on the stick, but in none of your folders.
+  - Finds .lha, .adf, and .zip with the .adf inside: what Amiga Game Manager can play.
+  - The filters go by the file names, such as "Game_v1.0_AGA_NTSC.lha" or "Game (1992)(Maker)(AGA)(De)[cr].zip".
+    A game whose name says nothing about its language counts as English.
+  - "Show only" with two ticks shows games with either. NTSC narrows that down further.
+  - Hold the mouse over a filter or a game to see more about it.
+  - A disk that is missing from one version is taken from another version of the same game, as Amiga Game Manager does.
+  - Close the page and the program stops by itself after a minute.
+
+Copyright (C) 2026 Alan-Mason. Free software under the GNU General Public License, version 3, with no warranty: see
+LICENSE.txt. The source is at https://github.com/Alan-Mason/Amiga_Game_Manager
+This is an unofficial project, not connected to Amiga Corporation, Retro Games Ltd or LaunchBox. Amiga, A1200 and
+THEA1200 are trademarks of their owners.

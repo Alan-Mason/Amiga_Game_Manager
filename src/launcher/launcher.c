@@ -1,0 +1,1599 @@
+/* Amiga Game Manager, a game launcher for the THEA1200: shows WHDLoad (.lha) and floppy (.adf) games from the USB stick and starts them. */
+#define _GNU_SOURCE
+#include <SDL.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <glob.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <sched.h>
+#include <sys/mount.h>
+#include <sys/prctl.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
+#include <linux/capability.h>
+#include <unistd.h>
+#define STB_IMAGE_IMPLEMENTATION
+#define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
+#include "stb_image.h"
+#define STB_TRUETYPE_IMPLEMENTATION
+#include "stb_truetype.h"
+#ifndef VERSION
+#define VERSION "test"                                       /* build.sh gives the number from the file VERSION */
+#endif
+
+enum { W = 1280, H = 720, CW = 330, CH = 430, MAXG = 8000, KEEP = 9, DISKS = 20, AX = 12, AW = CW - 2 * AX, AH = 352, ROUND = 18, SLOTS = 4, TW = 140, TH = 105 };   /* a card is CW x CH; the cover on it is AW x AH, at AX, AX */
+enum { ALL, FAVOURITES, WHDLOAD, ADF, FILTERS };
+enum { ROW, TILES, LIST, VIEWS };                            /* the ways to look at the games */
+enum { COLS = 8, TILEW = 128, TILEH = 147, PITCHX = 147, PITCHY = 164, TILETOP = 116, TILEROWS = 3, LINES = 13, LINEH = 39, LISTTOP = 120 };
+#define PICK 0xffc2410c                                       /* the orange of whatever is chosen, on every page */
+enum { ANY = -1, UNKNOWN = -2, KINDS = 64 };                 /* the filter for the type of game: these, or a place in kinds */
+/* the Amigas a floppy game can run on. Kickstarts without a path come from THEA1200/Kickstarts on the stick. */
+enum { A500, A500PLUS, A1200, A500OLD, MACHINES };
+static const struct { const char *key, *label, *rom, *cfg; } machines[MACHINES] = {
+    { "a500", "Amiga 500, Kickstart 1.3", "/usr/share/amiberry/kickstarts/kick34005.A500", "chipset=ecs_agnus\nchipmem_size=1\nbogomem_size=2\ncpu_model=68000\n" },
+    { "a500plus", "Amiga 500 Plus, Kickstart 2.04", "kick37175.A500", "chipset=ecs\nchipmem_size=2\nbogomem_size=0\ncpu_model=68000\n" },
+    { "a1200", "Amiga 1200, Kickstart 3.1", "/usr/share/amiberry/kickstarts/kick40068.A1200", "chipset=aga\nchipmem_size=4\nbogomem_size=0\ncpu_model=68020\n" },
+    { "a500old", "Amiga 500, Kickstart 1.2", "kick33180.A500", "chipset=ecs_agnus\nchipmem_size=1\nbogomem_size=2\ncpu_model=68000\n" } };
+enum { AUTO, NORMAL, FAST };
+
+typedef struct {
+    char *path, *file, *name, *cover, *nfo, *info, *about; /* file: name without .lha; info and about: from the .nfo */
+    uint32_t *pic, *tile;                      /* CW x CH and TILEW x TILEH, made when near the selection */
+    uint64_t kinds;                            /* types of game, like Puzzle: one bit for each place in kinds */
+    int saves;                                 /* one bit for each filled place */
+    int type, fav, speed, seen;                    /* type: WHDLOAD or ADF; speed: AUTO unless the player chose */
+    /* the rest is for ADF. sure: the machine comes from the name or the player; stem: name before the disk number; total: 2 in "1 of 2" */
+    int machine, sure, ndisks, total; char *stem;
+    char *disk[DISKS]; int num[DISKS], in[DISKS]; unsigned sum[DISKS];      /* in: which .adf of a .zip; sum: the disk as it was before playing */
+} Game;
+typedef struct { char *file, *name; const char *entry, *end; } Db;
+
+static Game *all[MAXG]; static int nall;       /* everything on the stick */
+static Game *games[MAXG]; static int ngames, filter, kind = ANY;   /* what the filter lets through */
+static char *kinds[KINDS]; static int nkinds, nread;     /* the types found so far; how many games had their .nfo read */
+static Db *db; static int ndb; static char *dbtext;
+static const char *here = "/tmp/whdcar", *mnt = "/tmp/mnt";
+static char whd[600];                          /* .../THEA1200 on the stick */
+static char msg[200]; static uint32_t msg_until;
+enum { DUSK, GRID, COPPER, PLASMA, DISKETTES, THEMES };
+static const char *const themes[THEMES] = { "dusk", "grid", "copper", "plasma", "disks" }; static int theme;     /* the background */
+static const char *const views[VIEWS] = { "carousel", "tiles", "list" }; static int view;
+/* A game that was left with HOME. The emulator wrote its state to the folder snap, and can go on from there. */
+static const char *snap = "/tmp/amiberry"; static Game *paused; static int kept; static uint32_t pausedpic[TW * TH];      /* kept: it is saved on the stick too */
+static int page, panel, slot; static uint32_t slotpic[SLOTS][TW * TH];         /* the row of saved games */
+static uint32_t *px, *back; static int details;       /* details: some game has a description */
+
+static void lg(const char *f, ...) {
+    va_list a; va_start(a, f); printf("%.1f ", SDL_GetTicks() / 1000.0); vprintf(f, a); puts(""); fflush(stdout); va_end(a);
+}
+static char *fmt(const char *f, ...) {
+    char *s; va_list a; va_start(a, f); if (vasprintf(&s, f, a) < 0) abort(); va_end(a); return s;
+}
+static void tell(const char *f, ...) {
+    va_list a; va_start(a, f); vsnprintf(msg, sizeof msg, f, a); va_end(a); msg_until = SDL_GetTicks() + 6000; lg("message: %s", msg);
+}
+static char *readfile(const char *p, long max, long *len) {
+    FILE *f = fopen(p, "rb"); if (!f) return 0;
+    fseek(f, 0, SEEK_END); long n = ftell(f); rewind(f); if (n > max) n = max;
+    char *b = malloc(n + 1); n = fread(b, 1, n, f); b[n] = 0; fclose(f); if (len) *len = n; return b;
+}
+
+/* ---------- the WHDLoad package's list of games ---------- */
+static char *tagval(const char *a, const char *end, const char *tag) {
+    char t[40]; int n = snprintf(t, sizeof t, "<%s>", tag);
+    const char *s = memmem(a, end - a, t, n); if (!s) return 0; s += n;
+    const char *e = memchr(s, '<', end - s); if (!e) return 0;
+    char *o = malloc(e - s + 1), *q = o;
+    static const char *ent[][2] = {{"&amp;","&"},{"&lt;","<"},{"&gt;",">"},{"&apos;","'"},{"&#39;","'"},{"&quot;","\""}};
+    while (s < e) {
+        unsigned i = 0;
+        if (*s == '&') for (; i < 6; i++) if (!strncmp(s, ent[i][0], strlen(ent[i][0]))) { *q++ = *ent[i][1]; s += strlen(ent[i][0]); break; }
+        if (*s != '&' && i == 0) *q++ = *s++; else if (i == 6) *q++ = *s++;
+    }
+    *q = 0;
+    while (q > o && isspace((unsigned char)q[-1])) *--q = 0;
+    s = o; while (isspace((unsigned char)*s)) s++;
+    memmove(o, s, strlen(s) + 1); return o;
+}
+static int dbcmp(const void *a, const void *b) { return strcasecmp(((Db *)a)->file, ((Db *)b)->file); }
+static void load_db(void) {
+    char *p = fmt("%s/whdboot/game-data/whdload_db.xml", whd); long n = 0;
+    dbtext = readfile(p, 64 << 20, &n); free(p); if (!dbtext) { lg("no game list"); return; }
+    db = malloc(sizeof *db * 20000);
+    for (char *s = dbtext; ndb < 20000 && (s = strstr(s, "<game filename=\"")); ) {
+        s += 16; char *q = strchr(s, '"'), *e = strstr(s, "</game>"); if (!q || !e) break;
+        char *t = fmt("<f>%.*s<", (int)(q - s), s);
+        db[ndb].file = tagval(t, t + strlen(t), "f"); free(t);
+        db[ndb].name = tagval(q, e, "name"); db[ndb].entry = q; db[ndb].end = e;
+        if (db[ndb].file) ndb++;
+        s = e;
+    }
+    qsort(db, ndb, sizeof *db, dbcmp); lg("game list: %d entries", ndb);
+}
+static Db *find_db(char *file) { Db k = { file }; return ndb ? bsearch(&k, db, ndb, sizeof k, dbcmp) : 0; }
+
+static char *hw(const Db *b, const char *key) {              /* one KEY=value line of the game list */
+    if (!b) return 0;
+    char k[40]; int n = snprintf(k, sizeof k, "%s=", key);
+    for (const char *s = b->entry; (s = memmem(s, b->end - s, k, n)); s += n)
+        if (isspace((unsigned char)s[-1])) { s += n; return strndup(s, strcspn(s, "\r\n <")); }
+    return 0;
+}
+static int is(char *v, const char *want) { int r = v && !strcasecmp(v, want); free(v); return r; }
+
+/* ---------- finding the games ---------- */
+static char *pretty(const char *f) {                       /* AlienBreed2_v1.2_AGA -> Alien Breed 2 */
+    char *o = malloc(strlen(f) * 2 + 1), *q = o;
+    for (const char *s = f; *s; s++) {
+        if (*s == '_' && (s[1] == 'v' || s[1] == 'V') && isdigit((unsigned char)s[2])) break;
+        if (*s == '_') { *q++ = ' '; continue; }
+        if (s > f && isalnum((unsigned char)s[-1]) && ((isupper((unsigned char)*s) && islower((unsigned char)s[-1])) ||
+            (isdigit((unsigned char)*s) && !isdigit((unsigned char)s[-1])))) *q++ = ' ';
+        *q++ = *s;
+    }
+    *q = 0; return o;
+}
+typedef struct { char **name; int n; const char *dir; } Names;  /* a folder's file names, read once: asking the stick for each is slow */
+static int scmp(const void *a, const void *b) { return strcasecmp(*(char **)a, *(char **)b); }
+static Names names(const char *dir) {
+    Names l = { 0, 0, dir }; int room = 0; DIR *d = opendir(dir); if (!d) return l;
+    for (struct dirent *e; (e = readdir(d)); ) {
+        if (*e->d_name == '.') continue;
+        if (l.n == room) l.name = realloc(l.name, (room = room * 2 + 64) * sizeof *l.name);
+        l.name[l.n++] = strdup(e->d_name);
+    }
+    closedir(d); if (l.n) qsort(l.name, l.n, sizeof *l.name, scmp); return l;
+}
+static void names_free(Names *l) { while (l->n) free(l->name[--l->n]); free(l->name); }
+static char *beside(const Names *l, const char *file, const char *const *ext) {      /* capitals don't matter */
+    for (; l->n && *ext; ext++) {
+        char *p = fmt("%s%s", file, *ext), **q = bsearch(&p, l->name, l->n, sizeof *l->name, scmp); free(p);
+        if (q) return fmt("%s/%s", l->dir, *q);
+    }
+    return 0;
+}
+/* The types that the LaunchBox database uses. A type is the last part of an .nfo's first line; parts can be missing, so these tell a type from a maker. */
+static const char *const known[] = { "Action", "Adventure", "Beat 'em Up", "Board Game", "Casino", "Compilation", "Construction and Management Simulation", "Education", "Fighting", "Flight Simulator", "Horror", "Life Simulation", "MMO", "Music", "Party", "Pinball", "Platform", "Puzzle", "Quiz", "Racing", "Role-Playing", "Sandbox", "Shooter", "Sports", "Stealth", "Strategy", "Vehicle Simulation", "Visual Novel", 0 };
+static int kind_of(const char *s, int n, int sure) {          /* the place in kinds, or -1. sure: take a word that is not in the list too */
+    const char *name = 0; for (int i = 0; known[i] && !name; i++) if ((int)strlen(known[i]) == n && !strncasecmp(known[i], s, n)) name = known[i];
+    if (!n || (!name && !sure)) return -1;
+    for (int i = 0; i < nkinds; i++) if ((int)strlen(kinds[i]) == n && !strncasecmp(kinds[i], s, n)) return i;
+    if (nkinds == KINDS) return -1;
+    kinds[nkinds] = name ? strdup(name) : strndup(s, n); return nkinds++;
+}
+static void find_kinds(Game *g) {                          /* "date  \u00b7  maker  \u00b7  Action, Puzzle" */
+    static const char dot[] = "\xc2\xb7"; const char *s = g->info, *q; int parts = 1; if (!s) return;
+    while ((q = strstr(s, dot))) { s = q + 2; parts++; }
+    for (; *s; s += *s == ',') { s += strspn(s, " "); int n = strcspn(s, ","), l = n; while (l && s[l - 1] == ' ') l--; int k = kind_of(s, l, parts > 2); if (k >= 0) g->kinds |= 1ull << k; s += n; }
+}
+static void note(Game *g, char *s) {                       /* line 1: year, maker, kind; the rest: what the game is about */
+    if (!s) return;
+    if (!strncmp(s, "\xef\xbb\xbf", 3)) s += 3;
+    g->info = s; s += strcspn(s, "\r\n"); int more = *s; *s = 0; find_kinds(g); if (!more) return;
+    s++; while (isspace((unsigned char)*s)) s++;
+    if (*s) g->about = s;
+    for (; *s; s++) if (*s == '\r' || *s == '\n' || *s == '\t') *s = ' ';
+}
+/* "Turrican (Disk 1 of 2)[cr]" is disk 1 of "Turrican[cr]". Gives the disk number, or 0. "Get covers and details" has the same rule. */
+static int disk_part(const char *f, char *base, int *stem, int *total) {   /* stem: length of the part before the disk tag */
+    static const char sep[] = " _.-"; *stem = *total = 0;
+    for (const char *s = f; *s; s++) {
+        if (strncasecmp(s, "disk", 4) && strncasecmp(s, "disc", 4) && strncasecmp(s, "dsk", 3)) continue;
+        if (s > f && isalpha((unsigned char)s[-1]) && !(islower((unsigned char)s[-1]) && *s == 'D' && islower((unsigned char)s[1]))) continue;
+        const char *e = s + (tolower((unsigned char)s[1]) == 's' ? 3 : 4), *a = s; int n = 0; e += strspn(e, sep);
+        if (isdigit((unsigned char)*e)) { for (int i = 0; i < 2 && isdigit((unsigned char)*e); i++) n = n * 10 + *e++ - '0'; if (isdigit((unsigned char)*e)) continue; }
+        else if (strchr("abcdefABCDEF", *e) && *e && !isalnum((unsigned char)e[1])) n = tolower((unsigned char)*e++) - 'a' + 1;
+        if (!n) continue;
+        const char *o = e + strspn(e, " "); if (!strncasecmp(o, "of", 2)) { o += 2; o += strspn(o, " "); if (isdigit((unsigned char)*o)) { e = o + strspn(o, "0123456789"); *total = atoi(o); } }
+        if (*e == ')' || *e == ']') e++;
+        while (*e == '(' && strchr(e, ')')) e = strchr(e, ')') + 1;          /* "(Data)" and the like name the disk, not the game */
+        if (a > f && (a[-1] == '(' || a[-1] == '[')) a--;
+        while (a > f && strchr(sep, a[-1])) a--;
+        if (a == f) return 0;
+        sprintf(base, "%.*s%s", (int)(a - f), f, e); *stem = a - f; return n;
+    }
+    return 0;
+}
+/* What the name says about the Amiga it needs: "(AGA)", "[KS1.2]" and so on. "[f AGA]" is a game mended to work on AGA too, so it says nothing. */
+static int machine_of(const char *name, const char *dir, int *sure) {
+    static const struct { const char *tag; int m; } tags[] = { { "[KS1.2", A500OLD }, { "[KS1.3", A500 }, { "[KS2", A500PLUS }, { "[KS3", A1200 },
+        { "(A1200", A1200 }, { "(A4000", A1200 }, { "(A500+", A500PLUS }, { "(A600", A500PLUS } };
+    *sure = 1;
+    for (int i = 0; i < 8; i++) if (strcasestr(name, tags[i].tag)) return tags[i].m;
+    for (const char *s = name; (s = strstr(s, "AGA")); s += 3) if (!((s - name >= 3 && !strncmp(s - 3, "[f ", 3)) || isalpha((unsigned char)s[3]))) return A1200;
+    if (strstr(dir, "AGA")) return A1200;
+    *sure = 0; return A500;
+}
+static void add_disk(const char *dir, char *path, const char *f, int from) {   /* from: the first game of this folder */
+    char *stem = strndup(f, strlen(f) - 4), *base = strdup(stem); int pre, total, n = disk_part(stem, base, &pre, &total); Game *g = 0;
+    if (n) for (int i = from; i < nall && !g; i++) if (all[i]->type == ADF && all[i]->num[0] && !strcasecmp(all[i]->file, base)) {
+        g = all[i]; for (int k = 0; k < g->ndisks; k++) if (g->num[k] == n) { g = 0; break; }
+    }
+    if (!g) {
+        g = calloc(1, sizeof *g); g->type = ADF; g->path = path; g->file = base; g->total = total; g->machine = machine_of(base, dir, &g->sure);
+        if (n) g->stem = strndup(stem, pre);
+        char *t = strdup(base); int l = strcspn(t, "(["); if (l) t[l] = 0;
+        for (l = strlen(t); l && strchr(" _-", t[l - 1]); ) t[--l] = 0;
+        if (strchr(t, ' ')) { for (char *c = t; *c; c++) if (*c == '_') *c = ' '; g->name = t; } else { g->name = pretty(t); free(t); }
+        all[nall++] = g;
+    } else free(base);
+    free(stem); if (g->ndisks == DISKS) return;
+    int k = g->ndisks++; for (; k && g->num[k - 1] > n; k--) { g->num[k] = g->num[k - 1]; g->disk[k] = g->disk[k - 1]; }
+    g->num[k] = n; g->disk[k] = path;
+}
+/* Collections often keep only the disks that differ: "(Disk 1 of 2)[t]" goes with a plain "(Disk 2 of 2)". So take a missing disk from a set
+   that is alike up to the disk number, and leave out sets that have no first disk of their own. */
+static int stemcmp(const void *a, const void *b) { return strcasecmp((*(Game **)a)->stem, (*(Game **)b)->stem); }
+static void complete_sets(int from) {
+    Game **v = malloc((nall - from + 1) * sizeof *v); int n = 0;
+    for (int i = from; i < nall; i++) if (all[i]->stem) v[n++] = all[i];
+    qsort(v, n, sizeof *v, stemcmp);
+    for (int a = 0, b; a < n; a = b) {
+        int first = 0; for (b = a; b < n && !strcasecmp(v[b]->stem, v[a]->stem); b++) first |= v[b]->num[0] == 1;
+        for (int i = a; i < b; i++) if (v[i]->num[0] == 1) for (int d = 2; d <= v[i]->total && d <= DISKS; d++) {
+            Game *g = v[i]; int k = 0; while (k < g->ndisks && g->num[k] < d) k++;
+            if (k < g->ndisks && g->num[k] == d) continue;
+            char *found = 0; for (int j = a; j < b && !found; j++) for (int q = 0; q < v[j]->ndisks; q++) if (v[j]->num[q] == d) { found = v[j]->disk[q]; break; }
+            if (!found || g->ndisks == DISKS) continue;
+            for (int q = g->ndisks++; q > k; q--) { g->num[q] = g->num[q - 1]; g->disk[q] = g->disk[q - 1]; }
+            g->num[k] = d; g->disk[k] = found;
+        }
+        if (first) for (int i = a; i < b; i++) if (v[i]->num[0] != 1) v[i]->type = -1;
+    }
+    for (int i = 0; i < n; i++) { free(v[i]->stem); v[i]->stem = 0; }        /* this folder is done: the one around it must not mix with it */
+    free(v); n = from; for (int i = from; i < nall; i++) if (all[i]->type != -1) all[n++] = all[i];
+    nall = n;
+}
+static void scan(const char *dir, const Names *covers, int depth, int zips) {     /* zips: a .zip here holds a floppy */
+    static const char *const pics[] = { ".jpg", ".png", ".jpeg", 0 }, *const nfo[] = { ".nfo", 0 };
+    Names l = names(dir); int from = nall;
+    for (int k = 0; k < l.n && nall < MAXG; k++) {
+        const char *f = l.name[k]; char *p = fmt("%s/%s", dir, f); struct stat st; int n = strlen(f);
+        if (n > 4 && !strcasecmp(f + n - 4, ".lha")) {
+            Game *g = calloc(1, sizeof *g); g->type = WHDLOAD; g->path = p; g->file = strndup(f, n - 4);
+            Db *b = find_db(g->file);
+            g->name = b && b->name && *b->name ? strdup(b->name) : pretty(g->file);
+            all[nall++] = g; continue;
+        }
+        if (n > 4 && (!strcasecmp(f + n - 4, ".adf") || (zips && !strcasecmp(f + n - 4, ".zip")))) { add_disk(dir, p, f, from); continue; }
+        const char *dot = strrchr(f, '.');                       /* files have an ending, so only the rest needs a look */
+        if (depth && (!dot || strlen(dot) > 5 || isdigit((unsigned char)dot[1]) || strchr(dot, ' ')) && !stat(p, &st) && S_ISDIR(st.st_mode)) scan(p, covers, depth - 1, zips || !strcasecmp(f, "ADF"));
+        free(p);
+    }
+    complete_sets(from);
+    for (int k = from; k < nall; k++) {
+        Game *g = all[k]; if (g->seen) continue;
+        g->seen = 1;
+        if (!(g->cover = beside(&l, g->file, pics)) && !(g->cover = beside(covers, g->file, pics))) g->cover = beside(covers, g->name, pics);
+        if (!(g->nfo = beside(&l, g->file, nfo))) g->nfo = beside(covers, g->file, nfo);
+        if (g->nfo) details = 1;                                 /* read when the game comes near */
+    }
+    names_free(&l);
+}
+static int gcmp(const void *a, const void *b) { return strcasecmp((*(Game **)a)->name, (*(Game **)b)->name); }
+static void read_note(Game *g) { if (g->nfo && !g->info) note(g, readfile(g->nfo, 4000, 0)); }
+/* The type filter needs the .nfo of every game. They are read a few at a time while the launcher is waiting, and the rest when the filter opens. */
+static int read_notes(unsigned ms) { uint32_t t = SDL_GetTicks(); while (nread < nall && (!ms || SDL_GetTicks() - t < ms)) read_note(all[nread++]); return nread < nall; }
+static void find_games(void) {
+    static const char *const dirs[] = { "WHDLoad", "ADF", "Games", "Demos", "Programs" };
+    for (int u = 0; u < 4 && !*whd; u++) {
+        snprintf(whd, sizeof whd, "%s/usb%d/THEA1200", mnt, u);
+        char *p = fmt("%s/whdboot/boot-data.zip", whd); if (access(p, R_OK)) *whd = 0; free(p);
+    }
+    load_db();
+    for (int u = 0; u < 4; u++) {
+        char *c = fmt("%s/usb%d/Covers", mnt, u); Names covers = names(c);
+        for (int i = 0; i < 5; i++) { char *p = fmt("%s/usb%d/%s", mnt, u, dirs[i]); scan(p, &covers, 3, i == 1); free(p); }
+        names_free(&covers); free(c);
+    }
+    qsort(all, nall, sizeof *all, gcmp); int n = 0; for (int i = 0; i < nall; i++) n += all[i]->type == ADF;
+    lg("%d games, %d of them on floppy, package: %s", nall, n, *whd ? whd : "missing");
+}
+
+/* ---------- what the player chose: kept in a text file on the stick ---------- */
+static char *own_file(const char *name, int mode) {          /* in the folder AGM Data on the stick */
+    for (int u = 0; u < 4; u++) { char *d = fmt("%s/usb%d/AGM Data", mnt, u); int ok = !access(d, mode); char *p = ok ? fmt("%s/%s", d, name) : 0; free(d); if (p) return p; }
+    return 0;
+}
+static void load_choices(void) {
+    char *p = own_file("my games.txt", R_OK), *t = p ? readfile(p, 1 << 20, 0) : 0; free(p); if (!t) return;
+    for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) {
+        char *n = strchr(l, ' '); if (!n) continue;
+        *n++ = 0;
+        if (!strcmp(n, "*")) for (int i = 0; i < THEMES; i++) if (!strcmp(l, themes[i])) theme = i;
+        if (!strcmp(n, "*")) for (int i = 0; i < VIEWS; i++) if (!strcmp(l, views[i])) view = i;
+        for (int i = 0; i < nall; i++) if (!strcasecmp(all[i]->file, n) || (!strcmp(n, "*") && !all[i]->speed)) {     /* "normal *": all games, for the speed only */
+            if (!strcmp(l, "normal")) all[i]->speed = NORMAL; else if (!strcmp(l, "fast")) all[i]->speed = FAST;
+            else if (!strcmp(n, "*")) continue;
+            else if (!strcmp(l, "favourite")) all[i]->fav = 1;
+            else for (int m = 0; m < MACHINES; m++) if (!strcmp(l, machines[m].key)) { all[i]->machine = m; all[i]->sure = 1; }
+        }
+    }
+    free(t);
+}
+/* Changes one line and leaves the others alone, so games that are not on the stick today keep theirs. */
+static int save_choice(const char *drop, const char *add, const char *file) {        /* drop: the words that go, like "|fast|normal|" */
+    char *p = own_file("my games.txt", W_OK); if (!p) return 0;
+    char *t = readfile(p, 1 << 20, 0), *tmp = fmt("%s.new", p); FILE *f = fopen(tmp, "wb"); int ok = f != 0;
+    if (f) {
+        if (t) for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) {
+            char *n = strchr(l, ' '), *w = n ? fmt("|%.*s|", (int)(n - l), l) : 0; int gone = n && !strcasecmp(n + 1, file) && strstr(drop, w); free(w);
+            if (gone) continue;
+            fprintf(f, "%s\r\n", l);
+        }
+        if (add) fprintf(f, "%s %s\r\n", add, file);
+        ok = !ferror(f) && !fflush(f) && !fsync(fileno(f)); ok &= !fclose(f); ok = ok && !rename(tmp, p);
+    }
+    free(t); free(tmp); free(p); return ok;
+}
+/* Fast: a WHDLoad game gets all the speed the THEA1200 has, a floppy game gets faster drives. The WHDLoad package's list knows which games need a certain speed. */
+static int speed_of(const Game *g) {
+    if (g->speed) return g->speed;
+    Db *b = g->type == WHDLOAD ? find_db(g->file) : 0; char *clock = hw(b, "CLOCK"); int slow = (clock && strcasecmp(clock, "MAX")) || is(hw(b, "CPU_EXACT"), "TRUE");
+    free(clock); return slow ? NORMAL : FAST;
+}
+static int in_show(const Game *g, int to) { return to == ALL || (to == FAVOURITES ? g->fav : g->type == to); }
+static int in_kind(const Game *g, int k) { return k == ANY || (k == UNKNOWN ? !g->kinds : g->kinds >> k & 1); }
+static int count(int to, int k) { int n = 0; for (int i = 0; i < nall; i++) n += in_show(all[i], to) && in_kind(all[i], k); return n; }
+static void forget(uint32_t **p) { free(*p); *p = 0; }
+static int set_filter(int to, Game *keep) {                  /* gives the place of keep in the new list */
+    int at = 0; filter = to; ngames = 0;
+    for (int i = 0; i < nall; i++) {
+        Game *g = all[i]; if (g == keep) at = ngames;                          /* or the next one, if keep itself is left out */
+        if (in_show(g, to) && in_kind(g, kind)) { games[ngames++] = g; } else { forget(&g->pic); forget(&g->tile); }
+    }
+    return at < ngames ? at : ngames ? ngames - 1 : 0;
+}
+
+static char *slot_file(const Game *g, int n, const char *end) { char *t = fmt("Saved games/%s/%d.%s", g->file, n + 1, end), *p = own_file(t, R_OK); free(t); return p; }
+static void find_saves(Game *g) { g->saves = 0; for (int i = 0; i < SLOTS; i++) { char *p = slot_file(g, i, "uss"); if (p && !access(p, R_OK)) g->saves |= 1 << i; free(p); } }
+static void all_saves(void) {                                /* only looks inside the folders that are there */
+    char *d = own_file("Saved games", R_OK); if (!d) return;
+    Names l = names(d); for (int i = 0; i < nall; i++) if (l.n && bsearch(&all[i]->file, l.name, l.n, sizeof *l.name, scmp)) find_saves(all[i]);
+    names_free(&l); free(d);
+}
+
+/* ---------- drawing, all in memory ---------- */
+static stbtt_fontinfo font[2];
+typedef struct { int key, w, h, x, y, adv; uint8_t *bm; } Glyph;
+static Glyph cache[4096];
+static Glyph *glyph(int f, int size, int c) {
+    int key = (c << 9 | size << 1 | f) + 1; Glyph *g = &cache[(unsigned)key * 2654435761u >> 20];
+    if (g->key == key) return g;
+    if (g->bm) stbtt_FreeBitmap(g->bm, 0);
+    float s = stbtt_ScaleForPixelHeight(&font[f], size); int adv, lsb;
+    stbtt_GetCodepointHMetrics(&font[f], c, &adv, &lsb);
+    g->bm = stbtt_GetCodepointBitmap(&font[f], s, s, c, &g->w, &g->h, &g->x, &g->y);
+    g->adv = adv * s * 64; g->key = key; return g;
+}
+static int utf(const char **s) {
+    int c = (unsigned char)*(*s)++, n = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
+    if (!n) return c;
+    c &= 0x3f >> n; while (n-- && (**s & 0xc0) == 0x80) c = c << 6 | (*(*s)++ & 0x3f);
+    return c;
+}
+static int textw(int f, int size, const char *s) { int w = 0; while (*s) w += glyph(f, size, utf(&s))->adv; return w / 64; }
+static inline uint32_t mix(uint32_t a, uint32_t b, int t) {      /* t 0..256 */
+    uint32_t rb = ((a & 0xff00ff) * (256 - t) + (b & 0xff00ff) * t) >> 8 & 0xff00ff;
+    uint32_t g = ((a & 0xff00) * (256 - t) + (b & 0xff00) * t) >> 8 & 0xff00;
+    return 0xff000000 | rb | g;
+}
+static void text(uint32_t *d, int dw, int dh, int f, int size, int x, int y, uint32_t col, const char *s) {
+    int asc, X = x * 64; stbtt_GetFontVMetrics(&font[f], &asc, 0, 0); y += asc * stbtt_ScaleForPixelHeight(&font[f], size);
+    while (*s) {
+        Glyph *g = glyph(f, size, utf(&s));
+        for (int j = 0; j < g->h; j++) for (int i = 0; i < g->w; i++) {
+            int px_ = X / 64 + g->x + i, py = y + g->y + j, a = g->bm[j * g->w + i];
+            if (a && px_ >= 0 && px_ < dw && py >= 0 && py < dh) d[py * dw + px_] = mix(d[py * dw + px_], col, a + (a >> 7));
+        }
+        X += g->adv;
+    }
+}
+static void centred(int f, int size, int y, uint32_t col, const char *s) {
+    while (size > 16 && textw(f, size, s) > W - 120) size -= 2;
+    text(px, W, H, f, size, (W - textw(f, size, s)) / 2, y, col, s);
+}
+static const char *fit(int f, int size, const char *s, int width) {   /* the text, or its start and "..." */
+    static char o[300]; snprintf(o, sizeof o - 4, "%s", s); int n = strlen(o); if (textw(f, size, o) <= width) return o;
+    do { while (n && (o[--n] & 0xc0) == 0x80); while (n && o[n - 1] == ' ') n--; strcpy(o + n, "..."); } while (n && textw(f, size, o) > width);
+    return o;
+}
+static void para(int size, int cx, int y, int step, int lines, int width, uint32_t col, const char *s) {   /* wrapped, centred on cx; "..." when cut */
+    char line[400] = "", n[400];
+    while (lines) {
+        while (*s == ' ') s++;
+        int w = strcspn(s, " "); snprintf(n, sizeof n, "%s%s%.*s", line, *line ? " " : "", w, s);
+        if (w && (!*line || (textw(0, size, n) <= width && strlen(n) < sizeof n - 8))) { strcpy(line, n); s += w; continue; }
+        if (!*line) return;
+        if (w && lines == 1) { while (textw(0, size, line) > width - 24 && strrchr(line, ' ')) *strrchr(line, ' ') = 0; strcat(line, "..."); }
+        text(px, W, H, 0, size, cx - textw(0, size, line) / 2, y, col, line);
+        *line = 0; y += step; lines--;
+        if (!w) return;
+    }
+}
+static int cover(int x, int y, int w, int h, int r) {        /* 0..256: how much of this pixel a rounded box fills */
+    int cx = x < r ? r - x : x >= w - r ? x - (w - r) + 1 : 0, cy = y < r ? r - y : y >= h - r ? y - (h - r) + 1 : 0; if (!cx || !cy) return 256;
+    float in = r + 0.5f - SDL_sqrtf((cx - 0.5f) * (cx - 0.5f) + (cy - 0.5f) * (cy - 0.5f)); return in <= 0 ? 0 : in >= 1 ? 256 : in * 256;
+}
+static void box(uint32_t *d, int dw, int x, int y, int w, int h, int r, uint32_t c) {
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { uint32_t *p = d + (y + j) * dw + x + i; int t = (j < r || j >= h - r) && (i < r || i >= w - r) ? cover(i, j, w, h, r) : 256; *p = t == 256 ? c : mix(*p, c, t); }
+}
+static void plain(const Game *g, uint32_t *art, int aw, int ah) {                 /* the name on a plain colour, for games without a cover */
+    static const uint32_t tint[] = { 0xff2f5d8c, 0xff8c3b4a, 0xff3d7a5b, 0xff7a5a2e, 0xff5a4a8c, 0xff2e7a80 };
+    unsigned h = 0; for (const char *s = g->name; *s; s++) h = h * 31 + (unsigned char)*s;
+    uint32_t c = tint[h % 6]; char w[200], line[200] = ""; int size = aw > 200 ? 40 : 21, y = ah / 4;
+    for (int j = 0; j < ah; j++) for (int i = 0; i < aw; i++) art[j * aw + i] = mix(c, 0xff000000, j * 130 / ah);
+    snprintf(w, sizeof w, "%s", g->name);
+    for (char *s = w, *t; ; s = 0) {
+        t = strtok(s, " "); char n[420]; snprintf(n, sizeof n, "%s%s%s", line, *line ? " " : "", t ? t : "");
+        if (!t || (*line && textw(1, size, n) > aw * 7 / 8)) {
+            int z = size; while (z > 11 && textw(1, z, line) > aw * 9 / 10) z -= 2;
+            if (y < ah - size - 10) text(art, aw, ah, 1, z, (aw - textw(1, z, line)) / 2, y, 0xffffffff, line);
+            y += size * 23 / 20; snprintf(line, sizeof line, "%s", t ? t : "");
+        } else snprintf(line, sizeof line, "%.199s", n);
+        if (!t) break;
+    }
+}
+static void shrink(const uint8_t *im, int w, int h, uint32_t *d, int dw, int tw, int th) {
+    for (int j = 0; j < th; j++) for (int i = 0; i < tw; i++) {
+        int x0 = (long)i * w / tw, x1 = (long)(i + 1) * w / tw, y0 = (long)j * h / th, y1 = (long)(j + 1) * h / th;
+        if (x1 <= x0) x1 = x0 + 1;
+        if (y1 <= y0) y1 = y0 + 1;
+        unsigned r = 0, gg = 0, b = 0, c = 0;
+        for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) { const uint8_t *p = im + 3 * (y * w + x); r += p[0]; gg += p[1]; b += p[2]; c++; }
+        d[j * dw + i] = 0xff000000 | r / c << 16 | gg / c << 8 | b / c;
+    }
+}
+static void thumb(const char *file, uint32_t *d) {            /* a small picture of the game */
+    int w, h, n; uint8_t *im = 0; for (int i = 0; i < TW * TH; i++) d[i] = 0xff20283a;
+    if (file && stbi_info(file, &w, &h, &n) && (long)w * h < 12000000) im = stbi_load(file, &w, &h, &n, 3);
+    if (im) { shrink(im, w, h, d, TW, TW, TH); stbi_image_free(im); }
+}
+static void show_thumb(const uint32_t *t, int x, int y, int w, int h, uint32_t edge) {
+    for (int j = -3; j < h + 3; j++) for (int i = -3; i < w + 3; i++) px[(y + j) * W + x + i] = i < 0 || j < 0 || i >= w || j >= h ? edge : t[j * TH / h * TW + i * TW / w];
+}
+/* The game's cover, aw x ah, or its name on a plain colour. */
+static void art_of(const Game *g, uint32_t *art, int aw, int ah) {
+    int w, h, n; uint8_t *im = 0;
+    if (g->cover && stbi_info(g->cover, &w, &h, &n) && (long)w * h < 12000000) im = stbi_load(g->cover, &w, &h, &n, 3);
+    if (!im) { plain(g, art, aw, ah); return; }
+    int tw = aw, th = (long)h * aw / w; if (th > ah) { th = ah; tw = (long)w * ah / h; }     /* the whole cover, and around it the same cover, blurred and dark */
+    if (tw < 1) tw = 1;
+    if (th < 1) th = 1;
+    enum { B = 8 }; uint32_t soft[B * B]; shrink(im, w, h, soft, B, B, B);
+    for (int j = 0; j < ah; j++) for (int i = 0; i < aw; i++) {
+        int u = i * (B - 1) * 256 / aw, v = j * (B - 1) * 256 / ah; uint32_t *a = soft + (v >> 8) * B + (u >> 8);
+        art[j * aw + i] = mix(mix(mix(a[0], a[1], u & 255), mix(a[B], a[B + 1], u & 255), v & 255), 0xff0b1020, 120);
+    }
+    shrink(im, w, h, art + (ah - th) / 2 * aw + (aw - tw) / 2, aw, tw, th); stbi_image_free(im);
+}
+static void make_tile(Game *g) {                             /* only the cover, with a small pill for the kind of game */
+    g->tile = malloc(TILEW * TILEH * 4); art_of(g, g->tile, TILEW, TILEH); find_saves(g);
+    const char *k = g->type == ADF ? "ADF" : "WHDLoad"; int w = textw(1, 14, k) + 14;
+    box(g->tile, TILEW, 5, TILEH - 25, w, 20, 10, g->type == ADF ? 0xffc2410c : 0xff0055aa); text(g->tile, TILEW, TILEH, 1, 14, 12, TILEH - 23, 0xffffffff, k);
+}
+/* The card: cover on top, then a strip with a pill for the kind of game and the number of disks. */
+static void picture(Game *g) {
+    uint32_t *art = malloc(AW * AH * 4);
+    g->pic = malloc(CW * CH * 4); find_saves(g); read_note(g); art_of(g, art, AW, AH);
+    for (int j = 0; j < CH; j++) for (int i = 0; i < CW; i++) {
+        int edge = 256 - (i < 2 || j < 2 || i >= CW - 2 || j >= CH - 2 ? 0 : cover(i - 2, j - 2, CW - 4, CH - 4, ROUND - 2));
+        g->pic[j * CW + i] = mix(mix(0xfff4f1ea, 0xffd3cfc6, j * 256 / CH), 0xffffffff, edge);
+    }
+    for (int j = 0; j < AH; j++) for (int i = 0; i < AW; i++) { uint32_t *p = g->pic + (j + AX) * CW + i + AX; *p = mix(*p, art[j * AW + i], cover(i, j, AW, AH, 10)); }
+    free(art);
+    const char *k = g->type == ADF ? "ADF" : "WHDLoad"; int pw = textw(1, 24, k) + 36, y = AX + AH + 13;
+    box(g->pic, CW, AX, y, pw, 40, 20, g->type == ADF ? 0xffc2410c : 0xff0055aa); text(g->pic, CW, CH, 1, 24, AX + 18, y + 7, 0xffffffff, k);
+    if (g->type == ADF) { char d[20]; snprintf(d, sizeof d, "%d disk%s", g->ndisks, g->ndisks > 1 ? "s" : ""); text(g->pic, CW, CH, 0, 24, CW - AX - 6 - textw(0, 24, d), y + 7, 0xff3b4356, d); }
+}
+/* Under a card: a soft shadow, and for the chosen one (lit 0..1) a bright edge. Along straight sides one value serves the whole side, for speed. */
+enum { SOFT = 22, DOWN = 8 };
+typedef struct { int dark, edge; } Shade;
+static Shade shade(int i, int j, int w, int h, float r, float lit) {
+    float ax = SDL_fabsf(i + 0.5f - w / 2.0f) - w / 2.0f + r, ay = SDL_fabsf(j + 0.5f - h / 2.0f) - h / 2.0f + r, by = SDL_fabsf(j + 0.5f - DOWN - h / 2.0f) - h / 2.0f + r;
+    float e = (ax > 0 && ay > 0 ? SDL_sqrtf(ax * ax + ay * ay) : ax > ay ? ax : ay) - r, d = (ax > 0 && by > 0 ? SDL_sqrtf(ax * ax + by * by) : ax > by ? ax : by) - r;
+    if (d < 0) d = 0;
+    Shade s = { d < SOFT ? 150 * (1 - d / SOFT) * (1 - d / SOFT) : 0, e < 5 ? lit * 256 * (e < 4 ? 1 : 5 - e) : 0 }; return s;
+}
+static int top_ = 0, end_ = H;                                 /* cards and tiles are only drawn between these lines */
+static void shadow_of(int w, int h, float r, float cx, float cy, float lit) {
+    int x0 = cx - w / 2, y0 = cy - h / 2, ri = r + 1; Shade side[2 * SOFT + 4];
+    for (int i = 0; i < SOFT + 2; i++) { side[i] = shade(i - SOFT, h / 2, w, h, r, lit); side[SOFT + 2 + i] = shade(w - 2 + i, h / 2, w, h, r, lit); }
+    for (int j = -SOFT; j < h + SOFT + DOWN; j++) {
+        int y = y0 + j; if (y < top_ || y >= end_) continue;
+        int straight = j > ri + DOWN && j < h - ri; Shade m = shade(w / 2, j, w, h, r, lit);
+        for (int i = -SOFT; i < w + SOFT; i++) {
+            if (straight && i == 2) i = w - 2;                /* the card itself covers these */
+            else if (i == ri + 1 && j >= 2 && j < h - 2) i = w - ri;
+            int x = x0 + i; if (x < 0 || x >= W) continue;
+            Shade s = straight ? side[i < 2 ? i + SOFT : i - w + SOFT + 4] : i > ri && i < w - ri ? m : shade(i, j, w, h, r, lit); uint32_t *p = &px[y * W + x];
+            if (s.dark) *p = mix(*p, 0xff000000, s.dark);
+            if (s.edge) *p = mix(*p, PICK, s.edge);
+        }
+    }
+}
+static void shadow(float cx, float cy, float scale, float lit) { shadow_of(CW * scale, CH * scale, ROUND * scale, cx, cy, lit); }
+static void blit_of(const uint32_t *s, int sw, int sh, int round, float cx, float cy, float scale, int dark) {
+    int w = sw * scale, h = sh * scale, x0 = cx - w / 2, y0 = cy - h / 2; if (w < 2 || h < 2) return;
+    int stepx = (sw - 1) * 65536 / w, stepy = (sh - 1) * 65536 / h;
+    int same_size = w == sw && h == sh; if (same_size) stepx = stepy = 65536;
+    for (int j = 0; j < h; j++) {
+        int y = y0 + j; if (y < top_ || y >= end_) continue;
+        int sy = j * stepy, fy = sy >> 8 & 255; const uint32_t *a = s + (sy >> 16) * sw, *b = a + ((sy >> 16) < sh - 1 ? sw : 0);
+        int corner = j < round || j >= h - round;
+        int i0 = x0 < 0 ? -x0 : 0, i1 = x0 + w > W ? W - x0 : w; uint32_t *d = px + y * W + x0;
+        for (int i = i0; i < i1; i++) {
+            int sx = i * stepx, fx = sx >> 8 & 255, k = sx >> 16;
+            uint32_t c = same_size ? a[k] : mix(mix(a[k], a[k + 1], fx), mix(b[k], b[k + 1], fx), fy);
+            if (dark) c = mix(c, 0xff0b1020, dark);
+            d[i] = corner && (i < round || i >= w - round) ? mix(d[i], c, cover(i, j, w, h, round)) : c;
+        }
+    }
+}
+static void blit(const uint32_t *s, float cx, float cy, float scale, int dark) { blit_of(s, CW, CH, ROUND * scale, cx, cy, scale, dark); }
+static void star(int cx, int cy, int r) {                    /* the mark on a favourite */
+    for (int y = -r - 9; y <= r + 9; y++) for (int x = -r - 9; x <= r + 9; x++) {
+        float d = SDL_sqrtf(x * x + y * y), edge = r + 9 - d; if (edge <= 0) continue;
+        if (cy + y < top_ || cy + y >= end_) continue;
+        uint32_t *p = &px[(cy + y) * W + cx + x]; *p = mix(*p, 0xff0b1020, edge > 1 ? 225 : edge * 225);
+        float a = SDL_fabsf(SDL_fmodf(SDL_atan2f(x, -y) + 6.2831853f, 1.2566371f) - 0.62831853f);      /* 0 between two points, 0.628 at a point */
+        a = 0.62831853f - a; float lim = r * 0.40f * SDL_sinf(0.62831853f) / (0.40f * SDL_sinf(0.62831853f - a) + SDL_sinf(a)), in = lim - d + 0.5f;
+        if (in > 0) *p = mix(*p, 0xffffd166, in > 1 ? 256 : in * 256);
+    }
+}
+static int in_floppy(float x, float y) {                     /* -1..1 both ways: 0 outside, 1 the plastic, 2 the shutter and the label */
+    if (x < -1 || x > 1 || y < -1 || y > 1 || x - y > 1.65f) return 0;
+    return (y < -0.3f && x > -0.5f && x < 0.45f && !(x > 0.08f && x < 0.3f && y < -0.45f)) || (y > 0.1f && x > -0.68f && x < 0.68f) ? 2 : 1;
+}
+static void floppy(int cx, int cy, int r) {                  /* the mark on a game with something saved */
+    for (int y = -r - 9; y <= r + 9; y++) for (int x = -r - 9; x <= r + 9; x++) {
+        float edge = r + 9 - SDL_sqrtf(x * x + y * y); if (edge <= 0 || cy + y < top_ || cy + y >= end_) continue;
+        uint32_t *p = &px[(cy + y) * W + cx + x]; *p = mix(*p, 0xff0b1020, edge > 1 ? 225 : edge * 225);
+        if (x < -r || x > r || y < -r || y > r) continue;
+        int n[3] = { 0 }; for (int k = 0; k < 16; k++) n[in_floppy((x + (k % 4 - 1.5f) / 4) / (r * 0.85f), (y + (k / 4 - 1.5f) / 4) / (r * 0.85f))]++;
+        if (n[1] + n[2]) *p = mix(*p, mix(0xff3fa7ff, 0xffffffff, n[2] * 256 / (n[1] + n[2])), (n[1] + n[2]) * 16);
+    }
+}
+/* Buttons as they look: round for the gamepad, in the colours of the THEA1200's own, square for the keyboard. With d = 0 only the width is measured. */
+static int hs = 21;                                          /* size of the words; the buttons follow */
+static int button(uint32_t *d, int x, int y, const char *name, int pad) {
+    int t = hs * 18 / 21, h = hs * 30 / 21, w = textw(1, t, name) + (pad ? 22 : 18) * hs / 21; if (w < h) w = h;
+    if (d) {
+        int c = name[1] ? 0 : *name; uint32_t face = c == 'A' ? 0xffd3202f : c == 'B' ? 0xff2460cc : c == 'X' ? 0xff168a43 : c == 'Y' ? 0xffffb51f : 0xff6a7183;      /* HOME, MENU, L and R are grey */
+        box(d, W, x, y, w, h, pad ? h / 2 : 6, pad ? face : 0xffc9d2e3);
+        if (!pad) box(d, W, x + 2, y + 2, w - 4, h - 5, 5, 0xff232c42);
+        text(d, W, H, 1, t, x + (w - textw(1, t, name)) / 2, y + 3 * hs / 21, pad && c == 'Y' ? 0xff20160a : 0xffffffff, name);
+    }
+    return w;
+}
+typedef struct { const char *pad, *key, *what; } Hint;
+static int hint(uint32_t *d, int x, int y, const Hint *h, uint32_t col) {      /* the buttons, then what they do */
+    int w = 0, near = hs < 21 ? 3 : 5; if (h->pad) w += button(d, x, y, h->pad, 1) + near;
+    if (h->key) w += button(d, x + w, y, h->key, 0) + near;
+    if (d) text(d, W, H, 0, hs, x + w + near - 1, y + 1, col, h->what);
+    return w + near - 1 + textw(0, hs, h->what);
+}
+static void hints(int y, const Hint *h, int n) {              /* one row, in the middle, smaller if it is long */
+    int w, gap, was = hs;
+    for (;; hs--) { w = 0; for (int i = 0; i < n; i++) w += hint(0, 0, 0, h + i, 0); if (w + (n - 1) * 9 <= W - 50 || hs <= 14) break; }
+    gap = n > 1 ? (W - 50 - w) / (n - 1) : 0; if (gap > 44) gap = 44; if (gap < 6) gap = 6;
+    int x = (W - w - gap * (n - 1)) / 2; y += (was - hs) * 5 / 7; for (int i = 0; i < n; i++) x += hint(px, x, y, h + i, 0xffe4e9f4) + gap;
+    hs = was;
+}
+static void draw_slots(const Game *g) {
+    int x0 = (W - SLOTS * TW - (SLOTS - 1) * 34) / 2, mine = paused == g, full = g->saves >> slot & 1;
+    for (int i = 0; i < SLOTS; i++) {
+        int x = x0 + i * (TW + 34), y = 536; char n[12]; snprintf(n, sizeof n, "%d", i + 1); show_thumb(slotpic[i], x, y, TW, TH, i == slot ? PICK : 0xff56617a);
+        if (!(g->saves >> i & 1)) text(px, W, H, 0, 22, x + (TW - textw(0, 22, "Empty")) / 2, y + 38, 0xffa9b5cb, "Empty");
+        box(px, W, x + 4, y + 4, 26, 26, 6, 0xff0b1020); text(px, W, H, 1, 20, x + 17 - textw(1, 20, n) / 2, y + 6, 0xffffffff, n);
+    }
+    if (msg_until > SDL_GetTicks()) return;
+    Hint h[4]; int n = 0; h[n++] = (Hint){ 0, "Left / Right", "Choose a slot" };
+    if (full) h[n++] = (Hint){ "A", "Enter", "Resume this saved game" }; else if (mine) h[n++] = (Hint){ "A", "Enter", "Save here" };
+    if (full && mine) h[n++] = (Hint){ "Y", "F1", "Save over it" };
+    h[n++] = (Hint){ "B", "Esc", "Back" }; hints(660, h, n);
+}
+static void state_of(const Game *g, char *t, int room) {     /* "Amiga 500, Kickstart 1.3, 2 disks, fast, 1 saved" */
+    int saves = __builtin_popcount(g->saves); char d[20] = "", sv[20] = ""; if (g->ndisks > 1) snprintf(d, sizeof d, ", %d disks", g->ndisks);
+    if (saves) snprintf(sv, sizeof sv, ", %d saved", saves);
+    snprintf(t, room, "%s%s, %s%s", g->type == ADF ? machines[g->machine].label : "WHDLoad", d, speed_of(g) == FAST ? "fast" : "normal speed", sv);
+}
+static const char *tags_of(const Game *g) { const char *t = g->type == ADF ? strpbrk(g->file, "([") : 0; return t ? t : ""; }     /* collections have many versions of a game; this tells them apart */
+static const char *kind_name(int k) { return k == ANY ? "All types" : k == UNKNOWN ? "Type not known" : kinds[k]; }
+static const char *const tab[FILTERS] = { "All", "Favourites", "WHDLoad", "ADF" };
+static void draw_top(const Game *g, int sel) {               /* what is shown, and which game is chosen */
+    int x = 60 + 16; if (!panel) x += button(px, 60, 41, "L", 1);
+    for (int i = 0; i < FILTERS; i++) {
+        text(px, W, H, 1, 28, x, 36, i == filter ? 0xffffffff : 0xffa3b0c8, tab[i]); int w = textw(1, 28, tab[i]);
+        if (i == filter) for (int y = 72; y < 76; y++) for (int k = 0; k < w; k++) px[y * W + x + k] = PICK;
+        x += w + 44;
+    }
+    if (!panel) x += button(px, x - 28, 41, "R", 1);
+    if (kind != ANY) { const char *k = fit(1, 22, kind_name(kind), 370); box(px, W, x - 8, 38, textw(1, 22, k) + 32, 36, 18, PICK); text(px, W, H, 1, 22, x + 8, 43, 0xffffffff, k); }
+    if (!g) return;
+    char n[60], t[160]; snprintf(n, sizeof n, "%d of %d", sel + 1, ngames); text(px, W, H, 0, 26, W - 60 - textw(0, 26, n), 40, 0xffb9c4d8, n);
+    state_of(g, t, sizeof t); text(px, W, H, 0, 20, W - 60 - textw(0, 20, t), view == ROW || panel ? 74 : 80, 0xffa9b5cb, t);
+}
+static void draw_paused_line(void) {                         /* tiles and list have no room for the picture */
+    if (!paused) return;
+    char t[120]; snprintf(t, sizeof t, "%s: %.70s", kept ? "Paused, and saved" : "Paused, not saved yet", paused->name); text(px, W, H, 0, 20, 60, 82, 0xffffd166, fit(0, 20, t, 560));
+}
+static void draw_row(const Game *g, float pos) {             /* cards in a row: the view called carousel */
+    for (int k = 4; k >= 0; k--) for (int side = -1; side <= 1; side += 2) {   /* far ones first */
+        int c = (int)SDL_floorf(pos + 0.5f), i = c + side * k; if ((!k && side > 0) || i < 0 || i >= ngames || !games[i]->pic) continue;
+        float d = i - pos, a = SDL_fabsf(d), near = a < 1 ? a : 1;
+        float x = W / 2 + (d < 0 ? -1 : 1) * (near * 300 + (a > 1 ? (a - 1) * 215 : 0)), y = details ? 280 : 318, z = (1 - near * 0.4f) * (details ? 0.88f : 1);
+        if (x < -200 || x > W + 200) continue;
+        shadow(x, y, z, 1 - near); blit(games[i]->pic, x, y, z, near * 70 + (a > 1 ? (a - 1) * 35 : 0));
+    }
+    char v[64]; snprintf(v, sizeof v, "%.60s", tags_of(g)); text(px, W, H, 0, 18, W - 60 - textw(0, 18, v), 100, 0xffa3b0c8, v);
+    if (g->fav) star(W / 2 + (details ? 128 : 146), details ? 112 : 124, 26);
+    if (g->saves) floppy(W / 2 - (details ? 128 : 146), details ? 112 : 124, 26);
+    centred(1, details ? 38 : 42, details ? 482 : 552, 0xffffffff, g->name);
+    if (paused) {
+        show_thumb(pausedpic, 63, 90, 96, 72, PICK); char v[60], *q = v; snprintf(v, sizeof v, "%.50s", paused->name);
+        while (textw(1, 20, v) > 290 && strrchr(v, ' ')) *strrchr(v, ' ') = 0;
+        text(px, W, H, 0, 18, 176, 88, 0xffffd166, kept ? "Paused, and saved" : "Paused, not saved yet"); text(px, W, H, 1, 20, 176, 110, 0xffffffff, q); { static const Hint h = { "HOME", "F6", "Resume" }; hint(px, 176, 135, &h, 0xffe4e9f4); }
+    }
+    if (panel) { draw_slots(g); return; }
+    if (g->info) centred(0, 24, details ? 527 : 604, details ? 0xffffd166 : 0xffb9c4d8, g->info);
+    if (g->about) para(22, W / 2, 562, 28, msg_until > SDL_GetTicks() && !page ? 2 : 3, 1060, 0xffd5dcea, g->about);
+}
+static int first_tile(int sel) {                             /* the top row of tiles that keeps the chosen one in the middle */
+    int rows = (ngames + COLS - 1) / COLS, t = sel / COLS - 1; if (t > rows - TILEROWS) t = rows - TILEROWS; return t < 0 ? 0 : t;
+}
+static void draw_tiles(const Game *g, float top, int sel) {
+    top_ = TILETOP - 12; end_ = TILETOP + TILEROWS * PITCHY - 6;
+    for (int last = 0; last < 2; last++) for (int i = (int)top * COLS; i < ngames && i < ((int)top + TILEROWS + 1) * COLS; i++) {
+        if ((i == sel) != last) continue;                    /* the chosen one on top */
+        const Game *t = games[i]; float x = 60 + (W - 120 - PITCHX * (COLS - 1) - TILEW) / 2 + i % COLS * PITCHX + TILEW / 2, y = TILETOP + (i / COLS - top) * PITCHY + TILEH / 2, z = last ? 1.1f : 1;
+        shadow_of(TILEW * z, TILEH * z, 10, x, y, last);
+        if (t->tile) blit_of(t->tile, TILEW, TILEH, 10, x, y, z, last ? 0 : 40);
+        else for (int j = 0; j < TILEH; j++) for (int k = 0, Y = y - TILEH / 2 + j; k < TILEW && Y >= top_ && Y < end_; k++) { uint32_t *p = &px[Y * W + (int)x - TILEW / 2 + k]; *p = mix(*p, 0xff20283a, cover(k, j, TILEW, TILEH, 10)); }
+        if (t->fav) star(x + TILEW / 2 - 16, y - TILEH / 2 + 16, 13);
+        if (t->saves) floppy(x - TILEW / 2 + 16, y - TILEH / 2 + 16, 13);
+    }
+    top_ = 0; end_ = H; draw_paused_line();
+    centred(1, 30, 598, 0xffffffff, g->name); if (msg_until > SDL_GetTicks() && !page) return;
+    const char *v = tags_of(g); char t[400]; snprintf(t, sizeof t, "%.250s%s%.120s", g->info ? g->info : "", g->info && *g->info && *v ? "     " : "", v); centred(0, 20, 637, 0xffffd166, fit(0, 20, t, W - 120));
+}
+static void draw_list(const Game *g, int sel) {
+    int first = sel - LINES / 2, x = 60, w = 720; if (first > ngames - LINES) first = ngames - LINES; if (first < 0) first = 0;
+    int rows = ngames < LINES ? ngames : LINES; box(px, W, x - 12, LISTTOP - 8, w + 24, rows * LINEH + 16, 14, 0xff10172a);
+    for (int i = first; i < first + rows; i++) {
+        const Game *t = games[i]; int y = LISTTOP + (i - first) * LINEH, on = i == sel; const char *k = t->type == ADF ? "ADF" : "WHDLoad"; char types[200] = "";
+        if (on) box(px, W, x - 4, y, w + 8, LINEH, 10, PICK);
+        for (int b = 0; b < nkinds; b++) if (t->kinds >> b & 1 && strlen(types) + strlen(kinds[b]) < sizeof types - 3) { if (*types) strcat(types, ", "); strcat(types, kinds[b]); }
+        text(px, W, H, on, 23, x + 34, y + 6, on ? 0xffffffff : 0xffe4e9f4, fit(on, 23, t->name, 340));
+        text(px, W, H, 0, 18, x + 420, y + 10, on ? 0xffffe6d8 : 0xffa9b5cb, fit(0, 18, types, 196));
+        int pw = textw(1, 15, k) + 20; uint32_t c = t->type == ADF ? 0xffc2410c : 0xff0055aa;      /* white on the chosen line, which is as orange as ADF */
+        box(px, W, x + w - 8 - pw, y + 8, pw, 23, 11, on ? 0xffffffff : c); text(px, W, H, 1, 15, x + w + 2 - pw, y + 10, on ? c : 0xffffffff, k);
+        if (t->fav) star(x + 17, y + LINEH / 2, 9);
+        if (t->saves) floppy(x + 396, y + LINEH / 2, 10);
+    }
+    if (ngames > LINES) {                                    /* where this is in the whole list */
+        int all_ = LINES * LINEH, h = all_ * LINES / ngames; if (h < 24) h = 24;
+        box(px, W, x + w + 17, LISTTOP, 6, all_, 3, 0xff2a3550); box(px, W, x + w + 17, LISTTOP + (all_ - h) * first / (ngames - LINES), 6, h, 3, PICK);
+    }
+    draw_paused_line(); int c = 1022, y = 124; float z = 0.7f; box(px, W, c - 210, LISTTOP - 8, 420, LINES * LINEH + 16, 14, 0xff10172a);
+    shadow(c, y + CH * z / 2, z, 0); if (g->pic) blit(g->pic, c, y + CH * z / 2, z, 0); else box(px, W, c - CW * z / 2, y, CW * z, CH * z, ROUND * z, 0xff20283a);
+    y += CH * z + 14; const char *v = fit(0, 18, tags_of(g), 384);
+    if (*v) { text(px, W, H, 0, 18, c - textw(0, 18, v) / 2, y, 0xffa3b0c8, v); y += 24; }
+    if (g->info && *g->info) { para(20, c, y, 25, 2, 384, 0xffffd166, g->info); y += textw(0, 20, g->info) > 384 ? 54 : 29; }
+    if (g->about) para(19, c, y, 24, (630 - y) / 24, 384, 0xffd5dcea, g->about);
+}
+static void draw(float pos, float top, int sel) {
+    int details_ = details; if (panel) details = 1;         /* the row of saved games needs the smaller cards */
+    const Game *g = ngames ? games[sel] : 0; memcpy(px, back, W * H * 4); draw_top(g, sel);
+    if (!g) {
+        static const char *const why[] = { "Put games on the USB stick: .lha in the folder WHDLoad, .adf in the folder ADF.", "Choose a game and press Y or F1 to add it here.",
+            "Put WHDLoad .lha files in the folder WHDLoad on the USB stick.", "Put .adf files, or .zip files with one inside, in the folder ADF on the USB stick." };
+        int none = kind != ANY && count(filter, ANY);        /* only because of the type */
+        const char *what = none ? "Press X or F2 and choose another type, or All types." : why[filter]; int w = textw(0, 26, what) + 80; box(px, W, (W - w) / 2, 246, w, 150, 18, 0xff10172a);
+        centred(1, 40, 270, 0xffffffff, none ? "No games of this type here" : filter == FAVOURITES ? "No favourites yet" : "No games found"); centred(0, 26, 335, 0xffb9c4d8, what);
+    } else if (view == ROW || panel) draw_row(g, pos);
+    else if (view == TILES) draw_tiles(g, top, sel);
+    else draw_list(g, sel);
+    details = details_;
+    if (panel) { if (msg_until > SDL_GetTicks()) centred(0, 24, 660, 0xffffd166, msg); return; }
+    if (page) return;                                        /* that has its own row */
+    Hint h[12]; int n = 0;                                   /* every button that does something now, in one row */
+    if (g) {
+        h[n++] = (Hint){ "A", "Enter", "Play" }; h[n++] = (Hint){ "B", "F7", "Saves" }; h[n++] = (Hint){ "HOME", paused ? "F6" : 0, paused ? "Resume" : "Pause" };
+        if (view != TILES) h[n++] = (Hint){ 0, view == LIST ? "Left / Right" : "Up / Down", "Letter" };
+        h[n++] = (Hint){ "Y", "F1", "Favourite" };
+    }
+    h[n++] = (Hint){ "X", "F2", "View, filter" };
+    if (g && g->type == ADF) h[n++] = (Hint){ 0, "F3", "Amiga" };
+    if (g) h[n++] = (Hint){ 0, "F4", "Speed" };
+    h[n++] = (Hint){ 0, "F5", "Backdrop" }; h[n++] = (Hint){ 0, "F10", "Help" }; h[n++] = (Hint){ "MENU", "Esc", "Menu" };
+    if (msg_until > SDL_GetTicks()) centred(0, view == LIST ? 22 : 24, view == LIST ? 638 : view == TILES ? 634 : 632, 0xffffd166, msg);
+    hs = 18; hints(675, h, n); hs = 21;                      /* the same size for every game */
+}
+static int one_step(void);
+/* ---------- the menu and the help page ---------- */
+enum { M_BACK, M_RESUME, M_HELP, M_BACKGROUND, M_WORKBENCH, M_LEAVE, M_ALL };
+static int menuat;                                           /* page: 0 the games, 1 the menu, 2 help */
+static int menu_items(int *item) { int n = 0; for (int i = 0; i < M_ALL; i++) if (i != M_RESUME || paused) item[n++] = i; return n; }
+static void panel_box(int x, int y, int w, int h) {
+    for (int i = 0; i < W * H; i++) px[i] = mix(px[i], 0xff05070f, 150);
+    box(px, W, x - 2, y - 2, w + 4, h + 4, 20, 0xff6f7c99); box(px, W, x, y, w, h, 18, 0xff141b2e);
+}
+static void draw_menu(void) {
+    static const char *const label[M_ALL][2] = { { "Back to the games", "" }, { "Resume the paused game", "Carries on where you pressed HOME" }, { "Help", "All buttons, and how to save a game" }, { "Change the background", 0 },
+        { "Go to the THEA1200's Workbench", "The launcher makes way for it until you switch off" }, { "Leave Amiga Game Manager", "Goes back to the THEA1200's own menu" } };
+    static const char *const look[THEMES] = { "Now: dusk", "Now: grid", "Now: copper bars", "Now: plasma", "Now: floppy disks" };
+    int item[M_ALL], n = menu_items(item), h = 100 + n * 74, y = (H - h) / 2 - 20, x = 270, w = W - 2 * x;
+    panel_box(x, y, w, h); text(px, W, H, 1, 34, x + 36, y + 22, 0xffffffff, "Menu"); { const char *v = "Amiga Game Manager " VERSION; text(px, W, H, 0, 20, x + w - 36 - textw(0, 20, v), y + 32, 0xffa9b5cb, v); }
+    for (int i = 0; i < n; i++) {
+        int at = y + 82 + i * 74; const char *more = item[i] == M_BACKGROUND ? look[theme] : label[item[i]][1];
+        if (i == menuat) box(px, W, x + 16, at, w - 32, 68, 12, PICK);
+        text(px, W, H, 1, 25, x + 36, at + (*more ? 6 : 18), 0xffffffff, label[item[i]][0]); text(px, W, H, 0, 19, x + 36, at + 37, i == menuat ? 0xffffe6d8 : 0xffa9b5cb, more);
+    }
+    static const Hint keys[] = { { 0, "Up / Down", "Choose" }, { "A", "Enter", "OK" }, { "B", "Esc", "Back" } };
+    if (msg_until > SDL_GetTicks()) centred(0, 24, 672, 0xffffd166, msg); else hints(672, keys, 3);
+}
+#define HEAD(X, Y, T) text(px, W, H, 1, 26, X, Y, 0xffffc04d, T)
+/* View and filter: three lists side by side. The types take one or two columns, so there are three or four places to go left and right. */
+enum { F_VIEW, F_SHOW, F_TYPE, F_TYPE2 };
+static int fcol, frow, korder[KINDS + 2], nk, kper;          /* korder: all types, the types by name, not known; kper: how many in a column */
+static int kcmp(const void *a, const void *b) { return strcasecmp(kinds[*(int *)a], kinds[*(int *)b]); }
+static void filter_move(int act);
+static void open_filter(void) {
+    nk = 0; korder[nk++] = ANY; for (int i = 0; i < nkinds; i++) korder[nk++] = i;
+    qsort(korder + 1, nkinds, sizeof *korder, kcmp); if (nkinds && count(ALL, UNKNOWN)) korder[nk++] = UNKNOWN;
+    kper = nk <= 14 ? nk : nk <= 28 ? 14 : (nk + 1) / 2; page = 3; filter_move(0);
+}
+static int frows(int c) { return c == F_VIEW ? VIEWS : c == F_SHOW ? FILTERS : c == F_TYPE ? kper : nk - kper; }
+static void filter_move(int act) {
+    if (act == 'l' && fcol) fcol--;
+    if (act == 'r' && fcol < (nk > kper ? F_TYPE2 : F_TYPE)) fcol++;
+    int n = frows(fcol); if (frow >= n) frow = n - 1;
+    if (act == 'U') frow = (frow + n - 1) % n;
+    if (act == 'D' || act == 'v') frow = (frow + 1) % n;
+}
+static void draw_filter(void) {
+    static const char *const vname[VIEWS] = { "Carousel", "Tiles", "List" }; static const int X[] = { 76, 290, 540, 876 }, wide[] = { 194, 230, 320, 320 };
+    int step = kper <= 14 ? 38 : 532 / kper, size = step > 30 ? 22 : step * 2 / 3; panel_box(40, 24, W - 80, 632);
+    HEAD(X[0] + 14, 42, "View"); HEAD(X[1] + 14, 42, "Show"); HEAD(X[2] + 14, 42, "Type of game");
+    for (int c = 0; c <= F_TYPE2; c++) for (int i = 0; i < frows(c); i++) {
+        int k = c < F_TYPE ? 0 : korder[i + (c == F_TYPE2 ? kper : 0)], st = c < F_TYPE ? 38 : step, z = c < F_TYPE ? 22 : size, y = 92 + i * st, at = c == fcol && i == frow, n = c == F_VIEW ? -1 : c == F_SHOW ? count(i, kind) : count(filter, k);
+        int now = c == F_VIEW ? i == view : c == F_SHOW ? i == filter : k == kind; char num[12] = ""; if (n >= 0) snprintf(num, sizeof num, "%d", n);
+        if (at) box(px, W, X[c], y, wide[c], st - 2, 10, PICK);
+        if (now) box(px, W, X[c] + 10, y + st / 2 - 6, 10, 10, 5, at ? 0xffffffff : 0xffffc04d);
+        text(px, W, H, now, z, X[c] + 30, y + (st - z * 4 / 3) / 2 + 2, now || at ? 0xffffffff : n ? 0xffe4e9f4 : 0xff7f8ba3, fit(now, z, c == F_VIEW ? vname[i] : c == F_SHOW ? tab[i] : kind_name(k), wide[c] - 50 - textw(0, z, num)));
+        text(px, W, H, 0, z * 9 / 10, X[c] + wide[c] - 12 - textw(0, z * 9 / 10, num), y + (st - z * 6 / 5) / 2 + 2, at ? 0xffffe6d8 : 0xffa9b5cb, num);
+    }
+    if (!nkinds) para(20, X[2] + 330, 190, 28, 4, 560, 0xffa9b5cb, "The types come with the covers and descriptions. Run \"Get covers and details.bat\" on the stick in a Windows PC, and they show up here.");
+    static const Hint keys[] = { { 0, "Arrows", "Choose" }, { "A", "Enter", "OK" }, { "B", "Esc", "Back" } }; hints(674, keys, 3);
+}
+static void draw_help(void) {
+    static const Hint choose[] = { { 0, "Arrows", "Choose a game" }, { "L / R", "Tab", "All, Favourites, WHDLoad or ADF" }, { 0, "Up / Down", "Next letter, in the carousel" }, { 0, "Left / Right", "Next letter, in the list" }, { 0, "A to Z", "Go to a letter" }, { "A", "Enter", "Play" }, { "B", "F7", "Saved games" },
+        { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "View, and filter by kind or type" }, { 0, "F8", "Next view: carousel, tiles, list" }, { 0, "F3", "Which Amiga (floppy games only)" }, { 0, "F4", "Fast or normal speed for this game" }, { 0, "F5", "Change the background" }, { "MENU", "Esc", "Menu" } };
+    static const Hint home = { "HOME", 0, "Pause and come back here" }, again = { "HOME", "F6", "Resume, once you are back here" }, disk = { "R", 0, "Next disk, if the game asks for it" }, disk2 = { "R", 0, "and then L: next disk, if asked for it" };
+    static const char *const save[] = { "1.  In the game, press HOME.", "2.  Press B to see the four slots.", "3.  Choose an empty slot and press A." }, *const load[] = { "1.  Choose a game with this mark and press B.", "2.  Choose the slot and press A." },
+        *const note[] = { "A paused game that is not in a slot is lost", "when you switch off or start another game." };
+    int x = 40, y = 28, l = x + 36, m = 690; panel_box(x, y, W - 2 * x, 628);
+    HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 14; i++) hint(px, l, y + 64 + i * 39, choose + i, 0xffe4e9f4);
+    HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); hint(px, m, y + 108, &again, 0xffe4e9f4); hint(px, m, y + 150, one_step() ? &disk : &disk2, 0xffe4e9f4);
+    HEAD(m, y + 208, "Saving a game"); for (int i = 0; i < 3; i++) text(px, W, H, 0, 22, m, y + 250 + i * 34, 0xffe4e9f4, save[i]);
+    HEAD(m, y + 370, "Going back to a saved game"); for (int i = 0; i < 2; i++) text(px, W, H, 0, 22, m, y + 412 + i * 34, 0xffe4e9f4, load[i]);
+    floppy(m + textw(0, 22, load[0]) + 26, y + 427, 11);
+    for (int i = 0; i < 2; i++) text(px, W, H, 0, 20, m, y + 500 + i * 28, 0xffffd9a0, note[i]);
+    button(px, m, y + 574, "A", 1); text(px, W, H, 0, 19, m + 38, y + 576, 0xffa9b5cb, "gamepad"); button(px, m + 134, y + 574, "F1", 0); text(px, W, H, 0, 19, m + 180, y + 576, 0xffa9b5cb, "keyboard");
+    static const Hint keys[] = { { "B", "Esc", "Back" } }; hints(674, keys, 1); text(px, W, H, 0, 20, x + 6, 676, 0xffa9b5cb, "Amiga Game Manager " VERSION);
+}
+static void loading(const Game *g, int resume) {                       /* stays up for two seconds, before the emulator takes the screen */
+    memcpy(px, back, W * H * 4);
+    if (g->pic) { shadow(W / 2, 270, 0.88f, 1); blit(g->pic, W / 2, 270, 0.88f, 0); }
+    char *t = fmt(resume ? "Resuming %s" : "Loading %s", g->name); centred(1, 42, 484, 0xffffffff, t); free(t);
+    if (resume) centred(0, 26, 556, 0xffffd166, "The game comes back where you left it.");
+    else if (g->type == ADF) {
+        centred(0, 26, 556, 0xffffd166, "Loading from floppy can take a minute, with a black screen at times. That is normal.");
+        if (g->ndisks > 1) centred(0, 24, 600, 0xffb9c4d8, one_step() ? "Asks for the next disk? Press R on the gamepad once, wait a moment, then carry on."
+            : "Asks for the next disk? Press R and then L on the gamepad, wait a moment, then carry on.");
+    } else {
+        centred(0, 26, 556, 0xffffd166, "The screen can go black for half a minute or more. That is normal.");
+        centred(0, 24, 600, 0xffb9c4d8, "Please wait for the game to appear.");
+    }
+}
+/* ---------- the backgrounds, drawn once. F5 changes them. All are made here from sums, with no artwork or logos of others ---------- */
+enum { LW = W / 4, LH = H / 4 };                             /* some are drawn in big pixels, four screen pixels wide */
+static void dot(int x, int y, uint32_t c) { if (x >= 0 && y >= 0 && x < LW && y < LH) for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) back[(y * 4 + j) * W + x * 4 + i] = c; }
+/* A few colours, mixed with a dot pattern as on a machine with a small palette. t is 0..n-1. */
+static uint32_t dither(const uint32_t *pal, int n, float t, int x, int y) {
+    static const uint8_t order[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+    int k = t + (order[(y & 3) * 4 + (x & 3)] + 0.5f) / 16; return pal[k < 0 ? 0 : k >= n ? n - 1 : k];
+}
+static void stars(int count, int below, int step) {
+    unsigned n = 7;
+    for (int i = 0; i < count; i++) {
+        n = n * 1103515245u + 12345; int x = (n >> 8) % (W - 4) / step * step; n = n * 1103515245u + 12345; int y = (n >> 8) % below / step * step, s = step > 1 ? step : 1 + (i % 9 == 0), b = 60 + (n >> 20) % 170;
+        for (int k = 0; k < s * s; k++) if (y + s < H) { uint32_t *p = &back[(y + k / s) * W + x + k % s]; *p = mix(*p, 0xffffffff, b); }
+    }
+}
+static void bar(int y, int h, uint32_t c) {                  /* one colour bar: dark, bright, dark */
+    for (int j = 0; j < h; j++) { int t = j < h / 2 ? j : h - 1 - j; t = t * 512 / h; for (int x = 0; x < W; x++) if (y + j >= 0 && y + j < H) back[(y + j) * W + x] = t < 190 ? mix(0xff000000, c, t * 256 / 190) : mix(c, 0xffffffff, (t - 190) * 3); }
+}
+static float ridge(float x, float seed, float rough) {       /* the top of a row of hills, about -1..1 */
+    return 0.55f * SDL_sinf(x * 0.021f + seed) + 0.3f * SDL_sinf(x * 0.053f + seed * 2.3f) + rough * (SDL_fabsf(SDL_fmodf(x * 0.09f + seed, 2) - 1) - 0.5f) + rough * 0.5f * (SDL_fabsf(SDL_fmodf(x * 0.23f + seed * 3, 2) - 1) - 0.5f);
+}
+static void make_back(void) {
+    if (!back) { back = malloc(W * H * 4); px = malloc(W * H * 4); }
+    if (theme == DUSK) {                                     /* an evening sky with a low sun and rows of hills */
+        static const uint32_t sky[] = { 0xff120c30, 0xff1e1145, 0xff34175a, 0xff541d68, 0xff7c2770, 0xffa8376c, 0xffd0525c, 0xffec7a4c, 0xfff8a850 };
+        static const uint32_t hill[] = { 0xff6a2a66, 0xff44205a, 0xff281745, 0xff150f2c };
+        for (int y = 0; y < LH; y++) for (int x = 0; x < LW; x++) dot(x, y, dither(sky, 9, y * 8.4f / 122, x, y));
+        stars(80, 190, 4);
+        for (int y = -30; y <= 30; y++) for (int x = -30; x <= 30; x++) if (x * x + y * y <= 900 && (y < 2 || (y + 40) % 7 > (y + 6) / 9)) dot(205 + x, 92 + y, mix(0xffffe08a, 0xfff0606a, (y + 30) * 4));
+        for (int k = 0; k < 4; k++) for (int x = 0; x < LW; x++) {
+            int top = 101 + k * 9 - ridge(x + k * 97, 1.3f + k * 1.9f, 0.9f - k * 0.15f) * (15 - k * 3); for (int y = top; y < LH; y++) dot(x, y, y == top ? mix(hill[k], 0xffffb070, 70 - k * 18) : hill[k]);
+        }
+    } else if (theme == GRID) {                              /* stars above a floor of light lines */
+        enum { FAR_ = 430 };
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
+            uint32_t c = y < FAR_ ? mix(0xff060818, 0xff1c1f55, y * y / (FAR_ * FAR_ / 256)) : mix(0xff141a4a, 0xff070a1c, (y - FAR_) * 256 / (H - FAR_));
+            if (y >= FAR_) {
+                float z = 40.0f / (y - FAR_ + 1.5f), gx = SDL_fabsf(SDL_fmodf(SDL_fabsf((x - 640) * z / 40) + 0.5f, 1) - 0.5f) * 40 / z, gz = SDL_fmodf(z * 9, 1), wide = z * 9 / (y - FAR_ + 1.5f);
+                float on = gx < 1.6f ? 1 : gz < wide * 1.6f ? 1 : 0, fade = (y - FAR_) / 40.0f; if (fade > 1) fade = 1;
+                if (on > 0) c = mix(c, 0xff20c8e8, 110 * fade);
+            }
+            int glow = y < FAR_ ? FAR_ - y : (y - FAR_) * 3; if (glow < 90) c = mix(c, 0xff38d8f0, (90 - glow) * (90 - glow) / 50);
+            back[y * W + x] = c;
+        }
+        stars(260, 330, 1);
+    } else if (theme == COPPER) {                            /* colour bars and stars, like the demos */
+        static const uint32_t hue[] = { 0xffd02030, 0xffe07a10, 0xffd8c020, 0xff20a040, 0xff2060d0, 0xff8030c0 };
+        for (int i = 0; i < W * H; i++) back[i] = mix(0xff02030a, 0xff0a1030, i / W * 256 / H);
+        stars(420, H - 2, 1); for (int i = 0; i < 6; i++) bar(190 + i * 34, 30, hue[i]);
+    } else if (theme == PLASMA) {                            /* slow waves of colour, another favourite of the demos */
+        static const uint32_t pal[] = { 0xff0c1038, 0xff14205c, 0xff1a3a80, 0xff1c5c98, 0xff2a7c9c, 0xff4a5ca8, 0xff6a3a9c, 0xff5a2478, 0xff341858, 0xff180f3a };
+        for (int y = 0; y < LH; y++) for (int x = 0; x < LW; x++) {
+            float v = SDL_sinf(x * 0.035f) + SDL_sinf((y * 0.8f + x * 0.4f) * 0.05f) + SDL_sinf(SDL_sqrtf((x - 230.0f) * (x - 230.0f) + (y - 40.0f) * (y - 40.0f)) * 0.06f) + SDL_sinf(SDL_sqrtf((x - 60.0f) * (x - 60.0f) + (y - 150.0f) * (y - 150.0f)) * 0.045f);
+            dot(x, y, dither(pal, 10, SDL_fmodf((v + 4) * 2.2f, 9), x, y));
+        }
+    } else {                                                 /* rows of floppy disks */
+        for (int y = 0; y < LH; y++) for (int x = 0; x < LW; x++) {
+            int row = (y + 14) / 36, u = (x + 10 + (row & 1) * 20) % 40 - 8, v = (y + 14) % 36 - 6; uint32_t bg = mix(0xff10264a, 0xff0a1530, y * 256 / LH), c = bg;
+            if (u >= 0 && u < 24 && v >= 0 && v < 24 && !(u + (23 - v) > 44)) {
+                c = 0xff2b62b0; if (u == 0 || v == 0) c = 0xff5a90d8; else if (u == 23 || v == 23) c = 0xff1a4078;
+                if (u >= 6 && u < 18 && v < 9) c = u >= 13 && u < 16 && v > 0 && v < 7 ? 0xff24406c : 0xffb8c2d0;       /* the metal slide */
+                if (u >= 3 && u < 21 && v >= 12 && v < 23) c = v == 12 ? 0xffe07a30 : (v == 15 || v == 18) && u > 4 && u < 19 ? 0xff9aa4b4 : 0xffe8e6de;      /* the label */
+                c = mix(bg, c, 120);
+            }
+            dot(x, y, c);
+        }
+    }
+    /* calmer behind the words */
+    for (int y = 0; y < H; y++) { int t = y < 130 ? (130 - y) * 2 : y > 460 ? (y - 460) * 3 : 0, most = theme == DUSK ? y < 130 ? 120 : 60 : theme == DISKETTES ? 205 : 170; if (t > most) t = most; for (int x = 0; t && x < W; x++) back[y * W + x] = mix(back[y * W + x], 0xff080a18, t); }
+}
+
+/* ---------- the screen: SDL window, and on the THEA1200 (driver malifb) OpenGL ES on top ---------- */
+static SDL_Window *win; static SDL_Renderer *ren; static SDL_Texture *tex; static int mali;
+static void *dpy, *surf, *ctx; static struct { unsigned short w, h; } native; static int glw, glh;
+static void *egl, *gles;
+#define F(lib, ret, name, args) static ret (*name) args; 
+F(egl, void *, eglGetDisplay, (void *)) F(egl, unsigned, eglInitialize, (void *, int *, int *)) F(egl, unsigned, eglBindAPI, (unsigned))
+F(egl, unsigned, eglChooseConfig, (void *, const int *, void **, int, int *)) F(egl, void *, eglCreateWindowSurface, (void *, void *, void *, const int *))
+F(egl, void *, eglCreateContext, (void *, void *, void *, const int *)) F(egl, unsigned, eglMakeCurrent, (void *, void *, void *, void *))
+F(egl, unsigned, eglSwapBuffers, (void *, void *)) F(egl, unsigned, eglSwapInterval, (void *, int)) F(egl, unsigned, eglQuerySurface, (void *, void *, int, int *))
+F(egl, unsigned, eglDestroySurface, (void *, void *)) F(egl, unsigned, eglDestroyContext, (void *, void *)) F(egl, unsigned, eglTerminate, (void *)) F(egl, int, eglGetError, (void))
+F(gl, unsigned, glCreateShader, (unsigned)) F(gl, void, glShaderSource, (unsigned, int, const char *const *, const int *)) F(gl, void, glCompileShader, (unsigned))
+F(gl, unsigned, glCreateProgram, (void)) F(gl, void, glAttachShader, (unsigned, unsigned)) F(gl, void, glLinkProgram, (unsigned)) F(gl, void, glUseProgram, (unsigned))
+F(gl, void, glGetProgramiv, (unsigned, unsigned, int *)) F(gl, void, glBindAttribLocation, (unsigned, unsigned, const char *))
+F(gl, void, glVertexAttribPointer, (unsigned, int, unsigned, unsigned char, int, const void *)) F(gl, void, glEnableVertexAttribArray, (unsigned))
+F(gl, void, glGenTextures, (int, unsigned *)) F(gl, void, glBindTexture, (unsigned, unsigned)) F(gl, void, glTexParameteri, (unsigned, unsigned, int))
+F(gl, void, glTexImage2D, (unsigned, int, int, int, int, int, unsigned, unsigned, const void *)) F(gl, void, glTexSubImage2D, (unsigned, int, int, int, int, int, unsigned, unsigned, const void *))
+F(gl, void, glViewport, (int, int, int, int)) F(gl, void, glDrawArrays, (unsigned, int, int)) F(gl, const unsigned char *, glGetString, (unsigned)) F(gl, unsigned, glGetError, (void))
+#undef F
+static int gl_load(void) {
+    egl = dlopen("libEGL.so", RTLD_NOW | RTLD_GLOBAL); if (!egl) egl = dlopen("libEGL.so.1", RTLD_NOW | RTLD_GLOBAL);
+    gles = dlopen("libGLESv2.so", RTLD_NOW | RTLD_GLOBAL); if (!gles) gles = dlopen("libGLESv2.so.2", RTLD_NOW | RTLD_GLOBAL);
+    if (!egl || !gles) { lg("graphics library: %s", dlerror()); return 0; }
+#define L(l, n) if (!(*(void **)&n = dlsym(l, #n))) { lg("missing: " #n); return 0; }
+    L(egl, eglGetDisplay) L(egl, eglInitialize) L(egl, eglBindAPI) L(egl, eglChooseConfig) L(egl, eglCreateWindowSurface) L(egl, eglCreateContext)
+    L(egl, eglMakeCurrent) L(egl, eglSwapBuffers) L(egl, eglSwapInterval) L(egl, eglQuerySurface) L(egl, eglDestroySurface) L(egl, eglDestroyContext) L(egl, eglTerminate) L(egl, eglGetError)
+    L(gles, glCreateShader) L(gles, glShaderSource) L(gles, glCompileShader) L(gles, glCreateProgram) L(gles, glAttachShader) L(gles, glLinkProgram) L(gles, glUseProgram)
+    L(gles, glGetProgramiv) L(gles, glBindAttribLocation) L(gles, glVertexAttribPointer) L(gles, glEnableVertexAttribArray) L(gles, glGenTextures) L(gles, glBindTexture)
+    L(gles, glTexParameteri) L(gles, glTexImage2D) L(gles, glTexSubImage2D) L(gles, glViewport) L(gles, glDrawArrays) L(gles, glGetString) L(gles, glGetError)
+#undef L
+    return 1;
+}
+static unsigned shader(unsigned kind, const char *src) { unsigned s = glCreateShader(kind); glShaderSource(s, 1, &src, 0); glCompileShader(s); return s; }
+static int gl_open(void) {
+    static const int want[] = { 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3021, 8, 0x3033, 4, 0x3040, 4, 0x3038 }, es2[] = { 0x3098, 2, 0x3038 };
+    static const float quad[] = { -1, 1, 1, 1, -1, -1, 1, -1 };
+    if (!eglGetDisplay && !gl_load()) return 0;
+    void *cfg; int n = 0, ok = 0; unsigned p, t;
+    native.w = glw; native.h = glh; ctx = surf = 0;
+    if (!(dpy = eglGetDisplay(0)) || !eglInitialize(dpy, 0, 0)) goto bad;
+    eglBindAPI(0x30a0);
+    if (!eglChooseConfig(dpy, want, &cfg, 1, &n) || n < 1) goto bad;
+    /* on the THEA1200 a window is just its size; on a PC (test only) it is an X window */
+    void *nw = getenv("CAR_XWIN") ? (void *)(uintptr_t)strtoul(getenv("CAR_XWIN"), 0, 0) : (void *)&native;
+    if (!(surf = eglCreateWindowSurface(dpy, cfg, nw, 0)) || !(ctx = eglCreateContext(dpy, cfg, 0, es2)) || !eglMakeCurrent(dpy, surf, surf, ctx)) goto bad;
+    eglQuerySurface(dpy, surf, 0x3057, &glw); eglQuerySurface(dpy, surf, 0x3056, &glh); eglSwapInterval(dpy, 1);
+    p = glCreateProgram();
+    glAttachShader(p, shader(0x8b31, "attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x+1.0,1.0-a.y)*0.5;gl_Position=vec4(a,0.0,1.0);}"));
+    glAttachShader(p, shader(0x8b30, "precision mediump float;varying vec2 v;uniform sampler2D s;void main(){gl_FragColor=vec4(texture2D(s,v).bgr,1.0);}"));
+    glBindAttribLocation(p, 0, "a"); glLinkProgram(p); glGetProgramiv(p, 0x8b82, &ok);
+    if (!ok) { lg("shader problem"); return 0; }
+    glUseProgram(p); glVertexAttribPointer(0, 2, 0x1406, 0, 0, quad); glEnableVertexAttribArray(0);
+    glGenTextures(1, &t); glBindTexture(0xde1, t);
+    glTexParameteri(0xde1, 0x2801, 0x2601); glTexParameteri(0xde1, 0x2800, 0x2601); glTexParameteri(0xde1, 0x2802, 0x812f); glTexParameteri(0xde1, 0x2803, 0x812f);
+    glTexImage2D(0xde1, 0, 0x1908, W, H, 0, 0x1908, 0x1401, 0); glViewport(0, 0, glw, glh);
+    lg("screen %dx%d, %s", glw, glh, glGetString(0x1f01)); return 1;
+bad:
+    lg("EGL problem %x", eglGetError()); return 0;
+}
+static SDL_GameController *pads[8]; static SDL_Joystick *joys[8];
+static void open_pads(void) {
+    for (int i = 0; i < 8; i++) { if (pads[i]) SDL_GameControllerClose(pads[i]); if (joys[i]) SDL_JoystickClose(joys[i]); pads[i] = 0; joys[i] = 0; }
+    for (int i = 0; i < SDL_NumJoysticks() && i < 8; i++) {
+        if (SDL_IsGameController(i)) pads[i] = SDL_GameControllerOpen(i); else joys[i] = SDL_JoystickOpen(i);
+        lg("pad: %s%s", SDL_JoystickNameForIndex(i), pads[i] ? "" : " (no known layout)");
+    }
+}
+static int video_open(void) {
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER)) { lg("video: %s", SDL_GetError()); return 0; }
+    const char *drv = SDL_GetCurrentVideoDriver(); mali = (drv && !strcasecmp(drv, "malifb")) || getenv("CAR_XWIN"); lg("video driver: %s", drv);
+    win = SDL_CreateWindow("Games", 0, 0, W, H, SDL_WINDOW_SHOWN | (mali ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+    if (!win) { lg("window: %s", SDL_GetError()); return 0; }
+    SDL_GetWindowSize(win, &glw, &glh);
+    if (mali) { if (!gl_open()) return 0; }
+    else {
+        ren = SDL_CreateRenderer(win, -1, 0); if (!ren) { lg("screen: %s", SDL_GetError()); return 0; }
+        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, W, H);
+    }
+    SDL_ShowCursor(0);
+    SDL_GameControllerAddMappingsFromFile("/usr/share/manhattan/data/gamecontrollerdb.txt");
+    open_pads(); return 1;
+}
+static void video_close(void) {
+    for (int i = 0; i < 8; i++) { if (pads[i]) SDL_GameControllerClose(pads[i]); if (joys[i]) SDL_JoystickClose(joys[i]); pads[i] = 0; joys[i] = 0; }
+    if (mali && dpy) { eglMakeCurrent(dpy, 0, 0, 0); if (ctx) eglDestroyContext(dpy, ctx); if (surf) eglDestroySurface(dpy, surf); eglTerminate(dpy); dpy = 0; }
+    if (ren) { SDL_DestroyRenderer(ren); ren = 0; }
+    if (win) { SDL_DestroyWindow(win); win = 0; }
+    SDL_QuitSubSystem(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER);
+}
+static void show(void) {
+    static int shot; const char *s = getenv("CAR_SHOT");
+    if (s) { char *p = fmt("%s/%03d.bmp", s, shot++); SDL_Surface *f = SDL_CreateRGBSurfaceWithFormatFrom(px, W, H, 32, W * 4, SDL_PIXELFORMAT_ARGB8888); SDL_SaveBMP(f, p); SDL_FreeSurface(f); free(p); }
+    if (mali) { glTexSubImage2D(0xde1, 0, 0, 0, W, H, 0x1908, 0x1401, px); glDrawArrays(5, 0, 4); eglSwapBuffers(dpy, surf); }
+    else { SDL_UpdateTexture(tex, 0, px, W * 4); SDL_RenderCopy(ren, tex, 0, 0); SDL_RenderPresent(ren); }
+}
+
+/* ---------- starting a game ---------- */
+static unsigned le(const uint8_t *p, int n) { unsigned v = 0; while (n--) v = v << 8 | p[n]; return v; }
+/* Finds the .slave files in an .lha by reading only its headers. Prefers the one called want. */
+static char *find_slave(const char *lha, const char *want) {
+    FILE *f = fopen(lha, "rb"); char *best = 0; if (!f) return 0;
+    for (long at = 0; ; ) {
+        uint8_t h[4096]; char name[600] = "", dir[600] = ""; fseek(f, at, SEEK_SET);
+        int got = fread(h, 1, sizeof h, f); if (got < 24 || !h[0]) break;
+        if (h[2] != '-' || h[6] != '-') { lg("lha: strange header at %ld", at); break; }
+        long packed = le(h + 7, 4), size; int lev = h[20], ext = 0;
+        if (lev == 2) { size = le(h, 2) + packed; ext = 24; }
+        else {
+            size = h[0] + 2 + packed; int n = h[21]; if (22 + n < got) snprintf(name, sizeof name, "%.*s", n, (char *)h + 22);
+            if (lev == 1) ext = h[0];
+        }
+        while (ext && ext + 5 < got) {
+            int n = le(h + ext, 2); if (n < 3 || ext + n > got) break;
+            char *d = h[ext + 2] == 1 ? name : h[ext + 2] == 2 ? dir : 0;
+            if (d) { snprintf(d, 600, "%.*s", n - 3, (char *)h + ext + 3); for (char *c = d; *c; c++) if (*(uint8_t *)c == 0xff) *c = '/'; }
+            ext += n;
+        }
+        for (char *c = name; *c; c++) if (*c == '\\') *c = '/';      /* old archives keep the folder in the name */
+        int dl = strlen(dir), nl = strlen(name);
+        if (nl > 6 && !strcasecmp(name + nl - 6, ".slave")) {
+            char *full = fmt("%s%s%s", dir, dl && dir[dl - 1] != '/' ? "/" : "", name), *base = strrchr(full, '/'); base = base ? base + 1 : full;
+            int hit = want && !strcasecmp(base, want);
+            if (!best || hit) { free(best); best = full; } else free(full);
+            if (hit) break;
+        }
+        if (size < 22) break;
+        at += size;
+    }
+    fclose(f); return best;
+}
+/* Retro Games' package has WHDLoad in boot-data.zip. A file AGM Data/WHDLoad/WHDLoad on the stick is used instead: the Amiga looks in game/boot/C first. */
+static int copy_file(const char *from, const char *to);
+static void newer_whdload(void) {
+    char *from = own_file("WHDLoad/WHDLoad", R_OK), *to = fmt("%s/game/boot/C/WHDLoad", here); long n = 0; unlink(to);
+    char *b = from ? readfile(from, 1 << 20, &n) : 0, *v = b ? memmem(b, n, "$VER: WHDLoad ", 14) : 0;
+    if (b && (n < 1000 || memcmp(b, "\0\0\3\363", 4) || !v)) lg("AGM Data/WHDLoad/WHDLoad is not the WHDLoad program, so it is not used");
+    else if (b) { if (copy_file(from, to) && !chmod(to, 0755)) lg("WHDLoad %.*s from AGM Data/WHDLoad", (int)strcspn(v + 14, "\r\n"), v + 14); else { unlink(to); lg("the newer WHDLoad could not be copied"); } }
+    free(b); free(from); free(to);
+}
+static int prepare(Game *g, char *cfg) {
+    char *p, *slave, *sub, *base; Db *b = find_db(g->file); FILE *f;
+    char *want = b ? tagval(b->entry, b->end, "slave_default") : 0, *data = 0;
+    slave = find_slave(g->path, want); if (!slave) { tell("There is no WHDLoad .slave file in %.80s.lha", g->file); return 0; }
+    sub = strdup(slave); base = strrchr(sub, '/'); if (base) *base++ = 0; else { base = slave; *sub = 0; }
+    if (b) for (const char *s = b->entry; (s = memmem(s, b->end - s, "<slave number", 13)); s += 13) {   /* settings for this slave */
+        const char *e = memmem(s, b->end - s, "</slave>", 8); if (!e) break;
+        char *n = tagval(s, e, "filename"); if (is(n, base)) { data = tagval(s, e, "datapath"); break; }
+    }
+    lg("slave %s, data %s, %s", slave, data ? data : "-", b ? "in game list" : "not in game list");
+    static const char *const d[] = { "game", "game/boot", "game/boot/S", "game/boot/C", "game/boot/Libs", "game/boot/Devs" };
+    for (int i = 0; i < 6; i++) { p = fmt("%s/%s", here, d[i]); mkdir(p, 0755); free(p); }
+    char *lnk = fmt("%s/game/game.lha", here), *kick = fmt("%s/game/boot/Devs/Kickstarts", here), *k = fmt("%s/Kickstarts", whd);
+    unlink(lnk); unlink(kick); p = fmt("%s/game/boot/whdload.txt", here); unlink(p); free(p); p = fmt("%s/game/boot/finished", here); unlink(p); free(p); int bad = symlink(g->path, lnk) | symlink(k, kick); free(lnk); free(kick); free(k);
+    newer_whdload();
+    p = fmt("%s/game/boot/S/Startup-Sequence", here); f = fopen(p, "w"); free(p); if (!f || bad) { tell("No room in memory to prepare the game"); if (f) fclose(f); return 0; }
+    /* the first thing on the Amiga screen, while it unpacks the game: *E[ starts a screen command, *N a new line */
+    char name[80], *o = name;
+    for (const char *c = g->name; *c && o < name + 60; ) { int u = utf(&c); if (u >= 32 && u < 127 && u != '*' && u != '"') *o++ = u; }
+    *o = 0;
+    fprintf(f, "Echo \"*E[0 p*E[H*E[J*N*N*N*N   *E[1mLoading %s*E[0m*N*N   The screen can go black for half a minute or more.*N   That is normal. Please wait for the game to appear.\"\n", name);
+    fprintf(f, "FAILAT 999\nDH3:C/Assign C: DH3:C ADD\nDH3:C/Assign LIBS: DH3:Libs ADD\nCD \"Games:%s\"\n"
+               "WHDLoad >DH0:whdload.txt SLAVE=\"Games:%s\" PRELOAD NOREQ NOWRITECACHE SPLASHDELAY=0", sub, slave);
+    fprintf(f, " SAVEPATH=Saves:Savegames/ SAVEDIR=\"%s\"", sub);
+    if (data && *data) fprintf(f, " DATA=\"%s\"", data);
+    fprintf(f, "\nEcho >DH0:finished ok\nDH3:C/AmiQuit\n"); fclose(f);
+    p = fmt("%s/whdboot/save-data", whd); mkdir(p, 0755); char *q = fmt("%s/Savegames", p); mkdir(q, 0755); free(p); free(q);
+
+    if (!(f = fopen(cfg, "w"))) { tell("No room in memory to prepare the game"); return 0; }
+    char *clock = hw(b, "CLOCK"), *z3 = hw(b, "Z3_RAM"); int fast = speed_of(g) == FAST;
+    fprintf(f, "kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068.A1200\nchipset=aga\nchipmem_size=4\nbogomem_size=0\nfastmem_size=8\n"
+               "z3mem_size=%d\ncpu_model=68020\ncpu_24bit_addressing=%s\ncpu_speed=%s\n", z3 ? atoi(z3) : 0, z3 ? "false" : "true", fast ? "max" : "real");
+    if (clock && !fast) fprintf(f, "finegrain_cpu_speed=512\ncpu_multiplier=%d\n", 8);
+    if (is(hw(b, "CPU_EXACT"), "TRUE")) fprintf(f, "cpu_cycle_exact=true\ncpu_memory_cycle_exact=true\nblitter_cycle_exact=true\n");
+    fprintf(f, "ntsc=%s\nimmediate_blits=%s\n", is(hw(b, "NTSC"), "TRUE") ? "true" : "false", is(hw(b, "BLITTER"), "IMMEDIATE") ? "true" : "false");
+    int mouse = is(hw(b, "PORT0"), "MOUSE"), cd32 = is(hw(b, "PORT1"), "CD32");
+    fprintf(f, "nr_floppies=1\nfloppy0=\nfloppy0type=0\nshow_leds=no\nuse_gui=no\njoyport0=%s\njoyport0mode=%s\njoyport1=joy0\njoyport1mode=%s\n",
+            mouse || SDL_NumJoysticks() < 2 ? "mouse0" : "joy1", mouse || SDL_NumJoysticks() < 2 ? "mousenowheel" : "djoy", cd32 ? "cd32joy" : "djoy");
+    fprintf(f, "amiberry.ignore_gui=no\namiberry.gfx_auto_crop=true\namiberry.gfx_correct_aspect=1\nsound_max_buff=1024\n");
+    if (b) for (const char *s = b->entry; (s = memmem(s, b->end - s, "joyport", 7)); ) {
+        int n = strcspn(s, "\r\n <"); if (n < 200) fprintf(f, "%.*s\n", n, s); s += n;
+    }
+    fprintf(f, "filesystem2=rw,DH0:DH0:%s/game/boot,10\nfilesystem2=ro,DH3:DH3:%s/game/package/whdboot/boot-data.zip,-10\n"
+               "filesystem2=ro,DH1:Games:%s/game/game.lha,-20\nfilesystem2=rw,DH2:Saves:%s/game/package/whdboot/save-data,-30\n", here, here, here, here);
+    fclose(f); free(clock); free(z3); free(want); free(slave); free(sub); return 1;
+}
+/* ---------- floppy games: the disks are copied to memory, so the files on the stick never change ---------- */
+static int copy_file(const char *from, const char *to) {
+    FILE *i = fopen(from, "rb"), *o = i ? fopen(to, "wb") : 0; static char b[1 << 16]; size_t n; int ok = o != 0;
+    if (o) { while ((n = fread(b, 1, sizeof b, i)) > 0) if (fwrite(b, 1, n, o) != n) ok = 0; ok = ok && !ferror(i) && !fflush(o) && !fsync(fileno(o)); ok &= !fclose(o); }
+    if (i) fclose(i);
+    return ok;
+}
+/* Reads the .adf number want (in order of name) from a .zip. Gives how many there are, or 0 if the zip can't be used. */
+typedef struct { char name[300]; unsigned at, packed, size, crc; int how; } Zipped;
+static int zipcmp(const void *a, const void *b) { return strcasecmp(((Zipped *)a)->name, ((Zipped *)b)->name); }
+static unsigned crc32_of(const uint8_t *p, long n) {
+    unsigned c = ~0u; while (n--) { c ^= *p++; for (int i = 0; i < 8; i++) c = c >> 1 ^ (c & 1 ? 0xedb88320u : 0); } return ~c;
+}
+static int from_zip(const char *zip, int want, char **out, long *len) {
+    long n = 0; uint8_t *z = (uint8_t *)readfile(zip, 64 << 20, &n); Zipped v[DISKS]; int count = 0; *out = 0; if (!z) return 0;
+    long e = n - 22; while (e >= 0 && n - e < 66000 && memcmp(z + e, "PK\5\6", 4)) e--;
+    if (e < 0 || memcmp(z + e, "PK\5\6", 4)) { free(z); return 0; }
+    long at = le(z + e + 16, 4);
+    for (int files = le(z + e + 10, 2); files-- && at + 46 <= n && !memcmp(z + at, "PK\1\2", 4); ) {
+        uint8_t *h = z + at; int nl = le(h + 28, 2); if (at + 46 + nl > n) break;
+        if (nl > 4 && nl < 300 && !strncasecmp((char *)h + 42 + nl, ".adf", 4) && !(h[8] & 1) && count < DISKS) {
+            Zipped *q = &v[count++]; snprintf(q->name, sizeof q->name, "%.*s", nl, (char *)h + 46);
+            q->how = le(h + 10, 2); q->crc = le(h + 16, 4); q->packed = le(h + 20, 4); q->size = le(h + 24, 4); q->at = le(h + 42, 4);
+        }
+        at += 46 + nl + le(h + 30, 2) + le(h + 32, 2);
+    }
+    qsort(v, count, sizeof *v, zipcmp);
+    if (want < count) {
+        Zipped *q = &v[want]; long d = q->at;
+        if (d + 30 <= n && !memcmp(z + d, "PK\3\4", 4) && q->size && q->size <= 4 << 20) {
+            d += 30 + le(z + d + 26, 2) + le(z + d + 28, 2);
+            if (d <= n && q->packed <= (unsigned long)(n - d)) {
+                char *o = malloc(q->size); int got = -1;
+                if (q->how == 8) got = stbi_zlib_decode_noheader_buffer(o, q->size, (char *)z + d, q->packed);
+                else if (!q->how && q->packed == q->size) { memcpy(o, z + d, q->size); got = q->size; }
+                if (got == (int)q->size && crc32_of((uint8_t *)o, got) == q->crc) { *out = o; *len = got; } else free(o);
+            }
+        }
+    }
+    free(z); return count;
+}
+static int is_zip(const char *p) { int n = strlen(p); return n > 4 && !strcasecmp(p + n - 4, ".zip"); }
+static int write_file(const char *p, const char *b, long n) { FILE *f = fopen(p, "wb"); if (!f) return 0; int ok = (long)fwrite(b, 1, n, f) == n; return !fclose(f) && ok; }
+/* The next disk goes into the first drive with R alone. HOME + R, as in the THEA1200 manual, is no use here: HOME already ends the game.
+   Some versions of the emulator may lack the one-step action; then R chooses the disk and L puts it in. */
+static int one_step(void) {
+    static int known = -1; if (known >= 0) return known;
+    if (getenv("CAR_EMU")) return known = !getenv("CAR_OLD");
+    long n = 0; char *b = readfile("/emulator/usr/bin/amiberry", 64 << 20, &n);
+    known = !b || memmem(b, n, "Insert next Disk Swapper slot in DF0:", 37); 
+    lg("disk change: %s%s", known ? "R" : "R, then L", !b ? " (emulator could not be read)" : known || memmem(b, n, "Next slot in Disk Swapper", 25) ? "" : " (not in this emulator)");
+    free(b); return known;
+}
+static char *saved_disk(const Game *g, int i) { char *n = fmt("Saved disks/%s/disk%d.adf", g->file, i + 1), *p = own_file(n, R_OK); free(n); return p; }
+static int prepare_adf(Game *g, char *cfg) {
+    for (int i = 0; i < DISKS; i++) { char *p = fmt("%s/game/disk%d.adf", here, i + 1); unlink(p); free(p); }
+    if (g->ndisks == 1 && is_zip(g->disk[0])) {                /* all disks of a game can be in one .zip */
+        char *b; long n; int k = from_zip(g->disk[0], 0, &b, &n); free(b);
+        for (int i = 1; i < k; i++) { g->disk[i] = g->disk[0]; g->in[i] = i; g->num[i] = i + 1; g->ndisks = i + 1; }
+    }
+    for (int i = 0; i < g->ndisks; i++) {
+        char *p = fmt("%s/game/disk%d.adf", here, i + 1), *s = saved_disk(g, i), *b = 0; long n = 0; int own = s && !access(s, R_OK);
+        const char *from = own ? s : g->disk[i];
+        if (is_zip(from)) from_zip(from, g->in[i], &b, &n); else b = readfile(from, 4 << 20, &n);
+        int ok = b && n && write_file(p, b, n); lg("disk %d: %s%s", i + 1, from, ok ? "" : " (could not be read)");
+        if (ok) g->sum[i] = crc32_of((uint8_t *)b, n);
+        /* Kickstart 1.3 can't start a disk in the newer format that Kickstart 2 brought */
+        if (ok && !i && !g->sure && g->machine == A500 && n > 4 && !memcmp(b, "DOS", 3) && b[3] >= 1 && b[3] <= 7) { g->machine = A500PLUS; lg("disk format %d, so Kickstart 2.04", b[3]); }
+        free(b); free(p); free(s);
+        if (!ok) { tell(is_zip(from) ? "No usable .adf in the .zip of disk %d" : "Disk %d could not be read", i + 1); return 0; }
+    }
+    const char *rom = machines[g->machine].rom; char *kick = *rom == '/' ? strdup(rom) : fmt("%s/game/package/Kickstarts/%s", here, rom);
+    if (*rom != '/' && access(kick, R_OK)) { tell("%s: %s is not in THEA1200/Kickstarts on the stick", machines[g->machine].label, rom); free(kick); return 0; }
+    char *p = fmt("%s/game/game.m3u", here); FILE *f = fopen(p, "w"); free(p); if (!f) { tell("No room in memory to prepare the game"); return 0; }
+    for (int i = 0; i < g->ndisks; i++) fprintf(f, "disk%d.adf\n", i + 1);
+    fclose(f); if (!(f = fopen(cfg, "w"))) { tell("No room in memory to prepare the game"); return 0; }
+    fprintf(f, "kickstart_rom_file=%s\n%sfastmem_size=0\n", kick, machines[g->machine].cfg); free(kick);
+    int drives = g->ndisks < 4 ? g->ndisks : 4;
+    fprintf(f, "z3mem_size=0\ncpu_24bit_addressing=true\ncpu_speed=real\nfloppy_speed=%d\nnr_floppies=%d\n", speed_of(g) == FAST ? 800 : 100, drives);
+    for (int i = 0; i < drives; i++) fprintf(f, "floppy%d=%s/game/disk%d.adf\nfloppy%dtype=0\n", i, here, i + 1, i);
+    /* the sound of a drive stepping comes too fast at the higher speed and turns into a rattle, so only normal speed has it */
+    if (speed_of(g) == FAST) for (int i = 0; i < 4; i++) fprintf(f, "floppy%dsound=0\n", i);
+    if (g->ndisks > 1) for (int i = 0; i < g->ndisks; i++) fprintf(f, "diskimage%d=%s/game/disk%d.adf\n", i, here, i + 1);
+    fprintf(f, "show_leds=no\nuse_gui=no\njoyport0=%s\njoyport0mode=%s\njoyport1=joy0\njoyport1mode=djoy\n", SDL_NumJoysticks() < 2 ? "mouse0" : "joy1", SDL_NumJoysticks() < 2 ? "mousenowheel" : "djoy");
+    fprintf(f, "amiberry.ignore_gui=no\namiberry.gfx_auto_crop=true\namiberry.gfx_correct_aspect=1\nsound_max_buff=1024\n");
+    if (g->ndisks > 1) fputs(one_step() ? "joyport1_amiberry_custom_none_rightshoulder=Insert next Disk Swapper slot in DF0:\n"
+        : "joyport1_amiberry_custom_none_rightshoulder=Next slot in Disk Swapper\njoyport1_amiberry_custom_none_leftshoulder=Insert disk in current Disk Swapper slot in DF0:\n", f);
+    fclose(f); return 1;
+}
+static void keep_disks(Game *g) {                            /* a game that saved on its disk: keep that copy on the stick */
+    for (int i = 0; i < g->ndisks; i++) {
+        char *p = fmt("%s/game/disk%d.adf", here, i + 1), *s = saved_disk(g, i); long n = 0; char *now = readfile(p, 4 << 20, &n);
+        int changed = now && n && crc32_of((uint8_t *)now, n) != g->sum[i]; free(now);
+        if (s && changed) {
+            char *d = own_file("Saved disks", R_OK), *t = fmt("%s.new", s); if (d) mkdir(d, 0755);
+            char *e = fmt("%s/%s", d ? d : "", g->file); mkdir(e, 0755); int ok = copy_file(p, t) && !rename(t, s);
+            lg("disk %d changed: %s", i + 1, ok ? "kept" : "could not be kept"); if (!ok) tell("What the game saved could not be kept on the stick");
+            free(d); free(t); free(e);
+        }
+        unlink(p); free(p); free(s);
+    }
+}
+static void child(char **arg) {
+    static char *const env[] = { "EXTERNAL_FILES_DIR=/usr/share/amiberry", "WHDBOOT_SAVE_DATA=/tmp/amiberry/saves", 0 };
+    for (int i = 3; i < 256; i++) close(i);
+    if (getenv("CAR_EMU")) { arg[0] = getenv("CAR_EMU"); execv(arg[0], arg); _exit(127); }
+    if (chroot("/emulator") || chdir("/tmp")) _exit(126);
+    /* the THEA1200 menu gives the emulator these same, smaller rights */
+    struct __user_cap_header_struct h = { _LINUX_CAPABILITY_VERSION_3, 0 }; struct __user_cap_data_struct c[2];
+    for (int i = 0; i < 4; i++) prctl(PR_CAPBSET_DROP, i, 0, 0, 0);
+    if (!syscall(SYS_capget, &h, c)) { c[0].effective &= ~15; c[0].permitted &= ~15; c[0].inheritable &= ~15; syscall(SYS_capset, &h, c); }
+    execve("/usr/bin/amiberry", arg, env); _exit(127);
+}
+/* What WHDLoad printed, on one line. It only prints when something is wrong. */
+static char *game_output(void) {
+    char *p = fmt("%s/game/boot/whdload.txt", here), *t = readfile(p, 600, 0), *q = t; free(p); if (!t) return 0;
+    for (char *s = t; *s; s++) if ((unsigned char)*s >= 32 && (unsigned char)*s < 127) *q++ = *s; else if (q > t && q[-1] != ' ') *q++ = ' ';
+    while (q > t && q[-1] == ' ') q--;
+    *q = 0; return t;
+}
+static void save_log(void) {                                /* onto the stick, so it is there even after a power-off */
+    char *p = fmt("%s/log.txt", here); long n; char *t = readfile(p, 1 << 20, &n); free(p); if (!t) return;
+    for (int u = 0; u < 4; u++) {
+        p = fmt("%s/usb%d/AGM Data", mnt, u); if (!access(p, W_OK)) { char *o = fmt("%s/log.txt", p); FILE *f = fopen(o, "wb"); if (f) { fwrite(t, 1, n, f); fclose(f); } free(o); } free(p);
+    }
+    free(t); sync();
+}
+/* ---------- the THEA1200's own Workbench ----------
+   In Workbench mode the THEA1200 starts thea1200_system.* from the stick, and puts its own Workbench there if there is none. The launcher's
+   small starter has that name too. To make way, the THEA1200 gets to see the folder AGM Data/Workbench as if it were the whole stick, with
+   everything else of the stick shown inside it, but not the starter. These are mounts, so they only exist in memory: after a power-off, or when
+   the launcher starts, the stick is as it was. The starter is not renamed. The Workbench that the THEA1200 makes ends up in AGM Data/Workbench.
+   If the mounts fail, the starter is renamed instead (to AGM Data/Start), which stays so until the launcher starts from Media Access. */
+static char *stick(const char *sub) { char *l = own_file("", W_OK); if (!l) return 0; char *p = fmt("%s../%s", l, sub); free(l); return p; }
+static int is_ours(const char *path) {                       /* the starter that came with the launcher? */
+    const char *e = strrchr(path, '.'); struct stat st; if (!e || stat(path, &st)) return 0;
+    if (!strcasecmp(e, ".hdf")) return st.st_size == 2 << 20;
+    char *t = strcasecmp(e, ".uae") ? 0 : readfile(path, 100, 0); int ok = t && strstr(t, "Starts the game launcher") != 0; free(t); return ok;
+}
+static int move_system(const char *from, const char *to, int ours) {      /* ours: 1 only the starter, 0 only the rest. Gives how many moved, or -1 */
+    char *a = stick(from), *b = stick(to); DIR *d = a && b ? opendir(a) : 0; int n = 0; char *name[32]; int k = 0;
+    if (d) { for (struct dirent *e; (e = readdir(d)) && k < 32; ) if (!strncasecmp(e->d_name, "thea1200_system.", 16)) name[k++] = strdup(e->d_name); closedir(d); }
+    for (int i = 0; i < k; i++) {
+        char *p = fmt("%s/%s", a, name[i]), *q = fmt("%s/%s", b, name[i]);
+        if (is_ours(p) == ours && n >= 0) { int ok = access(q, F_OK) && (mkdir(b, 0755), !rename(p, q)); lg("%s: %s to %s: %s", name[i], from, to, ok ? "moved" : "could not be moved"); n = ok ? n + 1 : -1; }
+        free(p); free(q); free(name[i]);
+    }
+    free(a); free(b); return n;
+}
+static int starter_back(void) {
+    char *p = stick("AGM Data/Start/thea1200_system.hdf"); int away = p && !access(p, F_OK); free(p); if (!away) return 1;
+    if (move_system(".", "AGM Data/Workbench", 0) < 0) return 0;
+    char *now = stick("thea1200_system.hdf"); int newer = now && !access(now, F_OK); free(now);
+    if (newer) {                                             /* a newer launcher was unzipped meanwhile: the starter set aside is not needed */
+        static const char *const f[] = { "AGM Data/Start/thea1200_system.hdf", "AGM Data/Start/thea1200_system.uae" };
+        for (int i = 0; i < 2; i++) { char *o = stick(f[i]); if (o && is_ours(o)) unlink(o); free(o); }
+    } else if (move_system("AGM Data/Start", ".", 1) < 0) return 0;
+    sync(); return 1;
+}
+static int make_way_renamed(void) {                          /* 1 if Workbench mode now starts the THEA1200's Workbench */
+    int n = move_system(".", "AGM Data/Start", 1); if (n < 0 || (n > 0 && move_system("AGM Data/Workbench", ".", 0) < 0)) { starter_back(); return 0; }
+    sync(); return 1;
+}
+
+static int apart;                                            /* the menu has mounts of its own, out of reach */
+static int menupid;                                          /* the THEA1200's menu, from run.sh */
+static void menu_view(void) {                                /* mount where the menu sees it, should it have mounts of its own. Only works before SDL starts its threads */
+    char *a = fmt("/proc/%d/ns/mnt", menupid), x[80] = "", y[80] = ""; int f;
+    if (menupid > 0 && readlink(a, x, sizeof x - 1) > 0 && readlink("/proc/self/ns/mnt", y, sizeof y - 1) > 0 && strcmp(x, y)) { f = open(a, O_RDONLY); apart = f < 0 || setns(f, CLONE_NEWNS); lg("the menu has mounts of its own: %s", apart ? strerror(errno) : "joined"); if (f >= 0) close(f); }
+    free(a);
+}
+/* All places where something is mounted, the newest last. */
+static int mounts(char **v, int max) {
+    FILE *f = fopen("/proc/self/mountinfo", "r"); char l[4096]; int n = 0; if (!f) return 0;
+    while (n < max && fgets(l, sizeof l, f)) {
+        char p[2048]; if (sscanf(l, "%*s %*s %*s %*s %2047s", p) != 1) continue;
+        char *q = p; for (char *c = p; *c; ) if (*c == '\\' && c[1] && c[2] && c[3]) { *q++ = (c[1] - '0') << 6 | (c[2] - '0') << 3 | (c[3] - '0'); c += 4; } else *q++ = *c++;
+        *q = 0; v[n++] = strdup(p);
+    }
+    fclose(f); return n;
+}
+static int same(const char *a, const struct stat *b) { struct stat x; return !stat(a, &x) && x.st_dev == b->st_dev && x.st_ino == b->st_ino; }
+static char *stick_root(void) { char *p = stick("."), *r_ = p ? realpath(p, 0) : 0; free(p); return r_; }
+/* The THEA1200 may show its menu or its emulator only the folder AGM Data/Workbench itself, without what is mounted inside it (seen with 0.12).
+   So that folder gets real copies of what the start disk needs, and an own file to know it by. */
+#define VIEW_MARK ".launcher view"
+static const char *const needed[] = { "Amiga Game Manager.adf", "Amiga Game Manager.cfg", "AGM Data/busybox", "AGM Data/text.ttf", "AGM Data/bold.ttf", "AGM Data/launcher", "AGM Data/run.sh", "AGM Data/start.sh", 0 };
+static int has(const char *dir, const char *name) { char *p = fmt("%s/%s", dir, name); int ok = !access(p, F_OK); free(p); return ok; }
+static int same_file(const char *a, const char *b) { struct stat x; return !stat(a, &x) && same(b, &x); }
+static int copy_whole(const char *from, const char *to) {
+    long n = 0; char *b = readfile(from, 8 << 20, &n); FILE *f = b ? fopen(to, "wb") : 0; int ok = f && fwrite(b, 1, n, f) == (size_t)n;
+    if (f && fclose(f)) ok = 0;
+    free(b); return ok;
+}
+static void mount_again(const char *root) {                  /* the whole stick is not mounted there any more: get it from its device */
+    FILE *f = fopen("/proc/self/mountinfo", "r"); char l[4096], at[2048], type[64], dev[512], *found = 0, *kind = 0; if (!f) return;
+    while (fgets(l, sizeof l, f)) { char *t = strstr(l, " - "); if (t && sscanf(l, "%*s %*s %*s %*s %2047s", at) == 1 && sscanf(t, " - %63s %511s", type, dev) == 2 && !strcmp(at, root) && *dev == '/') { free(found); free(kind); found = strdup(dev); kind = strdup(type); } }
+    fclose(f); if (found) { int bad = mount(found, root, kind, 0, 0); lg("mount %s (%s) again: %s", found, kind, bad ? strerror(errno) : "done"); } free(found); free(kind);
+}
+/* Takes the mounts away again. Also after a power-off, for the empty folders and files that they were mounted on. */
+static void whole_stick(void) {
+    char *root = stick_root(), *view = root ? fmt("%s/AGM Data/Workbench", root) : 0, *v[1024]; struct stat w; int gone = 0;
+    if (root && has(root, VIEW_MARK)) { free(view); view = strdup(root); lg("only Workbench's view of the stick is here"); }
+    if (!root || stat(view, &w)) { free(root); free(view); return; }
+    for (int again = 1, turn = 0; again && turn < 20; turn++) {
+        int n = mounts(v, 1024); again = 0; char *in = fmt("%s/", view);
+        for (int i = n - 1; i >= 0; i--) { if ((same(v[i], &w) || !strncmp(v[i], in, strlen(in))) && !umount2(v[i], MNT_DETACH)) again = 1, gone++; free(v[i]); }
+        free(in);
+    }
+    if (gone) lg("the whole stick is back (%d mounts)", gone);
+    if (has(root, VIEW_MARK) || !has(root, "AGM Data")) mount_again(root);
+    if (has(root, VIEW_MARK) || !has(root, "AGM Data")) { lg("the whole stick could not be shown again"); free(root); free(view); return; }
+    free(view); view = fmt("%s/AGM Data/Workbench", root);
+    for (int i = 0; needed[i]; i++) { char *a = fmt("%s/%s", root, needed[i]), *b = fmt("%s/%s", view, needed[i]); if (has(view, VIEW_MARK) && !access(a, F_OK) && !same_file(a, b)) unlink(b); free(a); free(b); }
+    { char *m = fmt("%s/%s", view, VIEW_MARK); unlink(m); free(m); }
+    DIR *d = opendir(root);                                  /* only empty things that the stick itself has too */
+    if (d) { for (struct dirent *e; (e = readdir(d)); ) if (*e->d_name != '.') { char *p = fmt("%s/%s", view, e->d_name); struct stat st; if (!lstat(p, &st)) { if (S_ISDIR(st.st_mode)) rmdir(p); else if (S_ISREG(st.st_mode) && !st.st_size) unlink(p); } free(p); } closedir(d); }
+    free(root); free(view);
+}
+static int make_way_mounted(void) {
+    char *root = stick_root(), *view = root ? fmt("%s/AGM Data/Workbench", root) : 0, *all_ = fmt("%s/view", here), *v[1024]; struct stat r0, w; int ok = 1, k = 0;
+    if (!root || apart || has(root, VIEW_MARK)) return 0;
+    mkdir(view, 0755); mkdir(all_, 0755); if (stat(root, &r0) || stat(view, &w)) return 0;
+    DIR *d = opendir(root); char *work[8]; int nw = 0;       /* a Work drive from an earlier Workbench belongs with it */
+    if (d) { for (struct dirent *e; (e = readdir(d)) && nw < 8; ) if (!strncasecmp(e->d_name, "thea1200_work.", 14)) work[nw++] = strdup(e->d_name); closedir(d); }
+    for (int i = 0; i < nw; i++) {
+        char *a = fmt("%s/%s", root, work[i]), *b = fmt("%s/%s", view, work[i]); struct stat st;
+        if (!stat(b, &st) && !st.st_size) unlink(b);
+        if (access(b, F_OK)) lg("%s goes to AGM Data/Workbench: %s", work[i], rename(a, b) ? strerror(errno) : "moved");
+        free(a); free(b); free(work[i]);
+    }
+    { char *m = fmt("%s/%s", view, VIEW_MARK), *l = fmt("%s/AGM Data", view); FILE *f = fopen(m, "wb"); ok = f && fputs("Made by the launcher\n", f) >= 0; if (f && fclose(f)) ok = 0; mkdir(l, 0755); free(m); free(l); }
+    for (int i = 0; ok && needed[i]; i++) { char *a = fmt("%s/%s", root, needed[i]), *b = fmt("%s/%s", view, needed[i]); if (!copy_whole(a, b)) { lg("could not copy %s", needed[i]); ok = 0; } free(a); free(b); }
+    sync(); d = opendir(root);
+    if (d) {
+        for (struct dirent *e; ok && (e = readdir(d)); ) {
+            if (*e->d_name == '.' || !strncasecmp(e->d_name, "thea1200_system.", 16) || !strncasecmp(e->d_name, "thea1200_work.", 14) || !strcasecmp(e->d_name, "System Volume Information")) continue;
+            char *from = fmt("%s/%s", root, e->d_name), *to = fmt("%s/%s", view, e->d_name); struct stat st;
+            if (!stat(from, &st)) {
+                if (S_ISDIR(st.st_mode)) mkdir(to, 0755); else { int f = open(to, O_CREAT | O_WRONLY, 0644); if (f >= 0) close(f); }
+                if (mount(from, to, 0, MS_BIND, 0)) { lg("mount %s: %s", e->d_name, strerror(errno)); ok = 0; } else k++;
+            }
+            free(from); free(to);
+        }
+        closedir(d);
+    }
+    if (ok && mount(view, all_, 0, MS_BIND | MS_REC, 0)) { lg("mount the view: %s", strerror(errno)); ok = 0; }
+    /* everywhere the root of the stick is mounted: the menu's Linux and the emulator's have a place each */
+    int n = ok ? mounts(v, 1024) : 0, places = 0;
+    for (int i = 0; i < n; i++) { if (same(v[i], &r0)) { if (mount(all_, v[i], 0, MS_BIND | MS_REC, 0)) { lg("mount on %s: %s", v[i], strerror(errno)); ok = 0; } else { lg("Workbench's view of the stick is on %s", v[i]); places++; } } free(v[i]); }
+    ok = ok && places && same(root, &w); lg("%d things of the stick in the view, %s", k, ok ? "ready" : "failed"); free(root); free(view); free(all_);
+    if (!ok) whole_stick();
+    return ok;
+}
+
+/* ---------- going on with a game: the emulator's own snapshot, restore.uss, .uae (its settings) and .png (a picture) ---------- */
+static const char *const parts[] = { "png", "uae", "uss" };      /* .uss last: a place counts as filled once that is there */
+static long filesize(const char *p) { struct stat st; return stat(p, &st) ? 0 : st.st_size; }
+static char *snap_file(int i) { return fmt("%s/restore.%s", snap, parts[i]); }
+static void drop_snapshot(void) { for (int i = 0; i < 3; i++) { char *p = snap_file(i); unlink(p); free(p); } paused = 0; }
+static int snapshot_there(void) { char *a = snap_file(1), *b = snap_file(2); int ok = filesize(a) > 0 && filesize(b) > 0; free(a); free(b); return ok; }
+static void open_panel(Game *g) {
+    find_saves(g); panel = 1; slot = 0;
+    for (int i = 0; i < SLOTS; i++) { char *p = g->saves >> i & 1 ? slot_file(g, i, "png") : 0; thumb(p, slotpic[i]); free(p); }
+    if (paused == g) { while (slot < SLOTS - 1 && g->saves >> slot & 1) slot++; if (g->saves >> slot & 1) slot = 0; }      /* the first empty one to save in, */
+    else while (slot < SLOTS - 1 && g->saves && !(g->saves >> slot & 1)) slot++;                                             /* or the first filled one to go on from */
+}
+static int save_slot(Game *g, int n) {
+    char *d = own_file("Saved games", R_OK); int ok = d != 0; if (!d) return 0;
+    mkdir(d, 0755); char *e = fmt("%s/%s", d, g->file); mkdir(e, 0755); free(d); free(e);
+    char *to[3], *tmp[3];
+    for (int i = 0; i < 3; i++) {                            /* all three complete before the old ones go */
+        char *from = snap_file(i); to[i] = slot_file(g, n, parts[i]); tmp[i] = fmt("%s.new", to[i]);
+        if (i || filesize(from)) ok = ok && copy_file(from, tmp[i]);
+        free(from);
+    }
+    if (ok) { unlink(to[2]); unlink(to[0]); }
+    for (int i = 0; i < 3; i++) { if (ok && filesize(tmp[i])) ok = !rename(tmp[i], to[i]); unlink(tmp[i]); free(to[i]); free(tmp[i]); }
+    sync(); find_saves(g); lg("save %d of %s: %s", n + 1, g->file, ok ? "done" : "failed"); return ok;
+}
+static int load_slot(Game *g, int n) {
+    int ok = 1; mkdir(snap, 0755); drop_snapshot();
+    for (int i = 0; i < 3; i++) { char *from = slot_file(g, n, parts[i]), *to = snap_file(i); if (i || (from && filesize(from))) ok = from && ok && copy_file(from, to); free(from); free(to); }
+    lg("load %d of %s: %s", n + 1, g->file, ok ? "done" : "failed"); if (!ok) drop_snapshot();
+    return ok;
+}
+/* What still has to be said when going on; all else is in restore.uae. */
+static char *resume_config(const char *cfg) {
+    static const char *const keep[] = { "cpu_speed", "cpu_multiplier", "finegrain", "floppy_speed", "floppy0sound", "floppy1sound", "floppy2sound", "floppy3sound", "diskimage", "joyport", "amiberry.", "show_leds", "use_gui", "sound_" };
+    char *p = fmt("%s/game/again.cfg", here), *t = readfile(cfg, 1 << 20, 0); FILE *f = fopen(p, "w");
+    if (t && f) for (char *l = strtok(t, "\n"); l; l = strtok(0, "\n")) for (unsigned i = 0; i < sizeof keep / sizeof *keep; i++) if (!strncmp(l, keep[i], strlen(keep[i]))) { fprintf(f, "%s\n", l); break; }
+    if (f) fclose(f);
+    free(t); return p;
+}
+static void play(Game *g, int resume) {
+    char *cfg = fmt("%s/game/game.cfg", here), joy[32] = ""; int st = 0, major, minor; glob_t gl;
+    int adf = g->type == ADF; uint32_t t0;
+    if (!adf && !*whd) { tell("The THEA1200 WHDLoad package is not on the stick"); free(cfg); return; }
+    { char *p = fmt("%s/game", here), *k = fmt("%s/package", p); mkdir(p, 0755); unlink(k); if (*whd && symlink(whd, k)) lg("no link to the package"); free(p); free(k); }
+    lg("%s %s", resume ? "go on with" : "start", g->path);
+    if (!(adf ? prepare_adf(g, cfg) : prepare(g, cfg))) { free(cfg); return; }
+    char *again = resume ? resume_config(cfg) : 0; if (!resume) drop_snapshot();
+    if (resume && !adf) { char *p = fmt("%s/game/boot/whdload.txt", here); write_file(p, "", 0); free(p); }      /* WHDLoad has this open in the snapshot */
+    if (!glob("/sys/class/input/js0/device/event*/dev", 0, 0, &gl)) {
+        FILE *f = fopen(gl.gl_pathv[0], "r"); if (f) { if (fscanf(f, "%d:%d", &major, &minor) == 2) snprintf(joy, sizeof joy, "d:%x", minor); fclose(f); }
+        globfree(&gl);
+    }
+    video_close();
+    char *list = fmt("%s/game/game.m3u", here);              /* all disks, for the emulator's own disk change */
+    char *arg[] = { "/usr/bin/amiberry", "--playlist", list, "-bind-joysticks", joy, "-ssoe", "-G", "-controllerdb", "/usr/share/manhattan/data/gamecontrollerdb.txt",
+        "-s", "amiberry.gfx_scale=dynamicfit", "-s", "amiberry.scaling_method=1", "-s", "amiberry.gfx_dynamic_safe_zone=0", "-s", "input.mouse_sensitivity=0",
+        "-s", "amiberry.power_led_gpio=", "-s", "amiberry.disk_led_gpio=/sys/class/gpio_sw/PL7/data", "-s", "amiberry.hdd_led_gpio=/sys/class/gpio_sw/PL6/data",
+        "-s", "amiberry.ignore_gui=yes", "--model", adf && g->machine != A1200 ? "A500R130" : "A1200R310", "--config-overlay", cfg,
+        "-s", "amiberry.allow_escape_quit_reset=yes", "-s", "amiberry.quit_key_hold_time=0", "-s", "amiberry.joyport_allow_quit=yes", 0 };
+    char *test[] = { "", resume ? "-restore" : "--config", resume ? again : cfg, "-G", 0 }, **use = arg;
+    if (resume) {                                            /* amiberry -restore, no disks and no model: the snapshot knows them */
+        int n = 0; use = arg + 1; use[0] = arg[0]; use[1] = "-restore"; while (strcmp(use[n], "--model")) n++;
+        while (use[n + 2]) { use[n] = use[n + 2]; n++; }
+        use[n] = 0; for (n = 0; use[n]; n++) if (use[n] == cfg) use[n] = again;
+    } else if (!adf || g->ndisks < 2) { use = arg + 2; use[0] = arg[0]; }
+    fflush(0); pid_t pid = fork(); t0 = SDL_GetTicks(); if (!pid) child(getenv("CAR_EMU") ? test : use);
+    while (pid > 0 && waitpid(pid, &st, 0) < 0 && errno == EINTR);
+    lg("emulator ended: signal %d, code %d", st & 127, st >> 8); free(list);
+    if (!video_open()) { lg("screen did not come back"); exit(1); }
+    /* the emulator gives other codes than 0 for a normal quit too, so go by what the Amiga side got to */
+    char *fin = fmt("%s/game/boot/finished", here); int done = !adf && !access(fin, F_OK), ok = adf ? SDL_GetTicks() - t0 > 5000 : done; free(fin);
+    /* left with HOME: the emulator wrote a snapshot. A WHDLoad game that ended by itself has nothing to go on with. */
+    int again_ = !done && !(st & 127) && pid > 0 && snapshot_there();
+    if (again_) { char *p = snap_file(0); thumb(p, pausedpic); free(p); paused = g; kept = 0; } else drop_snapshot();
+    lg("snapshot: %s", again_ ? "yes" : "no"); free(again);
+    if (adf) keep_disks(g);
+    char *said = adf ? 0 : game_output(); if (said) lg("WHDLoad said: %s", said);
+    if (said && *said) tell("WHDLoad: %.150s", said);
+    else if (!ok && !again_ && (pid < 0 || (st & 127) || st >> 8 > 1)) tell("The game did not start or stopped with an error (code %d)", st >> 8);
+    free(said); free(cfg); save_log();
+}
+
+/* ---------- main ---------- */
+static int letter(int i) { int c = toupper((unsigned char)*games[i]->name); return c < 'A' || c > 'Z' ? '#' : c; }
+static int jump(int sel, int dir) {
+    int l = letter(sel), i = sel; if (!ngames) return 0;
+    while (i >= 0 && i < ngames && letter(i) == l) i += dir;
+    if (i < 0) return 0;
+    if (i >= ngames) return ngames - 1;
+    if (dir < 0) { l = letter(i); while (i > 0 && letter(i - 1) == l) i--; }
+    return i;
+}
+int main(int argc, char **argv) {
+    for (int i = 1; i + 1 < argc; i += 2) { if (!strcmp(argv[i], "--here")) here = argv[i + 1]; if (!strcmp(argv[i], "--mnt")) mnt = argv[i + 1]; if (!strcmp(argv[i], "--menu")) menupid = atoi(argv[i + 1]); if (!strcmp(argv[i], "--snap")) snap = argv[i + 1]; }
+    menu_view(); SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"); SDL_Init(SDL_INIT_TIMER);
+    for (int i = 0; i < 2; i++) {
+        char *p = fmt("%s/%s.ttf", here, i ? "bold" : "text"), *d = readfile(p, 4 << 20, 0);
+        if (!d || !stbtt_InitFont(&font[i], (uint8_t *)d, 0)) { lg("font missing: %s", p); return 1; }
+        free(p);
+    }
+    lg("Amiga Game Manager %s", VERSION); make_back(); if (!video_open()) return 1;
+    memcpy(px, back, W * H * 4); centred(1, 52, 270, 0xffffffff, "Amiga Game Manager"); centred(0, 28, 350, 0xffffd166, "Looking for games"); centred(0, 22, 660, 0xffa9b5cb, "Version " VERSION); show();
+    whole_stick(); if (!starter_back()) lg("the starter could not be put back");
+    find_games(); load_choices(); all_saves(); if (theme) make_back(); set_filter(ALL, 0);
+    int sel = 0, held = 0, quit = 0, dirty = 1, rest = 0; float pos = 0, top = 0; uint32_t next = 0, calm = 0, last = SDL_GetTicks();
+    const char *keys = getenv("CAR_KEYS"); uint32_t keyat = SDL_GetTicks() + 500;
+    while (!quit) {
+        int act = 0; SDL_Event e;                            /* l r U D: move, u d: letter, [ ]: tab, p: play, f: favourite, t: view and filter, w: next view, m: which Amiga, s: speed, b: background, v: saved games, c: back, h: go on with the paused game, ?: help, q: menu */
+        while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_QUIT) quit = 1;
+            if (e.type == SDL_KEYDOWN) {
+                int k = e.key.keysym.sym;
+                if (k == SDLK_LEFT) act = 'l'; else if (k == SDLK_RIGHT) act = 'r';
+                else if (k == SDLK_UP) act = 'U'; else if (k == SDLK_DOWN) act = 'D';
+                else if (e.key.repeat) ;
+                else if (k == SDLK_PAGEUP) act = 'u'; else if (k == SDLK_PAGEDOWN) act = 'd'; else if (k == SDLK_F8) act = 'w'; else if (k == SDLK_F10 || k == SDLK_HELP) act = '?'; else if (k == SDLK_F7) act = 'v';
+                else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) act = 'p'; else if (k == SDLK_ESCAPE) act = 'q';
+                else if (k == SDLK_F1) act = 'f'; else if (k == SDLK_F2) act = 't'; else if (k == SDLK_TAB) act = e.key.keysym.mod & KMOD_SHIFT ? '[' : ']'; else if (k == SDLK_F3) act = 'm'; else if (k == SDLK_F4) act = 's'; else if (k == SDLK_F5) act = 'b'; else if (k == SDLK_F6 || k == SDLK_HOME) act = 'h';
+                else if (k >= 'a' && k <= 'z' && !panel && !page) { for (int i = 0; i < ngames; i++) if (letter(i) == toupper(k)) { sel = i; break; } dirty = 1; }
+            }
+            if (e.type == SDL_CONTROLLERBUTTONDOWN) switch (e.cbutton.button) {
+                case SDL_CONTROLLER_BUTTON_DPAD_LEFT: held = 'l'; act = 'l'; next = SDL_GetTicks() + 400; break;
+                case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: held = 'r'; act = 'r'; next = SDL_GetTicks() + 400; break;
+                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: act = '['; break;
+                case SDL_CONTROLLER_BUTTON_DPAD_UP: held = act = 'U'; next = SDL_GetTicks() + 400; break;
+                case SDL_CONTROLLER_BUTTON_B: act = 'c'; break;
+                case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: act = ']'; break;
+                case SDL_CONTROLLER_BUTTON_DPAD_DOWN: held = act = 'D'; next = SDL_GetTicks() + 400; break;
+                case SDL_CONTROLLER_BUTTON_A: act = 'p'; break;
+                case SDL_CONTROLLER_BUTTON_Y: act = 'f'; break;
+                case SDL_CONTROLLER_BUTTON_X: act = 't'; break;
+                case SDL_CONTROLLER_BUTTON_START: case SDL_CONTROLLER_BUTTON_GUIDE: act = paused ? 'h' : page || panel ? 'c' : 'q'; break;
+                case SDL_CONTROLLER_BUTTON_BACK: act = 'q'; break;      /* THEGamepad: MENU is Back and HOME is Start */
+            }
+            if (e.type == SDL_CONTROLLERBUTTONUP && e.cbutton.button >= SDL_CONTROLLER_BUTTON_DPAD_UP && e.cbutton.button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT) held = 0;
+            if ((e.type == SDL_CONTROLLERAXISMOTION && e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTX) || (e.type == SDL_JOYAXISMOTION && e.jaxis.axis == 0 && e.jaxis.which >= 0 && !SDL_GameControllerFromInstanceID(e.jaxis.which))) {
+                int v = e.type == SDL_JOYAXISMOTION ? e.jaxis.value : e.caxis.value, h = v < -16000 ? 'l' : v > 16000 ? 'r' : 0;
+                static int was; if (h != was) { was = held = h; if (h) act = h; next = SDL_GetTicks() + 400; }
+            }
+            if ((e.type == SDL_CONTROLLERAXISMOTION && e.caxis.axis == SDL_CONTROLLER_AXIS_LEFTY) || (e.type == SDL_JOYAXISMOTION && e.jaxis.axis == 1 && !SDL_GameControllerFromInstanceID(e.jaxis.which))) {
+                static int was; int v = e.type == SDL_JOYAXISMOTION ? e.jaxis.value : e.caxis.value, h = v < -16000 ? 'U' : v > 16000 ? 'D' : 0; if (h != was) { was = held = h; if (h) act = h; next = SDL_GetTicks() + 400; }
+            }
+            if (e.type == SDL_JOYBUTTONDOWN && !SDL_GameControllerFromInstanceID(e.jbutton.which)) act = 'p';
+            if (e.type == SDL_JOYDEVICEADDED || e.type == SDL_JOYDEVICEREMOVED) { static int n = -1; if (SDL_NumJoysticks() != n) { n = SDL_NumJoysticks(); open_pads(); } }
+        }
+        uint32_t now = SDL_GetTicks();
+        if (now < calm) act = held = 0;                      /* buttons still down from the game do nothing here */
+        if (held && now > next) { act = held; next = now + 90; }
+        if (keys && now > keyat) { if (!*keys) break; act = *keys++; keyat = now + 700; }   /* tests only */
+        int start = 0; Game *cur = ngames ? games[sel] : 0; static int sure; static uint32_t sureat;      /* start: 1 from the beginning, 2 go on. sure: what to do when pressed again */
+        if (act == 'v' && page) act = 'D';
+        if (!page && !panel) { if (act == 'c') { act = 'v'; held = 0; } if (view == ROW) act = act == 'U' ? 'u' : act == 'D' ? 'd' : act; if (view == LIST) act = act == 'l' ? 'u' : act == 'r' ? 'd' : act; if (view != ROW && cur) { rest = act || held ? 0 : rest + 1; } }
+        #define AGAIN(what) (sure == (what) && now - sureat < 6000 ? (sure = 0, 1) : (sure = (what), sureat = now, 0))
+        if (page == 3 && act && act != 'h') {                /* view and filter: OK takes the choice and closes */
+            if (act == 'p') {
+                if (fcol == F_VIEW) { view = frow; act = 'V'; }
+                else { if (fcol == F_SHOW) filter = frow; else kind = korder[frow + (fcol == F_TYPE2 ? kper : 0)]; sel = set_filter(filter, cur); pos = sel; top = first_tile(sel); act = ' '; }
+                page = 0;
+            } else { if (act == 't' || act == 'c' || act == 'q') page = 0; else filter_move(act); act = ' '; }
+        } else if (page && act && act != 'h') {                     /* the menu or the help page is open */
+            int item[M_ALL], n = menu_items(item), pick = page == 1 && act == 'p' ? item[menuat] : -1;
+            if (act != 'p') sure = 0, msg_until = 0;
+            if (page == 2 || act == 'q' || act == 'c') page = 0;
+            else if (act == '?') page = 2;
+            else if (act == 'U') menuat = (menuat + n - 1) % n;
+            else if (act == 'D') menuat = (menuat + 1) % n;
+            act = ' ';
+            if (pick == M_BACK) page = 0;
+            else if (pick == M_RESUME) act = 'h';
+            else if (pick == M_HELP) page = 2;
+            else if (pick == M_BACKGROUND) act = 'b';
+            else if (pick >= 0) {
+                if (paused && !kept && !AGAIN(400 + pick)) tell("The paused game is not saved and will be lost. Press again to do it");
+                else if (pick == M_LEAVE) quit = 1;
+                else {
+                    int by = make_way_mounted() ? 1 : make_way_renamed() ? 2 : 0;
+                    if (!by) { tell("The stick could not be changed for this. See log.txt"); goto done; }
+                    const char *const how[] = { "Next, in the THEA1200's menu:", "choose Switch to Workbench mode, or Start Workbench.", "The first time, the THEA1200 copies its Workbench to this stick.",
+                        by == 1 ? "The launcher is back after you switch the THEA1200 off and on," : "To get the launcher back, open Media Access", by == 1 ? "or when you open Media Access and choose Amiga Game Manager." : "and choose Amiga Game Manager." };
+                    memcpy(px, back, W * H * 4); panel_box(150, 170, W - 300, 370); centred(1, 38, 200, 0xffffffff, "Making way for Workbench");
+                    for (int i = 0; i < 5; i++) centred(i == 1, 26, 280 + i * 50 - (i == 4) * 12, i == 1 ? 0xffffc04d : 0xffe4e9f4, how[i]);
+                    show(); SDL_Delay(getenv("CAR_KEYS") ? 100 : 9000); quit = 1;
+                    done: ;
+                }
+            }
+        } else if (act == 'q' && !panel) { page = 1; menuat = 0; act = ' '; }
+        else if (act == '?' && !panel) { page = 2; act = ' '; }
+        if (quit) break;
+        if (panel) {                                         /* the row of saved games is open */
+            if (act == 'U') act = 'c';
+            int full = cur->saves >> slot & 1, mine = paused == cur, save = 0;
+            if (act == 'l' && slot > 0) slot--;
+            if (act == 'r' && slot < SLOTS - 1) slot++;
+            if (act == 'c' || act == 'q') panel = 0;
+            if (act == 'l' || act == 'r' || act == 'c' || act == 'q') { sure = 0; msg_until = 0; }
+            if (act == 'p' && !full && mine) save = 1;
+            else if (act == 'p' && full) {
+                if (paused && !kept && !AGAIN(100 + slot)) tell("This drops the paused game, which is not saved. Press again to do it");
+                else if (load_slot(cur, slot)) start = 2; else tell("This saved game could not be read");
+            } else if (act == 'p') tell("Nothing saved here. Play the game, press HOME, then save it here");
+            if (act == 'f' && mine) { if (!full || AGAIN(200 + slot)) save = 1; else tell("Press again to save over slot %d", slot + 1); }
+            else if (act == 'f') tell("Only a game that is paused can be saved");
+            if (save) {
+                draw(pos, top, sel); box(px, W, 440, 330, 400, 70, 16, 0xff0b1020); centred(1, 30, 345, 0xffffffff, "Saving"); show();
+                if (save_slot(cur, slot)) { kept = 1; memcpy(slotpic[slot], pausedpic, sizeof pausedpic); tell("Saved in slot %d. HOME resumes the game", slot + 1); } else tell("The game could not be saved. Is the stick full?");
+            }
+            if (act != 'h') act = act ? ' ' : 0;
+        } else if (act == 'v' && cur) { open_panel(cur); msg_until = 0; }
+        if (act == 'h' && paused) { panel = page = 0; start = 2; if (cur != paused) { int i = 0; while (i < ngames && games[i] != paused) i++; if (i == ngames) kind = ANY, i = set_filter(ALL, paused); sel = i; pos = i; } }
+        if (ngames) {
+            int step = view == LIST ? act == 'U' ? -1 : act == 'D' ? 1 : 0
+                : act == 'l' ? -1 : act == 'r' ? 1 : view == TILES && act == 'U' ? sel >= COLS ? -COLS : 0 : view == TILES && act == 'D' ? sel / COLS < (ngames - 1) / COLS ? COLS : 0 : 0;
+            sel += step; if (sel < 0) sel = 0; if (sel >= ngames) sel = ngames - 1;
+        }
+        if (act == 'u') sel = jump(sel, -1);
+        if (act == 'd') sel = jump(sel, 1);
+        if (act == '[' || act == ']') {                      /* the tabs at the top; an empty one doesn't lose the place */
+            static Game *was; if (cur) was = cur;
+            sel = set_filter((filter + (act == ']' ? 1 : FILTERS - 1)) % FILTERS, was); pos = sel; top = first_tile(sel); rest = 0;
+        }
+        if (act == 't') {
+            if (read_notes(150)) { memcpy(px, back, W * H * 4); centred(1, 40, 320, 0xffffffff, "Looking at the types of games"); show(); read_notes(0); }
+            open_filter();
+        }
+        if (act == 'w' || act == 'V') {
+            if (act == 'w') view = (view + 1) % VIEWS;
+            pos = sel; top = first_tile(sel); rest = 0;
+            if (!save_choice("|carousel|tiles|list|", views[view], "*")) tell("The view could not be saved on the stick");
+        }
+        if (act == 'f' && ngames) {
+            Game *g = games[sel]; g->fav = !g->fav;
+            if (!save_choice("|favourite|", g->fav ? "favourite" : 0, g->file)) tell("The favourites could not be saved on the stick");
+            if (filter == FAVOURITES) { int s = sel; set_filter(FAVOURITES, 0); sel = s < ngames ? s : ngames ? ngames - 1 : 0; pos = sel; }
+        }
+        if (act == 'm' && ngames && games[sel]->type == ADF) {
+            Game *g = games[sel]; g->machine = (g->machine + 1) % MACHINES; g->sure = 1;
+            if (!save_choice("|a500|a500plus|a1200|a500old|", machines[g->machine].key, g->file)) tell("The choice could not be saved on the stick");
+        }
+        if (act == 's' && ngames) {
+            Game *g = games[sel]; g->speed = speed_of(g) == FAST ? NORMAL : FAST;
+            if (!save_choice("|normal|fast|", g->speed == FAST ? "fast" : "normal", g->file)) tell("The choice could not be saved on the stick");
+        }
+        if (act == 'b') {
+            theme = (theme + 1) % THEMES; make_back();
+            if (!save_choice("|dusk|grid|copper|plasma|disks|boing|workbench|", themes[theme], "*")) tell("The background could not be saved on the stick");
+        }
+        if (act == 'p' && ngames) {
+            if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");
+            else start = 1;
+        }
+        if (start) {
+            panel = 0; pos = sel; if (!games[sel]->pic) picture(games[sel]);
+            loading(games[sel], start == 2); show(); SDL_Delay(start == 2 ? 1000 : 2000); play(games[sel], start == 2); held = 0; calm = SDL_GetTicks() + 1000; last = now = SDL_GetTicks(); dirty = 1;
+            if (paused) tell("Paused. Press HOME to resume, or B to save it");
+        }
+        /* pictures: make one per frame, nearest first; forget the far ones. Reading waits while the list runs. */
+        Game *want = 0; int cards = view == ROW || panel, high = first_tile(sel) * COLS; if (ngames && games[sel]->nfo && !games[sel]->info) { read_note(games[sel]); dirty = 1; }
+        for (int k = 0; cards && k < 6 && !want; k++) for (int s = -1; s <= 1; s += 2) { int i = sel + s * k; if (i >= 0 && i < ngames && !games[i]->pic) { want = games[i]; break; } }
+        if (view == LIST && ngames && !panel && rest > 8 && !games[sel]->pic) want = games[sel];
+        if (want) { picture(want); dirty = 1; }
+        else if (view == TILES && !panel && ngames) {
+            if (!games[sel]->tile) want = games[sel];
+            for (int i = high; i < high + TILEROWS * COLS && i < ngames && !want; i++) if (!games[i]->tile) want = games[i];
+            for (int i = high - COLS; i < high + (TILEROWS + 1) * COLS && i < ngames && !want; i++) if (i >= 0 && !games[i]->tile) want = games[i];
+            if (want) { make_tile(want); dirty = 1; }
+        }
+        for (int i = 0; i < ngames; i++) {
+            if (games[i]->pic && abs(i - sel) > KEEP && SDL_fabsf(i - pos) > KEEP) forget(&games[i]->pic);
+            if (games[i]->tile && (view != TILES || i < high - 4 * COLS || i >= high + 7 * COLS)) forget(&games[i]->tile);
+        }
+        if (!want && !held && nread < nall) { read_notes(8); if (nread == nall) { lg("%d types of games", nkinds); dirty = 1; } }
+        float dt = (now - last) / 1000.0f; last = now; if (dt > 0.1f) dt = 0.1f;
+        if (SDL_fabsf(sel - pos) > 7) pos = sel + (pos < sel ? -7 : 7);
+        float goal = first_tile(sel); if (SDL_fabsf(goal - top) > 2) top = goal + (top < goal ? -2 : 2);
+        if (view != ROW && !panel) pos = sel;                /* only the cards glide sideways */
+        int moving = pos != sel || (view == TILES && top != goal);
+        if (moving) { float t = dt * 9; pos += (sel - pos) * (t > 1 ? 1 : t); if (SDL_fabsf(sel - pos) < 0.004f) pos = sel; top += (goal - top) * (t > 1 ? 1 : t); if (SDL_fabsf(goal - top) < 0.004f) top = goal; }
+        static int hadmsg; int hasmsg = msg_until > now;
+        if (moving || act || dirty || hasmsg != hadmsg) { draw(pos, top, sel); if (page == 1) draw_menu(); else if (page == 3) draw_filter(); else if (page) draw_help(); show(); dirty = 0; if (!mali) SDL_Delay(8); } else SDL_Delay(want ? 1 : 15);
+        hadmsg = hasmsg;
+    }
+    if (keys) lg("at %d of %d, view %s, tab %d", sel + 1, ngames, views[view], filter);      /* tests only */
+    video_close(); SDL_Quit(); lg("bye"); return 0;
+}

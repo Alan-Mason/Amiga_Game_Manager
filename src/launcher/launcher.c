@@ -62,9 +62,9 @@ static const char *here = "/tmp/whdcar", *mnt = "/tmp/mnt";
 static char whd[600];                          /* .../THEA1200 on the stick */
 static char msg[200]; static uint32_t msg_until;
 enum { DUSK, GRID, COPPER, PLASMA, DISKETTES, THEMES };
-enum { STANDARD, BLUE, GREY, DEMO, LOOKS }; static int look;       /* the look of everything: STANDARD has round corners and the backgrounds below, the others are square, with a font from the Amiga scene */
+enum { STANDARD, BLUE, GREY, DEMO, LOOKS }; static int look;       /* the last three themes change everything: square boxes, a font from the Amiga scene, their own background. STANDARD: one of the backgrounds below */
 static const char *const looks[LOOKS] = { "standard", "blue", "grey", "demo" }; static const uint32_t pick_of[LOOKS] = { 0xffc2410c, 0xffff8800, 0xff5577aa, 0xffd01e78 };
-static const char *const themes[THEMES] = { "dusk", "grid", "copper", "plasma", "disks" }; static int theme;     /* the background */
+static const char *const themes[THEMES] = { "dusk", "grid", "copper", "plasma", "disks" }; static int theme;     /* the first five themes, which only change the background */
 static const char *const views[VIEWS] = { "carousel", "tiles", "list" }; static int view;
 /* A game that was left with HOME. The emulator wrote its state to the folder snap, and can go on from there. */
 static const char *snap = "/tmp/amiberry"; static Game *paused; static int kept; static uint32_t pausedpic[TW * TH];      /* kept: it is saved on the stick too */
@@ -763,27 +763,27 @@ static void draw(float pos, float top, int sel) {
     h[n++] = (Hint){ "X", "F2", "View, filter" };
     if (g && g->type == ADF) h[n++] = (Hint){ 0, "F3", "Amiga" };
     if (g) h[n++] = (Hint){ 0, "F4", "Speed" };
-    h[n++] = look ? (Hint){ 0, "F9", "Look" } : (Hint){ 0, "F5", "Backdrop" }; h[n++] = (Hint){ 0, "F10", "Help" }; h[n++] = (Hint){ "MENU", "Esc", "Menu" };
+    h[n++] = (Hint){ 0, "F5", "Theme" }; h[n++] = (Hint){ 0, "F10", "Help" }; h[n++] = (Hint){ "MENU", "Esc", "Menu" };
     if (msg_until > SDL_GetTicks()) centred(0, view == LIST ? 22 : 24, view == LIST ? 638 : view == TILES ? 634 : 632, 0xffffd166, msg);
     hs = 18; hints(675, h, n); hs = 21;                      /* the same size for every game */
 }
 static int one_step(void);
 /* ---------- the menu and the help page ---------- */
-enum { M_BACK, M_RESUME, M_HELP, M_LOOK, M_BACKGROUND, M_WORKBENCH, M_LEAVE, M_ALL };
+enum { M_BACK, M_RESUME, M_HELP, M_THEME, M_WORKBENCH, M_LEAVE, M_ALL };
 static int menuat;                                           /* page: 0 the games, 1 the menu, 2 help */
-static int menu_items(int *item) { int n = 0; for (int i = 0; i < M_ALL; i++) if ((i != M_RESUME || paused) && (i != M_BACKGROUND || !look)) item[n++] = i; return n; }
+static int menu_items(int *item) { int n = 0; for (int i = 0; i < M_ALL; i++) if (i != M_RESUME || paused) item[n++] = i; return n; }
 static void panel_box(int x, int y, int w, int h) {
     for (int i = 0; i < W * H; i++) px[i] = mix(px[i], 0xff05070f, 150);
     box(px, W, x - 2, y - 2, w + 4, h + 4, 20, 0xff6f7c99); box(px, W, x, y, w, h, 18, 0xff141b2e);
 }
 static void draw_menu(void) {
-    static const char *const label[M_ALL][2] = { { "Back to the games", "" }, { "Resume the paused game", "Carries on where you pressed HOME" }, { "Help", "All buttons, and how to save a game" }, { "Change the look", 0 }, { "Change the background", 0 },
+    static const char *const label[M_ALL][2] = { { "Back to the games", "" }, { "Resume the paused game", "Carries on where you pressed HOME" }, { "Help", "All buttons, and how to save a game" }, { "Change the theme", 0 },
         { "Go to the THEA1200's Workbench", "The launcher makes way for it until you switch off" }, { "Leave Amiga Game Manager", "Goes back to the THEA1200's own menu" } };
-    static const char *const now[LOOKS] = { "Now: standard. Also blue, grey and demo", "Now: blue", "Now: grey", "Now: demo" }, *const back_[THEMES] = { "Now: dusk", "Now: grid", "Now: copper bars", "Now: plasma", "Now: floppy disks" };
+    static const char *const now[] = { "Now: dusk (1 of 8)", "Now: grid (2 of 8)", "Now: copper bars (3 of 8)", "Now: plasma (4 of 8)", "Now: floppy disks (5 of 8)", "Now: blue (6 of 8)", "Now: grey (7 of 8)", "Now: demo (8 of 8)" };
     int item[M_ALL], n = menu_items(item), h = 100 + n * 74, y = (H - h) / 2 - 20, x = 270, w = W - 2 * x;
     panel_box(x, y, w, h); text(px, W, H, 1, 34, x + 36, y + 22, 0xffffffff, "Menu"); { const char *v = "Amiga Game Manager " VERSION; text(px, W, H, 0, 20, x + w - 36 - textw(0, 20, v), y + 32, 0xffa9b5cb, v); }
     for (int i = 0; i < n; i++) {
-        int at = y + 82 + i * 74; const char *more = item[i] == M_LOOK ? now[look] : item[i] == M_BACKGROUND ? back_[theme] : label[item[i]][1];
+        int at = y + 82 + i * 74; const char *more = item[i] == M_THEME ? now[look ? THEMES + look - 1 : theme] : label[item[i]][1];
         if (i == menuat) box(px, W, x + 16, at, w - 32, 68, 12, PICK);
         text(px, W, H, 1, 25, x + 36, at + (*more ? 6 : 18), 0xffffffff, label[item[i]][0]); text(px, W, H, 0, 19, x + 36, at + 37, i == menuat ? 0xffffe6d8 : 0xffa9b5cb, more);
     }
@@ -826,12 +826,12 @@ static void draw_filter(void) {
 }
 static void draw_help(void) {
     static const Hint choose[] = { { 0, "Arrows", "Choose a game" }, { "L / R", "Tab", "All, Favourites, WHDLoad or ADF" }, { 0, "Up / Down", "Next letter, in the carousel" }, { 0, "Left / Right", "Next letter, in the list" }, { 0, "A to Z", "Go to a letter" }, { "A", "Enter", "Play" }, { "B", "F7", "Saved games" },
-        { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "View, and filter by kind or type" }, { 0, "F8", "Next view: carousel, tiles, list" }, { 0, "F3", "Which Amiga (floppy games only)" }, { 0, "F4", "Fast or normal speed for this game" }, { 0, "F5", "Change the background" }, { 0, "F9", "Change the look: standard, blue, grey, demo" }, { "MENU", "Esc", "Menu" } };
+        { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "View, and filter by kind or type" }, { 0, "F8", "Next view: carousel, tiles, list" }, { 0, "F3", "Which Amiga (floppy games only)" }, { 0, "F4", "Fast or normal speed for this game" }, { 0, "F5", "Change the theme" }, { "MENU", "Esc", "Menu" } };
     static const Hint home = { "HOME", 0, "Pause and come back here" }, again = { "HOME", "F6", "Resume, once you are back here" }, disk = { "R", 0, "Next disk, if the game asks for it" }, disk2 = { "R", 0, "and then L: next disk, if asked for it" };
     static const char *const save[] = { "1.  In the game, press HOME.", "2.  Press B to see the four slots.", "3.  Choose an empty slot and press A." }, *const load[] = { "1.  Choose a game with this mark and press B.", "2.  Choose the slot and press A." },
         *const note[] = { "A paused game that is not in a slot is lost", "when you switch off or start another game." };
     int x = 40, y = 28, l = x + 36, m = 690; panel_box(x, y, W - 2 * x, 628);
-    HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 15; i++) hint(px, l, y + 62 + i * 37, choose + i, 0xffe4e9f4);
+    HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 14; i++) hint(px, l, y + 64 + i * 39, choose + i, 0xffe4e9f4);
     HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); hint(px, m, y + 108, &again, 0xffe4e9f4); hint(px, m, y + 150, one_step() ? &disk : &disk2, 0xffe4e9f4);
     HEAD(m, y + 208, "Saving a game"); for (int i = 0; i < 3; i++) text(px, W, H, 0, 22, m, y + 250 + i * 34, 0xffe4e9f4, save[i]);
     HEAD(m, y + 370, "Going back to a saved game"); for (int i = 0; i < 2; i++) text(px, W, H, 0, 22, m, y + 412 + i * 34, 0xffe4e9f4, load[i]);
@@ -854,7 +854,7 @@ static void loading(const Game *g, int resume) {                       /* stays 
         centred(0, 24, 600, 0xffb9c4d8, "Please wait for the game to appear.");
     }
 }
-/* ---------- the backgrounds, drawn once. F5 changes them. All are made here from sums, with no artwork or logos of others ---------- */
+/* ---------- the backgrounds, drawn once. F5 changes the theme. All are made here from sums, with no artwork or logos of others ---------- */
 enum { LW = W / 4, LH = H / 4 };                             /* some are drawn in big pixels, four screen pixels wide */
 static void dot(int x, int y, uint32_t c) { if (x >= 0 && y >= 0 && x < LW && y < LH) for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) back[(y * 4 + j) * W + x * 4 + i] = c; }
 /* A few colours, mixed with a dot pattern as on a machine with a small palette. t is 0..n-1. */
@@ -1487,7 +1487,7 @@ int main(int argc, char **argv) {
     int sel = 0, held = 0, quit = 0, dirty = 1, rest = 0; float pos = 0, top = 0; uint32_t next = 0, calm = 0, last = SDL_GetTicks();
     const char *keys = getenv("CAR_KEYS"); uint32_t keyat = SDL_GetTicks() + 500;
     while (!quit) {
-        int act = 0; SDL_Event e;                            /* l r U D: move, u d: letter, [ ]: tab, p: play, f: favourite, t: view and filter, w: next view, m: which Amiga, s: speed, b: background, L: look, v: saved games, c: back, h: go on with the paused game, ?: help, q: menu */
+        int act = 0; SDL_Event e;                            /* l r U D: move, u d: letter, [ ]: tab, p: play, f: favourite, t: view and filter, w: next view, m: which Amiga, s: speed, b: theme, v: saved games, c: back, h: go on with the paused game, ?: help, q: menu */
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) quit = 1;
             if (e.type == SDL_KEYDOWN) {
@@ -1495,7 +1495,7 @@ int main(int argc, char **argv) {
                 if (k == SDLK_LEFT) act = 'l'; else if (k == SDLK_RIGHT) act = 'r';
                 else if (k == SDLK_UP) act = 'U'; else if (k == SDLK_DOWN) act = 'D';
                 else if (e.key.repeat) ;
-                else if (k == SDLK_PAGEUP) act = 'u'; else if (k == SDLK_PAGEDOWN) act = 'd'; else if (k == SDLK_F8) act = 'w'; else if (k == SDLK_F9) act = 'L'; else if (k == SDLK_F10 || k == SDLK_HELP) act = '?'; else if (k == SDLK_F7) act = 'v';
+                else if (k == SDLK_PAGEUP) act = 'u'; else if (k == SDLK_PAGEDOWN) act = 'd'; else if (k == SDLK_F8) act = 'w'; else if (k == SDLK_F10 || k == SDLK_HELP) act = '?'; else if (k == SDLK_F7) act = 'v';
                 else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) act = 'p'; else if (k == SDLK_ESCAPE) act = 'q';
                 else if (k == SDLK_F1) act = 'f'; else if (k == SDLK_F2) act = 't'; else if (k == SDLK_TAB) act = e.key.keysym.mod & KMOD_SHIFT ? '[' : ']'; else if (k == SDLK_F3) act = 'm'; else if (k == SDLK_F4) act = 's'; else if (k == SDLK_F5) act = 'b'; else if (k == SDLK_F6 || k == SDLK_HOME) act = 'h';
                 else if (k >= 'a' && k <= 'z' && !panel && !page) { for (int i = 0; i < ngames; i++) if (letter(i) == toupper(k)) { sel = i; break; } dirty = 1; }
@@ -1550,8 +1550,7 @@ int main(int argc, char **argv) {
             if (pick == M_BACK) page = 0;
             else if (pick == M_RESUME) act = 'h';
             else if (pick == M_HELP) page = 2;
-            else if (pick == M_LOOK) act = 'L';
-            else if (pick == M_BACKGROUND) act = 'b';
+            else if (pick == M_THEME) act = 'b';
             else if (pick >= 0) {
                 if (paused && !kept && !AGAIN(400 + pick)) tell("The paused game is not saved and will be lost. Press again to do it");
                 else if (pick == M_LEAVE) quit = 1;
@@ -1623,14 +1622,12 @@ int main(int argc, char **argv) {
             Game *g = games[sel]; g->speed = speed_of(g) == FAST ? NORMAL : FAST;
             if (!save_choice("|normal|fast|", g->speed == FAST ? "fast" : "normal", g->file)) tell("The choice could not be saved on the stick");
         }
-        if (act == 'L') {                                    /* everything that was drawn before goes */
-            look = (look + 1) % LOOKS; load_amiga(); forget_glyphs(); for (int i = 0; i < nall; i++) { forget(&all[i]->pic); forget(&all[i]->tile); }
-            make_back(); if (!save_choice("|standard|blue|grey|demo|", looks[look], "*")) tell("The look could not be saved on the stick");
-        }
-        if (act == 'b' && look) tell("This look has its own background. F9 changes the look");
-        else if (act == 'b') {
-            theme = (theme + 1) % THEMES; make_back();
-            if (!save_choice("|dusk|grid|copper|plasma|disks|boing|workbench|", themes[theme], "*")) tell("The background could not be saved on the stick");
+        if (act == 'b') {                                    /* the five backgrounds, then the three looks, then the first again */
+            int was = look;
+            if (look) { look = (look + 1) % LOOKS; theme = 0; } else if (++theme == THEMES) { theme = 0; look = 1; }
+            if (look != was) { load_amiga(); forget_glyphs(); for (int i = 0; i < nall; i++) { forget(&all[i]->pic); forget(&all[i]->tile); } }     /* everything that was drawn before goes */
+            make_back();
+            if (!save_choice("|dusk|grid|copper|plasma|disks|boing|workbench|standard|blue|grey|demo|", look ? looks[look] : themes[theme], "*")) tell("The theme could not be saved on the stick");
         }
         if (act == 'p' && ngames) {
             if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");

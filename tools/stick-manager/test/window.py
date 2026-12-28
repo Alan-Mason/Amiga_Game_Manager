@@ -1,7 +1,7 @@
 """Tries the program's window on a real desktop: python3 test/window.py PROGRAM PICTURES
 It opens the window, checks that the page is in it, tries to close it during a copy (it must stay) and after it (it must
 end), and saves pictures of the screen in the folder PICTURES. It makes its own folders, with 6 GB of empty "games"."""
-import json, os, platform, shutil, subprocess, sys, tempfile, time, urllib.request
+import json, os, platform, shutil, subprocess, sys, tempfile, threading, time, urllib.request
 
 program, pictures = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 os.makedirs(pictures, exist_ok=True)
@@ -36,7 +36,7 @@ def close():
         import ctypes
         u = ctypes.windll.user32
         u.FindWindowW.restype = ctypes.c_void_p
-        w = u.FindWindowW(None, title)
+        w = u.FindWindowW(title, title)  # the class too: Explorer keeps a hidden window with the same title
         assert w, "no window"
         u.PostMessageW(ctypes.c_void_p(w), 0x10, 0, 0)
     else:
@@ -44,29 +44,15 @@ def close():
         subprocess.run(["xdotool", "key", "alt+F4"], check=True)
 
 
-def look(what, expected):
-    """On a Mac, reads the window as a screen reader does."""
+def look(name, expected):
+    """On a Mac, reads the text in the picture, so that the log shows what was on the screen."""
     if system != "Darwin":
         return
-    s = f'tell application "System Events" to tell (first process whose unix id is {p.pid})\n' + """
-        set o to "in the Dock: " & (not background only) & ", in front: " & frontmost & ", window: " & (name of window 1) & " " & (item 1 of (size of window 1 as list)) & "x" & (item 2 of (size of window 1 as list)) & ", menus: "
-        repeat with m in menu bar items of menu bar 1
-            set o to o & (name of m) & "; "
-        end repeat
-        repeat with e in (entire contents of window 1)
-            try
-                if role of e is "AXStaticText" then set o to o & linefeed & (value of e)
-            end try
-        end repeat
-        return o
-    end tell"""
-    for _ in range(3):
-        r = subprocess.run(["osascript", "-e", s], capture_output=True, text=True)
-        if expected in r.stdout:
-            break
-        time.sleep(1)
-    print(f"--- {what}:", " | ".join(r.stdout.split("\n"))[:900], r.stderr[:300], flush=True)
-    assert expected in r.stdout, f"not in the window: {expected}"
+    r = subprocess.run(["osascript", "-e", f'tell application "System Events" to tell (first process whose unix id is {p.pid}) to get {{not background only, frontmost, name of window 1, size of window 1, name of menu bar items of menu bar 1}}'], capture_output=True, text=True)
+    print("in the Dock, in front, window, size, menus:", r.stdout.strip(), r.stderr.strip())
+    r = subprocess.run(["swift", os.path.join(os.path.dirname(os.path.abspath(__file__)), "read.swift"), os.path.join(pictures, f"{system}-{name}.png")], capture_output=True, text=True)
+    print(f"--- {name}:", " | ".join(r.stdout.split("\n"))[:1500], r.stderr[:500], flush=True)
+    assert expected in " ".join(r.stdout.split()), f"not on the screen: {expected}"
 
 
 def ask(path, data=None):
@@ -92,12 +78,23 @@ try:
     wait("the games are found", lambda: len(ask("games") or []) == 3)
     time.sleep(3)
     picture("1-open")
-    look("open", "WHDLoad games")
+    look("1-open", "WHDLoad games")
+    if system == "Darwin":
+        answer = []
+        t = threading.Thread(target=lambda: answer.append(ask("browse", {"path": "add"})), daemon=True)
+        t.start()
+        time.sleep(4)
+        picture("folder-window")
+        look("folder-window", "Cancel")
+        subprocess.run(["osascript", "-e", 'tell application "System Events" to key code 53'])  # Escape
+        t.join(10)
+        print("the folder window answered:", answer, flush=True)
+        assert answer, "the folder window did not close"
     ask("copy", {"ids": [g["id"] for g in ask("games")], "covers": False})
     close()
     time.sleep(1)
     picture("2-closed-during-copy")
-    look("closed during the copy", "still being copied")
+    look("2-closed-during-copy", "still being copied")
     copied = lambda: sum(e.stat().st_size for e in os.scandir(os.path.join(stick, "WHDLoad")) if e.name.endswith(".lha"))
     print("copied when the window was closed:", copied(), "of 6000000000")
     assert p.poll() is None, "the program ended during a copy"

@@ -1,5 +1,5 @@
 // Amiga Game Manager Companion: choose games from folders on a PC or Mac and copy them to the USB stick of Amiga Game Manager.
-// A small web server that only this computer can reach; the window is a page in the browser.
+// A small web server that only this computer can reach; the program's window shows a page from it.
 package main
 
 import (

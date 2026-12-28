@@ -1,4 +1,4 @@
-AMIGA GAME MANAGER 0.23 (test version)
+AMIGA GAME MANAGER 0.24 (test version)
 For the THEA1200. Unofficial, and not connected to the owners of the Amiga or THEA1200 names. Test version: most games are untested. Use a spare USB stick.
 
 Setting up a stick for the first time? See FIRST INSTALL.txt. It also explains how to add a newer WHDLoad.

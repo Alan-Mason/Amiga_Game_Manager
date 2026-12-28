@@ -6,7 +6,7 @@ You don't need it to play: you can also copy games to the stick by hand.
 
 ![The Companion with a list of games, filters on the left and the cover, pictures and description of Pinball Dreams on the right](../../docs/companion.jpg)
 
-**[Download](https://github.com/Alan-Mason/Amiga_Game_Manager/releases)** · **[Report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues)**
+**[Download for Windows (.exe)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe)** · **[Download for Mac (.dmg)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg)** · **[Report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues)**
 
 > **Test version.** Tried on Windows. The Mac version has not been tried on a real Mac yet.
 
@@ -31,10 +31,20 @@ You don't need it to play: you can also copy games to the stick by hand.
 
 The program isn't signed, so Windows and macOS may warn about it.
 
-- **Windows:** download and run `Amiga Game Manager Companion Setup`, then start it from the Start menu. If Windows says it protected your PC and you're happy to go on, choose **More info**, then **Run anyway**.
-- **Mac** (macOS 13 or later): open the `.dmg`, drag the program to Applications and start it there. The first time, open **System Settings > Privacy & Security** and choose **Open Anyway**.
+- **Windows:** download and run the [Windows installer](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe), then start it from the Start menu. If Windows says it protected your PC and you're happy to go on, choose **More info**, then **Run anyway**.
+- **Mac** (macOS 13 or later): open the [Mac download](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg), drag the program to Applications and start it there. The first time, open **System Settings > Privacy & Security** and choose **Open Anyway**.
 
 Microsoft Defender blocked one of our earlier test builds (0.10). We believe that was a false alarm, but Microsoft hasn't confirmed it. If Defender blocks or removes the program, leave Defender on, don't force it, and [tell us](https://github.com/Alan-Mason/Amiga_Game_Manager/issues) what it said and which version you have.
+
+## Mac testers wanted
+
+The Mac version hasn't been tried on a real Mac yet. If you have one, please try it and [open an issue](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/new) that says:
+
+- which Mac and macOS version you have
+- whether the program opened, and what macOS said
+- whether it found your games, copied them to the stick and got their covers
+
+It helps to hear that it works, too.
 
 ## Use it
 

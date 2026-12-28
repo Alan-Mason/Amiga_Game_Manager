@@ -11,7 +11,16 @@ There are two programs here:
 | **Amiga Game Manager** | THEA1200, from a USB stick | Shows your games and plays them. This page is about it. |
 | **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows and Mac | Optional. Finds the games on your computer, copies them to the stick and fetches covers and descriptions. |
 
-**[Download both](https://github.com/Alan-Mason/Amiga_Game_Manager/releases)** · **[First installation guide](INSTALL.md)** · **[Report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues)**
+## Download
+
+| | File | What it's for |
+| --- | --- | --- |
+| **1. Needed** | **[Amiga Game Manager (.zip)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/amiga-game-manager.zip)** | Unzip it onto your USB stick |
+| **2. Needed** | **[THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/)** | From Retro Games. Unzip it onto the same stick |
+| Optional | **[Companion for Windows (.exe)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe)** | Copies games to the stick and gets covers |
+| Optional | **[Companion for Mac (.dmg)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg)** | The same for a Mac. [Mac testers wanted](tools/stick-manager/README.md#mac-testers-wanted) |
+
+Then follow the **[first installation guide](INSTALL.md)**. The links always give you the newest version. What's new is on the [releases page](https://github.com/Alan-Mason/Amiga_Game_Manager/releases), and you can [report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues) too.
 
 > **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested. Not confirmed on a THEA1200 yet: changing disks with R.
 
@@ -73,7 +82,7 @@ There are two programs here:
 
 **New here? Follow the [first installation guide](INSTALL.md).** It goes from an empty USB stick to your first game, step by step.
 
-In short: put Retro Games' [THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/), the newest `amiga-game-manager` zip from the [downloads](https://github.com/Alan-Mason/Amiga_Game_Manager/releases) and your own games on a USB stick. Then open **Media Access** on the THEA1200 and choose **Amiga Game Manager**.
+In short: put Retro Games' [THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/), the [Amiga Game Manager zip](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/amiga-game-manager.zip) and your own games on a USB stick. Then open **Media Access** on the THEA1200 and choose **Amiga Game Manager**.
 
 To use a newer WHDLoad, see [step 6 of the guide](INSTALL.md#6-add-a-newer-whdload-optional).
 

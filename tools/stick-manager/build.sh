@@ -3,7 +3,7 @@
 # The .syso file gives the Windows program its icon: icon/make.sh makes it.
 set -e
 cd "$(dirname "$0")"
-V=0.11; R=${RCODESIGN:-rcodesign}; F="-s -w -X main.version=$V"
+V=0.12; R=${RCODESIGN:-rcodesign}; F="-s -w -X main.version=$V"
 rm -rf out; mkdir -p out/win "out/mac/Amiga Game Manager Companion.app/Contents/MacOS" "out/mac/Amiga Game Manager Companion.app/Contents/Resources"
 export CGO_ENABLED=0
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$F -H windowsgui" -o "out/win/Amiga Game Manager Companion.exe" .

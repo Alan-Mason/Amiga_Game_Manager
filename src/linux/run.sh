@@ -6,6 +6,8 @@ say() { echo "$($b cut -d' ' -f1 /proc/uptime) $*"; }
 menu=
 save_log() { for d in "$M"/usb*/"AGM Data"; do [ -d "$d" ] && $b cp $H/log.txt "$d/log.txt"; done 2>/dev/null; $b sync; }
 finish() {
+  # the launcher makes a FAT32 stick read-only while nothing is written. If it stopped unexpectedly, undo that.
+  for d in "$M"/usb*; do $b grep -q " $d vfat ro" /proc/mounts && $b mount -o remount,rw "$d" && say "$d open for writing again"; done
   [ -n "$menu" ] && kill -CONT "$menu" && say "THEA1200 menu goes on"
   save_log
   $b rmdir $H/started

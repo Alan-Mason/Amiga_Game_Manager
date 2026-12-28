@@ -102,8 +102,13 @@ In the THEA1200's own menu, set **Options > Device options > Boot mode** to **Wo
 
 Your saved games are only on the stick. To keep everything, copy these to your PC first: `ADF`, `WHDLoad`, `Covers`, and from `AGM Data` the folders `Saved games`, `Saved disks`, `WHDLoad` and `Workbench` and the file `my games.txt`. Some of them only exist once you've used them.
 
+## Switching off
+
+Switch the THEA1200 off while you see the list of games, not during a game, and after the drive light has stopped flashing. The launcher closes a FAT32 stick by itself when nothing is being saved. Without that, Windows asks to scan and fix the stick the next time you plug it in. If it still asks, let it: that is safe.
+
 ## If it doesn't work
 
+- **The THEA1200 doesn't see the stick at all:** try the other USB port, then another stick, if you can one of a known brand. Some sticks work on a PC but not on the THEA1200. A stick can also lack a partition table, and formatting it in File Explorer doesn't add one.
 - **Amiga Game Manager isn't in Media Access:** check that `Amiga Game Manager.adf` is at the top of the stick and not inside another folder.
 - **The screen stays black, or the launcher doesn't start:** check that the files are at the top of the stick, as in step 3, that the folder `THEA1200` is there, and that no other USB stick or drive is plugged in.
 - **The launcher shows no games:** check that they are in `WHDLoad` or `ADF` at the top of the stick.

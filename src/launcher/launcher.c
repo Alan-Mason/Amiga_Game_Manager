@@ -13,7 +13,9 @@
 #include <sys/mount.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/syscall.h>
+#include <sys/vfs.h>
 #include <sys/wait.h>
 #include <linux/capability.h>
 #include <unistd.h>
@@ -298,6 +300,28 @@ static void find_games(void) {
     lg("%d games, %d of them on floppy, package: %s", nall, n, *whd ? whd : "missing");
 }
 
+/* ---------- the stick is only open for writing while something is written ----------
+   Linux marks a FAT32 stick as in use for as long as it can be written to, even when all is saved. When the power goes off then, Windows finds
+   that mark and wants to scan and fix the stick. Read-only takes the mark away. exFAT needs none of this: there, a sync clears the mark. */
+static int stick_shut; static uint32_t stick_used;           /* stick_used: when something was last written */
+static int stick_mode(int shut) {                            /* 1: done, 0: no FAT32 stick, -1: not possible now */
+    int done = 0;
+    for (int u = 0; u < 4; u++) {
+        char *p = fmt("%s/usb%d", mnt, u), *a = fmt("%s/AGM Data", p); struct statfs fs; struct statvfs v; unsigned long keep = 0;
+        if (!access(a, F_OK) && !statfs(p, &fs) && fs.f_type == 0x4d44 && !statvfs(p, &v) && (v.f_flag & ST_RDONLY ? 0 : 1) == shut) {
+            static const unsigned long flag[][2] = { { ST_NOSUID, MS_NOSUID }, { ST_NODEV, MS_NODEV }, { ST_NOEXEC, MS_NOEXEC }, { ST_SYNCHRONOUS, MS_SYNCHRONOUS }, { ST_NOATIME, MS_NOATIME }, { ST_NODIRATIME, MS_NODIRATIME }, { ST_RELATIME, MS_RELATIME } };
+            for (int i = 0; i < 7; i++) if (v.f_flag & flag[i][0]) keep |= flag[i][1];
+            if (mount("none", p, 0, MS_REMOUNT | keep | (shut ? MS_RDONLY : 0), "")) { lg("the stick could not be %s: %s", shut ? "closed" : "opened", strerror(errno)); done = -1; } else if (!done) done = 1;
+        }
+        free(p); free(a);
+    }
+    return done;
+}
+static void stick_open(void) {                               /* before anything is written */
+    if (stick_shut > 0) { int ok = stick_mode(0); lg("stick open for writing: %s", ok > 0 ? "yes" : "no"); }
+    stick_shut = 0; stick_used = SDL_GetTicks();
+}
+static void stick_close(void) { if (!stick_shut) stick_shut = stick_mode(1) > 0 ? 1 : -1; }      /* -1: not possible, so not again until the next write */
 /* ---------- what the player chose: kept in a text file on the stick ---------- */
 static char *own_file(const char *name, int mode) {          /* in the folder AGM Data on the stick */
     for (int u = 0; u < 4; u++) { char *d = fmt("%s/usb%d/AGM Data", mnt, u); int ok = !access(d, mode); char *p = ok ? fmt("%s/%s", d, name) : 0; free(d); if (p) return p; }
@@ -322,7 +346,7 @@ static void load_choices(void) {
 }
 /* Changes one line and leaves the others alone, so games that are not on the stick today keep theirs. */
 static int save_choice(const char *drop, const char *add, const char *file) {        /* drop: the words that go, like "|fast|normal|" */
-    char *p = own_file("my games.txt", W_OK); if (!p) return 0;
+    stick_open(); char *p = own_file("my games.txt", W_OK); if (!p) return 0;
     char *t = readfile(p, 1 << 20, 0), *tmp = fmt("%s.new", p); FILE *f = fopen(tmp, "wb"); int ok = f != 0;
     if (f) {
         if (t) for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) {
@@ -1258,7 +1282,7 @@ static char *game_output(void) {
     *q = 0; return t;
 }
 static void save_log(void) {                                /* onto the stick, so it is there even after a power-off */
-    char *p = fmt("%s/log.txt", here); long n; char *t = readfile(p, 1 << 20, &n); free(p); if (!t) return;
+    stick_open(); char *p = fmt("%s/log.txt", here); long n; char *t = readfile(p, 1 << 20, &n); free(p); if (!t) return;
     for (int u = 0; u < 4; u++) {
         p = fmt("%s/usb%d/AGM Data", mnt, u); if (!access(p, W_OK)) { char *o = fmt("%s/log.txt", p); FILE *f = fopen(o, "wb"); if (f) { fwrite(t, 1, n, f); fclose(f); } free(o); } free(p);
     }
@@ -1405,7 +1429,7 @@ static void open_panel(Game *g) {
     else while (slot < SLOTS - 1 && g->saves && !(g->saves >> slot & 1)) slot++;                                             /* or the first filled one to go on from */
 }
 static int save_slot(Game *g, int n) {
-    char *d = own_file("Saved games", R_OK); int ok = d != 0; if (!d) return 0;
+    stick_open(); char *d = own_file("Saved games", R_OK); int ok = d != 0; if (!d) return 0;
     mkdir(d, 0755); char *e = fmt("%s/%s", d, g->file); mkdir(e, 0755); free(d); free(e);
     char *to[3], *tmp[3];
     for (int i = 0; i < 3; i++) {                            /* all three complete before the old ones go */
@@ -1436,7 +1460,7 @@ static void play(Game *g, int resume) {
     int adf = g->type == ADF; uint32_t t0;
     if (!adf && !*whd) { tell("The THEA1200 WHDLoad package is not on the stick"); free(cfg); return; }
     { char *p = fmt("%s/game", here), *k = fmt("%s/package", p); mkdir(p, 0755); unlink(k); if (*whd && symlink(whd, k)) lg("no link to the package"); free(p); free(k); }
-    lg("%s %s", resume ? "go on with" : "start", g->path);
+    lg("%s %s", resume ? "go on with" : "start", g->path); stick_open();
     if (!(adf ? prepare_adf(g, cfg) : prepare(g, cfg))) { free(cfg); return; }
     char *again = resume ? resume_config(cfg) : 0; if (!resume) drop_snapshot();
     if (resume && !adf) { char *p = fmt("%s/game/boot/whdload.txt", here); write_file(p, "", 0); free(p); }      /* WHDLoad has this open in the snapshot */
@@ -1499,7 +1523,10 @@ int main(int argc, char **argv) {
         free(p);
     }
     lg("Amiga Game Manager %s", VERSION); make_back(); if (!video_open()) return 1;
-    lg("screen %d x %d", glw, glh); save_log();
+    lg("screen %d x %d", glw, glh);
+    { char l[300]; FILE *f = fopen("/proc/version", "r"); if (f) { if (fgets(l, sizeof l, f)) lg("%.*s", (int)strcspn(l, "("), l); fclose(f); }
+      if ((f = fopen("/proc/mounts", "r"))) { while (fgets(l, sizeof l, f)) if (strstr(l, mnt)) lg("mounted: %.*s", (int)strcspn(l, "\n"), l); fclose(f); } }
+    save_log();
     memcpy(px, back, W * H * 4); centred(1, 52, 270, 0xffffffff, "Amiga Game Manager"); centred(0, 28, 350, 0xffffd166, "Looking for games"); centred(0, 22, 660, 0xffa9b5cb, "Version " VERSION); show();
     whole_stick(); if (!starter_back()) lg("the starter could not be put back");
     find_games(); load_choices(); all_saves(); if (look) { load_amiga(); forget_glyphs(); } if (theme || look) make_back(); set_filter(ALL, 0); save_log();
@@ -1581,7 +1608,7 @@ int main(int argc, char **argv) {
                 if (paused && !kept && !AGAIN(400 + pick)) tell("The paused game is not saved and will be lost. Press again to do it");
                 else if (pick == M_LEAVE) quit = 1;
                 else {
-                    int by = make_way_mounted() ? 1 : make_way_renamed() ? 2 : 0;
+                    stick_open(); int by = make_way_mounted() ? 1 : make_way_renamed() ? 2 : 0;
                     if (!by) { tell("The stick could not be changed for this. See log.txt"); goto done; }
                     const char *const how[] = { "Next, in the THEA1200's menu:", "choose Switch to Workbench mode, or Start Workbench.", "The first time, the THEA1200 copies its Workbench to this stick.",
                         by == 1 ? "The launcher is back after you switch the THEA1200 off and on," : "To get the launcher back, open Media Access", by == 1 ? "or when you open Media Access and choose Amiga Game Manager." : "and choose Amiga Game Manager." };
@@ -1683,7 +1710,8 @@ int main(int argc, char **argv) {
         static int hadmsg; int hasmsg = msg_until > now;
         if (moving || act || dirty || hasmsg != hadmsg) { draw(pos, top, sel); if (page == 1) draw_menu(); else if (page == 3) draw_filter(); else if (page == 4) draw_themes(); else if (page) draw_help(); show(); dirty = 0; if (!mali) SDL_Delay(8); } else SDL_Delay(want ? 1 : 15);
         hadmsg = hasmsg;
+        if (!moving && !act && now - stick_used > 1500 && now >= stick_used) stick_close();
     }
     if (keys) lg("at %d of %d, view %s, tab %d", sel + 1, ngames, views[view], filter);      /* tests only */
-    video_close(); SDL_Quit(); lg("bye"); return 0;
+    stick_open(); video_close(); SDL_Quit(); lg("bye"); return 0;       /* the THEA1200's own menu gets the stick as it was */
 }

@@ -50,6 +50,10 @@ THEMES
     Blue, grey                                        square boxes, few colours and a pixel font
     Demo                                              the same font, with colour bars and stars on black
 
+SWITCHING OFF
+  Press HOME to leave the game first. Then wait until you see the list of games and the drive light has stopped flashing.
+  You can switch the THEA1200 off right there. If Windows still wants to scan and fix the stick, let it. That is safe.
+
 SAVING WHILE YOU PLAY
   Press HOME in a game. It pauses, and the launcher shows a small picture of it at the top left.
     HOME or F6   resumes it.

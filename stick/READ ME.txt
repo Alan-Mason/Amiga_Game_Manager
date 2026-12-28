@@ -25,7 +25,7 @@ KEYS
                       On the gamepad: Up / Down in the carousel, Left / Right in the list
   F3                  ADF games: which Amiga and Kickstart to use
   F4                  fast or normal speed for this game
-  F5                  next theme
+  F5                  themes
   B or F7             saved games
   HOME or F6          resume the paused game
   Esc or MENU         menu: help, theme, the THEA1200's Workbench, leave
@@ -44,7 +44,8 @@ VIEWS AND FILTERS
   Games without one are under "Type not known".
 
 THEMES
-  Press F5, or choose "Change the theme" in the menu (MENU or Esc). There are eight, and your choice is remembered.
+  Press F5, or choose "Change the theme" in the menu (MENU or Esc). Go up and down the list to see each theme.
+  A or Enter keeps it, B or Esc goes back to the one you had. Your choice is remembered.
     Dusk, grid, copper bars, plasma, floppy disks     round corners, each with its own background
     Blue, grey                                        square boxes, few colours and a pixel font
     Demo                                              the same font, with colour bars and stars on black

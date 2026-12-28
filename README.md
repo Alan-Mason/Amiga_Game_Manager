@@ -72,7 +72,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![The page with the views, tabs and types of game](docs/filter.jpg)
 
-**Themes:** there are eight. Press F5, or use the menu, to change. These are blue, grey and demo:
+**Themes:** press F5, or use the menu, to choose one of eight from a list. Each one shows as you move over it. These are blue, grey and demo:
 
 ![The blue, grey and demo themes, each with the carousel and the list](docs/looks.jpg)
 

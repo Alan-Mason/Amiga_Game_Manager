@@ -770,25 +770,38 @@ static void draw(float pos, float top, int sel) {
 static int one_step(void);
 /* ---------- the menu and the help page ---------- */
 enum { M_BACK, M_RESUME, M_HELP, M_THEME, M_WORKBENCH, M_LEAVE, M_ALL };
-static int menuat;                                           /* page: 0 the games, 1 the menu, 2 help */
+static int menuat;                                           /* page: 0 the games, 1 the menu, 2 help, 3 view and filter, 4 the themes */
 static int menu_items(int *item) { int n = 0; for (int i = 0; i < M_ALL; i++) if (i != M_RESUME || paused) item[n++] = i; return n; }
 static void panel_box(int x, int y, int w, int h) {
     for (int i = 0; i < W * H; i++) px[i] = mix(px[i], 0xff05070f, 150);
     box(px, W, x - 2, y - 2, w + 4, h + 4, 20, 0xff6f7c99); box(px, W, x, y, w, h, 18, 0xff141b2e);
 }
+static const char *const theme_name[THEMES + LOOKS - 1] = { "Dusk", "Grid", "Copper bars", "Plasma", "Floppy disks", "Blue", "Grey", "Demo" };
+static int theme_was;                                        /* the theme to go back to when the list is left without choosing */
+static int theme_now(void) { return look ? THEMES + look - 1 : theme; }
 static void draw_menu(void) {
     static const char *const label[M_ALL][2] = { { "Back to the games", "" }, { "Resume the paused game", "Carries on where you pressed HOME" }, { "Help", "All buttons, and how to save a game" }, { "Change the theme", 0 },
         { "Go to the THEA1200's Workbench", "The launcher makes way for it until you switch off" }, { "Leave Amiga Game Manager", "Goes back to the THEA1200's own menu" } };
-    static const char *const now[] = { "Now: dusk (1 of 8)", "Now: grid (2 of 8)", "Now: copper bars (3 of 8)", "Now: plasma (4 of 8)", "Now: floppy disks (5 of 8)", "Now: blue (6 of 8)", "Now: grey (7 of 8)", "Now: demo (8 of 8)" };
     int item[M_ALL], n = menu_items(item), h = 100 + n * 74, y = (H - h) / 2 - 20, x = 270, w = W - 2 * x;
     panel_box(x, y, w, h); text(px, W, H, 1, 34, x + 36, y + 22, 0xffffffff, "Menu"); { const char *v = "Amiga Game Manager " VERSION; text(px, W, H, 0, 20, x + w - 36 - textw(0, 20, v), y + 32, 0xffa9b5cb, v); }
     for (int i = 0; i < n; i++) {
-        int at = y + 82 + i * 74; const char *more = item[i] == M_THEME ? now[look ? THEMES + look - 1 : theme] : label[item[i]][1];
+        int at = y + 82 + i * 74; const char *more = item[i] == M_THEME ? theme_name[theme_now()] : label[item[i]][1];
         if (i == menuat) box(px, W, x + 16, at, w - 32, 68, 12, PICK);
         text(px, W, H, 1, 25, x + 36, at + (*more ? 6 : 18), 0xffffffff, label[item[i]][0]); text(px, W, H, 0, 19, x + 36, at + 37, i == menuat ? 0xffffe6d8 : 0xffa9b5cb, more);
     }
     static const Hint keys[] = { { 0, "Up / Down", "Choose" }, { "A", "Enter", "OK" }, { "B", "Esc", "Back" } };
     if (msg_until > SDL_GetTicks()) centred(0, 24, 672, 0xffffd166, msg); else hints(672, keys, 3);
+}
+/* The list stands at the left and the rest of the screen stays as bright as it is, to show the chosen theme. */
+static void draw_themes(void) {
+    int n = THEMES + LOOKS - 1, x = 56, y = 116, w = 400, h = 84 + n * 54; box(px, W, x - 2, y - 2, w + 4, h + 4, 20, 0xff6f7c99); box(px, W, x, y, w, h, 18, 0xff141b2e);
+    text(px, W, H, 1, 30, x + 32, y + 18, 0xffffffff, "Themes");
+    for (int i = 0; i < n; i++) {
+        int at = y + 68 + i * 54, on = i == theme_now(); if (on) box(px, W, x + 14, at, w - 28, 48, 12, PICK);
+        text(px, W, H, on, 24, x + 32, at + 9, on ? 0xffffffff : 0xffd5dcea, theme_name[i]);
+        if (i == theme_was) text(px, W, H, 0, 19, x + w - 32 - textw(0, 19, "now"), at + 12, on ? 0xffffe6d8 : 0xffa9b5cb, "now");
+    }
+    static const Hint keys[] = { { 0, "Up / Down", "Choose" }, { "A", "Enter", "OK" }, { "B", "Esc", "Back" } }; hints(675, keys, 3);
 }
 #define HEAD(X, Y, T) text(px, W, H, 1, 26, X, Y, 0xffffc04d, T)
 /* View and filter: three lists side by side. The types take one or two columns, so there are three or four places to go left and right. */
@@ -854,7 +867,7 @@ static void loading(const Game *g, int resume) {                       /* stays 
         centred(0, 24, 600, 0xffb9c4d8, "Please wait for the game to appear.");
     }
 }
-/* ---------- the backgrounds, drawn once. F5 changes the theme. All are made here from sums, with no artwork or logos of others ---------- */
+/* ---------- the backgrounds, drawn once. F5 opens the list of themes. All are made here from sums, with no artwork or logos of others ---------- */
 enum { LW = W / 4, LH = H / 4 };                             /* some are drawn in big pixels, four screen pixels wide */
 static void dot(int x, int y, uint32_t c) { if (x >= 0 && y >= 0 && x < LW && y < LH) for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) back[(y * 4 + j) * W + x * 4 + i] = c; }
 /* A few colours, mixed with a dot pattern as on a machine with a small palette. t is 0..n-1. */
@@ -1471,6 +1484,12 @@ static int jump(int sel, int dir) {
     if (dir < 0) { l = letter(i); while (i > 0 && letter(i - 1) == l) i--; }
     return i;
 }
+static void set_theme(int n) {                               /* 0 to 4: a background, 5 to 7: a look with its own */
+    int was = look; if (n == theme_now()) return;
+    look = n < THEMES ? STANDARD : n - THEMES + 1; if (!look) theme = n;
+    if (look != was) { load_amiga(); forget_glyphs(); for (int i = 0; i < nall; i++) { forget(&all[i]->pic); forget(&all[i]->tile); } }     /* everything that was drawn before goes */
+    make_back();
+}
 int main(int argc, char **argv) {
     for (int i = 1; i + 1 < argc; i += 2) { if (!strcmp(argv[i], "--here")) here = argv[i + 1]; if (!strcmp(argv[i], "--mnt")) mnt = argv[i + 1]; if (!strcmp(argv[i], "--menu")) menupid = atoi(argv[i + 1]); if (!strcmp(argv[i], "--snap")) snap = argv[i + 1]; }
     menu_view(); SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"); SDL_Init(SDL_INIT_TIMER);
@@ -1487,7 +1506,7 @@ int main(int argc, char **argv) {
     int sel = 0, held = 0, quit = 0, dirty = 1, rest = 0; float pos = 0, top = 0; uint32_t next = 0, calm = 0, last = SDL_GetTicks();
     const char *keys = getenv("CAR_KEYS"); uint32_t keyat = SDL_GetTicks() + 500;
     while (!quit) {
-        int act = 0; SDL_Event e;                            /* l r U D: move, u d: letter, [ ]: tab, p: play, f: favourite, t: view and filter, w: next view, m: which Amiga, s: speed, b: theme, v: saved games, c: back, h: go on with the paused game, ?: help, q: menu */
+        int act = 0; SDL_Event e;                            /* l r U D: move, u d: letter, [ ]: tab, p: play, f: favourite, t: view and filter, w: next view, m: which Amiga, s: speed, b: themes, v: saved games, c: back, h: go on with the paused game, ?: help, q: menu */
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) quit = 1;
             if (e.type == SDL_KEYDOWN) {
@@ -1539,6 +1558,13 @@ int main(int argc, char **argv) {
                 else { if (fcol == F_SHOW) filter = frow; else kind = korder[frow + (fcol == F_TYPE2 ? kper : 0)]; sel = set_filter(filter, cur); pos = sel; top = first_tile(sel); act = ' '; }
                 page = 0;
             } else { if (act == 't' || act == 'c' || act == 'q') page = 0; else filter_move(act); act = ' '; }
+        } else if (page == 4 && act) {                       /* the themes: each one shows at once, OK keeps it */
+            int n = THEMES + LOOKS - 1, at = theme_now();
+            if (act == 'U') set_theme((at + n - 1) % n);
+            else if (act == 'D' || act == 'b') set_theme((at + 1) % n);
+            else if (act == 'p') { page = 0; if (at != theme_was && !save_choice("|dusk|grid|copper|plasma|disks|boing|workbench|standard|blue|grey|demo|", look ? looks[look] : themes[theme], "*")) tell("The theme could not be saved on the stick"); }
+            else if (act == 'c' || act == 'q' || act == 'h') { page = 0; set_theme(theme_was); }
+            if (act != 'h') act = ' ';
         } else if (page && act && act != 'h') {                     /* the menu or the help page is open */
             int item[M_ALL], n = menu_items(item), pick = page == 1 && act == 'p' ? item[menuat] : -1;
             if (act != 'p') sure = 0, msg_until = 0;
@@ -1550,7 +1576,7 @@ int main(int argc, char **argv) {
             if (pick == M_BACK) page = 0;
             else if (pick == M_RESUME) act = 'h';
             else if (pick == M_HELP) page = 2;
-            else if (pick == M_THEME) act = 'b';
+            else if (pick == M_THEME) page = 4, theme_was = theme_now();
             else if (pick >= 0) {
                 if (paused && !kept && !AGAIN(400 + pick)) tell("The paused game is not saved and will be lost. Press again to do it");
                 else if (pick == M_LEAVE) quit = 1;
@@ -1567,6 +1593,7 @@ int main(int argc, char **argv) {
             }
         } else if (act == 'q' && !panel) { page = 1; menuat = 0; act = ' '; }
         else if (act == '?' && !panel) { page = 2; act = ' '; }
+        else if (act == 'b' && !panel) { page = 4; theme_was = theme_now(); act = ' '; }
         if (quit) break;
         if (panel) {                                         /* the row of saved games is open */
             if (act == 'U') act = 'c';
@@ -1622,13 +1649,6 @@ int main(int argc, char **argv) {
             Game *g = games[sel]; g->speed = speed_of(g) == FAST ? NORMAL : FAST;
             if (!save_choice("|normal|fast|", g->speed == FAST ? "fast" : "normal", g->file)) tell("The choice could not be saved on the stick");
         }
-        if (act == 'b') {                                    /* the five backgrounds, then the three looks, then the first again */
-            int was = look;
-            if (look) { look = (look + 1) % LOOKS; theme = 0; } else if (++theme == THEMES) { theme = 0; look = 1; }
-            if (look != was) { load_amiga(); forget_glyphs(); for (int i = 0; i < nall; i++) { forget(&all[i]->pic); forget(&all[i]->tile); } }     /* everything that was drawn before goes */
-            make_back();
-            if (!save_choice("|dusk|grid|copper|plasma|disks|boing|workbench|standard|blue|grey|demo|", look ? looks[look] : themes[theme], "*")) tell("The theme could not be saved on the stick");
-        }
         if (act == 'p' && ngames) {
             if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");
             else start = 1;
@@ -1661,7 +1681,7 @@ int main(int argc, char **argv) {
         int moving = pos != sel || (view == TILES && top != goal);
         if (moving) { float t = dt * 9; pos += (sel - pos) * (t > 1 ? 1 : t); if (SDL_fabsf(sel - pos) < 0.004f) pos = sel; top += (goal - top) * (t > 1 ? 1 : t); if (SDL_fabsf(goal - top) < 0.004f) top = goal; }
         static int hadmsg; int hasmsg = msg_until > now;
-        if (moving || act || dirty || hasmsg != hadmsg) { draw(pos, top, sel); if (page == 1) draw_menu(); else if (page == 3) draw_filter(); else if (page) draw_help(); show(); dirty = 0; if (!mali) SDL_Delay(8); } else SDL_Delay(want ? 1 : 15);
+        if (moving || act || dirty || hasmsg != hadmsg) { draw(pos, top, sel); if (page == 1) draw_menu(); else if (page == 3) draw_filter(); else if (page == 4) draw_themes(); else if (page) draw_help(); show(); dirty = 0; if (!mali) SDL_Delay(8); } else SDL_Delay(want ? 1 : 15);
         hadmsg = hasmsg;
     }
     if (keys) lg("at %d of %d, view %s, tab %d", sel + 1, ngames, views[view], filter);      /* tests only */

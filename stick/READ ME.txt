@@ -95,8 +95,8 @@ SPEED
   Games that the WHDLoad package lists with a speed of their own keep it.
 
 COVERS, DATES AND DESCRIPTIONS
-  Amiga Game Manager Companion, the program for Windows and Mac, fetches a cover, release date and short description
-  for each game from the LaunchBox Games Database (gamesdb.launchbox-app.com) and puts them in the folder Covers.
+  Amiga Game Manager Companion, the program for Windows, Mac and Linux, fetches a cover, release date and short
+  description for each game from the LaunchBox Games Database (gamesdb.launchbox-app.com) and puts them in the folder Covers.
   Without it: put the stick in a Windows PC and double-click "Get covers and details.bat" at the top of the stick.
 
   To use your own instead, for a game called Lemmings_v1.0.lha:

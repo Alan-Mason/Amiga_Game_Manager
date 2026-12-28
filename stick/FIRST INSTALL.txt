@@ -8,6 +8,7 @@ From an empty USB stick to your first game. Nothing is installed on the THEA1200
    Use a spare USB stick, formatted as exFAT or FAT32 (MBR). Formatting erases everything on it.
    On a Mac: in Disk Utility, choose View > Show All Devices, choose the stick itself and press Erase.
    Set Format to ExFAT and Scheme to Master Boot Record. (The Mac steps have not been tried on a real Mac yet.)
+   On Linux: give the stick an MBR (msdos) partition table with one FAT32 or exFAT partition, for example in GParted.
 
 2. ADD RETRO GAMES' WHDLOAD PACKAGE
    Download it from https://retrogames.biz/support/thea1200/whdload/ and unzip it to the top of the stick, not into a folder.
@@ -26,7 +27,7 @@ From an empty USB stick to your first game. Nothing is installed on the THEA1200
    Folders inside these are fine. Games in the older folders Games, Demos and Programs are found too.
 
 5. GET COVERS AND DESCRIPTIONS (OPTIONAL)
-   Amiga Game Manager Companion, the program for Windows and Mac, fetches them and can copy your games too.
+   Amiga Game Manager Companion, the program for Windows, Mac and Linux, fetches them and can copy your games too.
    Without it, double-click "Get covers and details.bat" at the top of the stick on a Windows PC.
 
 6. ADD A NEWER WHDLOAD (OPTIONAL)

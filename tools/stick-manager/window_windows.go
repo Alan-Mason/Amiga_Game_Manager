@@ -94,7 +94,8 @@ func showWindow(url, home string, mayClose func() bool, browser func()) bool {
 
 	web, ready, done := edge.NewChromium(), false, false
 	var win uintptr
-	instead := func() { // the browser takes over
+	wide, high := int32(1280), int32(720) // the room on the main screen
+	instead := func() {                   // the browser takes over
 		showWindowProc.Call(win, 0)
 		browser()
 	}
@@ -114,7 +115,7 @@ func showWindow(url, home string, mayClose func() bool, browser func()) bool {
 		case wmMinMax: // MINMAXINFO: five pairs, the fourth is the smallest size
 			p := *(**[10]int32)(unsafe.Pointer(&lParam))
 			d := dpiOf(w)
-			p[6], p[7] = 900*d/96, 560*d/96
+			p[6], p[7] = min(1000*d/96, wide), min(640*d/96, high)
 			return 0
 		}
 		if ready {
@@ -157,7 +158,7 @@ func showWindow(url, home string, mayClose func() bool, browser func()) bool {
 	// in the middle of the main screen
 	area, d := rect{0, 0, 1280, 720}, dpiOf(0)
 	systemParameter.Call(workArea, 0, uintptr(unsafe.Pointer(&area)), 0)
-	wide, high := area.right-area.left, area.bottom-area.top
+	wide, high = area.right-area.left, area.bottom-area.top
 	width, height := min(1500*d/96, wide*95/100), min(900*d/96, high*95/100)
 	win, _, _ = createWindow.Call(0, uintptr(unsafe.Pointer(title)), uintptr(unsafe.Pointer(title)), overlapped,
 		uintptr(area.left+(wide-width)/2), uintptr(area.top+(high-height)/2), uintptr(width), uintptr(height), 0, 0, uintptr(instance), 0)

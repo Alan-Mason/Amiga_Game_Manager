@@ -33,6 +33,7 @@ var gtk struct {
 	newWindow        func(int32) uintptr
 	title            func(uintptr, string)
 	size             func(uintptr, int32, int32)
+	smallest         func(uintptr, int32, int32)
 	icon             func(string, uintptr) int32
 	add, transient   func(uintptr, uintptr)
 	showAll, destroy func(uintptr)
@@ -73,7 +74,7 @@ func gtkLoad() (err error) {
 	for name, f := range map[string]any{
 		"g_setenv": &gtk.setenv, "g_idle_add": &gtk.idleAdd, "g_signal_connect_data": &gtk.connect, "g_set_prgname": &gtk.setPrgname, "g_set_application_name": &gtk.setAppName,
 		"g_free": &gtk.free, "g_slist_free": &gtk.listFree, "g_object_unref": &gtk.unref,
-		"gtk_init_check": &gtk.init, "gtk_main": &gtk.main, "gtk_main_quit": &gtk.quit, "gtk_window_new": &gtk.newWindow, "gtk_window_set_title": &gtk.title, "gtk_window_set_default_size": &gtk.size,
+		"gtk_init_check": &gtk.init, "gtk_main": &gtk.main, "gtk_main_quit": &gtk.quit, "gtk_window_new": &gtk.newWindow, "gtk_window_set_title": &gtk.title, "gtk_window_set_default_size": &gtk.size, "gtk_widget_set_size_request": &gtk.smallest,
 		"gtk_window_set_default_icon_from_file": &gtk.icon, "gtk_container_add": &gtk.add, "gtk_widget_show_all": &gtk.showAll, "gtk_widget_destroy": &gtk.destroy,
 		"gdk_screen_width": &gtk.screenW, "gdk_screen_height": &gtk.screenH,
 		"gtk_file_chooser_native_new": &gtk.chooser, "gtk_file_chooser_set_select_multiple": &gtk.several, "gtk_file_chooser_set_current_folder": &gtk.folder,
@@ -104,6 +105,7 @@ func showWindow(url, home string, mayClose func() bool, _ func()) bool {
 	win := gtk.newWindow(0)
 	gtk.title(win, programName)
 	gtk.size(win, min(1500, gtk.screenW()*9/10), min(900, gtk.screenH()*85/100))
+	gtk.smallest(win, min(1000, gtk.screenW()*9/10), min(620, gtk.screenH()*85/100))
 	view, closed := gtk.webView(gtk.context()), false // ephemeral: WebKit keeps nothing on the disk
 	gtk.add(win, view)
 	gtk.connect(win, "delete-event", purego.NewCallback(func(_, _, _ uintptr) uintptr {

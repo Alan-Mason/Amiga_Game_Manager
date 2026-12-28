@@ -2,6 +2,7 @@ package main
 
 import (
 	"structs"
+	"sync/atomic"
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
@@ -58,6 +59,7 @@ func showWindow(url, _ string, mayClose func() bool, _ func()) bool {
 		{Cmd: sel("webViewWebContentProcessDidTerminate:"), Fn: func(objc.ID, objc.SEL, objc.ID) {
 			web.Send(sel("reload"))
 		}},
+		{Cmd: sel("runCall:"), Fn: func(objc.ID, objc.SEL, objc.ID) { (<-macCalls)() }},
 	})
 	if err != nil {
 		return false
@@ -116,7 +118,7 @@ func showWindow(url, _ string, mayClose func() bool, _ func()) bool {
 	}
 	win.Send(sel("setReleasedWhenClosed:"), false)
 	win.Send(sel("setTitle:"), nsString(programName))
-	win.Send(sel("setContentMinSize:"), nsPoint{X: 900, Y: 560})
+	win.Send(sel("setContentMinSize:"), nsPoint{X: 1000, Y: 620})
 	const fullScreen = 1 << 7
 	win.Send(sel("setCollectionBehavior:"), fullScreen)
 	win.Send(sel("setDelegate:"), delegate)
@@ -130,6 +132,43 @@ func showWindow(url, _ string, mayClose func() bool, _ func()) bool {
 	win.Send(sel("setContentView:"), web)
 	win.Send(sel("center"))
 	web.Send(sel("loadRequest:"), class("NSURLRequest").Send(sel("requestWithURL:"), class("NSURL").Send(sel("URLWithString:"), nsString(url))))
+	macDelegate.Store(uintptr(delegate))
 	app.Send(sel("run"))
 	return true
+}
+
+var (
+	macDelegate atomic.Uintptr // once the window is there
+	macCalls    = make(chan func(), 1)
+)
+
+// windowBrowse shows the Mac's folder window in front of our own.
+func windowBrowse(title, button, start string, several bool) ([]string, bool) {
+	delegate := objc.ID(macDelegate.Load())
+	if delegate == 0 {
+		return nil, false
+	}
+	done := make(chan []string, 1)
+	macCalls <- func() { // on the first thread, as the Mac wants it
+		out := []string{}
+		panel := class("NSOpenPanel").Send(sel("openPanel"))
+		panel.Send(sel("setCanChooseDirectories:"), true)
+		panel.Send(sel("setCanChooseFiles:"), false)
+		panel.Send(sel("setAllowsMultipleSelection:"), several)
+		panel.Send(sel("setMessage:"), nsString(title))
+		panel.Send(sel("setPrompt:"), nsString(button))
+		if start != "" {
+			panel.Send(sel("setDirectoryURL:"), class("NSURL").Send(sel("fileURLWithPath:"), nsString(start)))
+		}
+		const ok = 1
+		if objc.Send[int](panel, sel("runModal")) == ok {
+			urls := panel.Send(sel("URLs"))
+			for i := range objc.Send[int](urls, sel("count")) {
+				out = append(out, objc.Send[string](urls.Send(sel("objectAtIndex:"), i).Send(sel("path")), sel("UTF8String")))
+			}
+		}
+		done <- out
+	}
+	delegate.Send(sel("performSelectorOnMainThread:withObject:waitUntilDone:"), sel("runCall:"), objc.ID(0), false)
+	return <-done, true
 }

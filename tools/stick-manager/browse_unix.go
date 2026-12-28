@@ -62,7 +62,7 @@ func lines(out []byte) []string {
 	return l
 }
 
-// The Mac's own folder window
+// The Mac's own folder window, for when the page is in the browser
 const macBrowse = `on run a
 	activate
 	if item 3 of a is "yes" then
@@ -80,6 +80,13 @@ end run`
 func browse(title, button string, several bool) ([]string, error) {
 	if runtime.GOOS != "darwin" {
 		return linuxBrowse(title, button, several)
+	}
+	start := "/Volumes"
+	if several {
+		start = "" // where the Mac was last time
+	}
+	if l, ok := windowBrowse(title, button, start, several); ok {
+		return l, nil
 	}
 	many := "no"
 	if several {

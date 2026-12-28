@@ -91,6 +91,7 @@ try:
         print("the folder window answered:", answer, flush=True)
         assert answer, "the folder window did not close"
     ask("copy", {"ids": [g["id"] for g in ask("games")], "covers": False})
+    time.sleep(1)
     close()
     time.sleep(1)
     picture("2-closed-during-copy")

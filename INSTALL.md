@@ -6,15 +6,25 @@ This guide sets up a USB stick with Amiga Game Manager, from an empty stick to y
 
 - A THEA1200. Amiga Game Manager has been tried on firmware 1.0.5. To see yours, look in **Options > Advanced options > System information**.
 - A USB stick. Use a spare one, because step 1 erases it.
-- A PC. The steps use Windows names, but only the cover tool in step 5 needs Windows.
+- A PC or a Mac. Where they differ, there are steps for both. The Mac steps have not been tried on a real Mac yet.
 - Your own games. WHDLoad games are `.lha` files, and floppy games are `.adf` files. No games are included.
 
 ## 1. Format the stick
 
+**Already have a stick with games that the THEA1200 can read?** Skip this step and keep your games. The launcher finds `.lha` and `.adf` files in the folders `WHDLoad`, `ADF`, `Games`, `Demos` and `Programs` at the top of the stick. But if the stick has files called `thea1200_system.hdf` and `thea1200_system.uae`, they are your own Workbench, and step 3 would replace them. Copy them somewhere safe first, or use another stick.
+
 This gives you a clean stick that the THEA1200 can read. **It erases everything on the stick**, so copy anything you want to keep first.
+
+**On Windows**
 
 1. In File Explorer, right-click the stick and choose **Format**. Check that it's the right drive.
 2. Choose **exFAT** or **FAT32**, then press **Start**.
+
+**On a Mac**
+
+1. Open **Disk Utility** and choose **View > Show All Devices**. Without this, you can't choose the scheme in step 3.
+2. In the list on the left, choose the stick itself, not the line under it. Check that it's the right drive, then press **Erase**.
+3. Set **Format** to **ExFAT** and **Scheme** to **Master Boot Record**, then press **Erase**.
 
 If the THEA1200 can't read the stick afterwards, it may use GPT partitions. The THEA1200 needs MBR.
 
@@ -27,12 +37,14 @@ The launcher needs this for WHDLoad, the Kickstarts and the list of games.
 
 The package may also make the folders `Games`, `Demos` and `Programs`. You can leave them empty.
 
+On a Mac, unzipping usually makes a new folder on the Mac. Open that folder and copy what is **inside** it to the top of the stick. If the Mac asks whether to replace a folder on the stick, stop: **Replace** removes what was in it.
+
 ## 3. Add Amiga Game Manager
 
 1. Download the [Amiga Game Manager zip](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/amiga-game-manager.zip).
-2. Unzip it to the top of the same stick. If Windows asks about folders that already exist, let it merge them.
+2. Unzip it to the top of the same stick. If Windows asks about folders that already exist, let it merge them. On a Mac, copy what is inside the unzipped folder, as in step 2.
 
-The top of the stick should now look like this:
+The top of the stick should now look like this. If you see one folder with all of this inside it, move its contents up to the top, or the launcher won't start.
 
 ```text
 ADF                          your floppy games go here
@@ -75,8 +87,8 @@ To go back, delete the file `WHDLoad` from `AGM Data/WHDLoad`. Keep the `THEA120
 
 ## 7. Start the launcher
 
-1. Eject the stick in Windows, then unplug it.
-2. With the THEA1200 switched off, plug in the stick. Use only this one stick.
+1. Eject the stick on your computer, then unplug it.
+2. With the THEA1200 switched off, plug in the stick. Use only this one stick, and unplug any other USB drive, because the launcher may not start from a second one.
 3. Switch the THEA1200 on, open **Media Access** and choose **Amiga Game Manager**.
 4. Choose a game with Left and Right, and press **A** or **Enter** to play.
 
@@ -92,9 +104,15 @@ In the THEA1200's own menu, set **Options > Device options > Boot mode** to **Wo
 
 Your saved games are only on the stick. To keep everything, copy these to your PC first: `ADF`, `WHDLoad`, `Covers`, and from `AGM Data` the folders `Saved games`, `Saved disks`, `WHDLoad` and `Workbench` and the file `my games.txt`. Some of them only exist once you've used them.
 
+## Switching off
+
+Switch the THEA1200 off while you see the list of games, not during a game, and after the drive light has stopped flashing. The launcher closes a FAT32 stick by itself when nothing is being saved. Without that, Windows asks to scan and fix the stick the next time you plug it in. If it still asks, let it: that is safe.
+
 ## If it doesn't work
 
+- **The THEA1200 doesn't see the stick at all:** try the other USB port, then another stick, if you can one of a known brand. Some sticks work on a PC but not on the THEA1200. A stick can also lack a partition table, and formatting it in File Explorer doesn't add one.
 - **Amiga Game Manager isn't in Media Access:** check that `Amiga Game Manager.adf` is at the top of the stick and not inside another folder.
+- **The screen stays black, or the launcher doesn't start:** check that the files are at the top of the stick, as in step 3, that the folder `THEA1200` is there, and that no other USB stick or drive is plugged in.
 - **The launcher shows no games:** check that they are in `WHDLoad` or `ADF` at the top of the stick.
 - **A floppy game doesn't start:** choose it and press **F3** to try another Amiga, or **F4** for normal speed.
 - **Anything else:** `AGM Data/log.txt` on the stick says what happened.

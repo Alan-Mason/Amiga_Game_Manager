@@ -4,10 +4,63 @@ package main
 
 import (
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
+
+// linuxBrowse shows the folder window of the desktop. While the page is in the browser, zenity can do it, which comes
+// with GNOME and others, or kdialog, which comes with KDE.
+func linuxBrowse(title, button string, several bool) ([]string, error) {
+	if os.Getenv("DISPLAY") == "" && os.Getenv("WAYLAND_DISPLAY") == "" {
+		return nil, errors.New("no desktop here")
+	}
+	start := "/"
+	if h, err := os.UserHomeDir(); several && err == nil {
+		start = h
+	} else if d := listDrives(); len(d) > 0 {
+		start = filepath.Dir(d[0].Path)
+	}
+	if l, ok := windowBrowse(title, button, start, several); ok {
+		return l, nil
+	}
+	z := []string{"--file-selection", "--directory", "--title", title, "--filename", strings.TrimSuffix(start, "/") + "/", "--separator", "\n"}
+	k := []string{"--title", title, "--getexistingdirectory", start}
+	if several {
+		z = append(z, "--multiple")
+	}
+	cmds := [][]string{append([]string{"zenity"}, z...), append([]string{"kdialog"}, k...)}
+	if strings.Contains(os.Getenv("XDG_CURRENT_DESKTOP"), "KDE") {
+		slices.Reverse(cmds)
+	}
+	for _, c := range cmds {
+		if _, err := exec.LookPath(c[0]); err != nil {
+			continue
+		}
+		out, err := exec.Command(c[0], c[1:]...).Output()
+		var e *exec.ExitError
+		if errors.As(err, &e) && e.ExitCode() == 1 { // Cancel
+			return []string{}, nil
+		}
+		if err == nil {
+			return lines(out), nil
+		}
+	}
+	return nil, errors.New("no folder window here") // the page has one of its own
+}
+
+func lines(out []byte) []string {
+	l := []string{}
+	for _, p := range strings.Split(string(out), "\n") {
+		if p = strings.TrimSpace(p); p != "" {
+			l = append(l, p)
+		}
+	}
+	return l
+}
 
 // The Mac's own folder window
 const macBrowse = `on run a
@@ -26,7 +79,7 @@ end run`
 
 func browse(title, button string, several bool) ([]string, error) {
 	if runtime.GOOS != "darwin" {
-		return nil, errors.New("no folder window here")
+		return linuxBrowse(title, button, several)
 	}
 	many := "no"
 	if several {
@@ -40,11 +93,5 @@ func browse(title, button string, several bool) ([]string, error) {
 		}
 		return nil, err
 	}
-	l := []string{}
-	for _, p := range strings.Split(string(out), "\n") {
-		if p = strings.TrimSpace(p); p != "" {
-			l = append(l, p)
-		}
-	}
-	return l, nil
+	return lines(out), nil
 }

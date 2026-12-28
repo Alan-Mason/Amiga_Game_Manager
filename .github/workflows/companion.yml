@@ -1,0 +1,79 @@
+# Builds the Companion and tries it on Windows, Macs and Linux. The files and the pictures of the screen are kept as artifacts.
+name: Companion
+on:
+  pull_request:
+    paths: [tools/stick-manager/**, .github/workflows/companion.yml]
+  push:
+    branches: [companion-**]
+    paths: [tools/stick-manager/**, .github/workflows/companion.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: companion-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+    working-directory: tools/stick-manager
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: stable, cache-dependency-path: tools/stick-manager/go.sum }
+      - run: go test . && for o in linux darwin windows; do GOOS=$o CGO_ENABLED=0 go vet .; done
+      - name: Build everything
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy nsis genisoimage
+          V=0.29.0; N=apple-codesign-$V-x86_64-unknown-linux-musl
+          curl -fsSL "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F$V/$N.tar.gz" | tar xz -C "$RUNNER_TEMP"
+          RCODESIGN="$RUNNER_TEMP/$N/rcodesign" ./build.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: companion
+          path: |
+            tools/stick-manager/out/*.exe
+            tools/stick-manager/out/*.dmg
+            tools/stick-manager/out/*.tar.gz
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: companion, path: tools/stick-manager/out }
+      - name: Mac
+        if: runner.os == 'macOS'
+        run: |
+          sw_vers; uname -m
+          hdiutil attach -mountpoint /tmp/disk out/*.dmg
+          cp -R "/tmp/disk/Amiga Game Manager Companion.app" /Applications/
+          codesign --verify --strict --verbose=2 "/Applications/Amiga Game Manager Companion.app"
+          python3 test/window.py "/Applications/Amiga Game Manager Companion.app/Contents/MacOS/stick-manager" pictures
+          # and the way people start it
+          open "/Applications/Amiga Game Manager Companion.app"; sleep 8; screencapture -x pictures/Darwin-4-opened-from-Applications.png
+          pgrep -f stick-manager
+      - name: Windows
+        if: runner.os == 'Windows'
+        run: |
+          pwsh -Command 'Start-Process -Wait (Get-Item out/*Setup*.exe).FullName /S'
+          python test/window.py "$LOCALAPPDATA/Programs/Amiga Game Manager Companion/Amiga Game Manager Companion.exe" pictures
+      - name: Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy libwebkit2gtk-4.1-0 xvfb openbox xdotool imagemagick desktop-file-utils
+          tar xzf out/*.tar.gz -C "$RUNNER_TEMP" && "$RUNNER_TEMP/amiga-game-manager-companion/install.sh"
+          desktop-file-validate ~/.local/share/applications/amiga-game-manager-companion.desktop
+          xvfb-run -s "-screen 0 1600x1000x24" sh -c 'openbox & sleep 2; python3 test/window.py ~/.local/share/amiga-game-manager-companion/companion pictures'
+          ~/.local/share/amiga-game-manager-companion/uninstall.sh; test ! -e ~/.local/share/amiga-game-manager-companion
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "pictures ${{ matrix.os }}", path: tools/stick-manager/pictures }

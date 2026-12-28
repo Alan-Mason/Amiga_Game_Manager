@@ -57,6 +57,8 @@ type App struct {
 	stopWork atomic.Bool
 	pages    int
 	lastPage time.Time
+	window   bool   // the page is in the program's own window, not in the browser
+	stay     int    // goes up when the window can't close, because games or covers are being copied
 	home     string // settings folder
 	key      string
 	host     string
@@ -168,7 +170,7 @@ func (b bad) Error() string { return b.msg }
 
 func (a *App) state() map[string]any {
 	a.mu.Lock()
-	set, there, bare, counts, known := a.set, len(a.stick), a.noCover, a.counts, a.index != nil // a new scan makes a new map
+	set, there, bare, counts, known, pages := a.set, len(a.stick), a.noCover, a.counts, a.index != nil, a.pages // a new scan makes a new map
 	a.mu.Unlock()
 	type src struct {
 		Path string `json:"path"`
@@ -198,7 +200,7 @@ func (a *App) state() map[string]any {
 		there, bare = 0, 0
 	}
 	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "files": on, "games": there, "noCover": bare,
-		"launcher": ok && hasLauncher(set.Stick)}, "selected": set.Selected, "details": known, "getCovers": !set.NoCovers, "maxGames": maxGames}
+		"launcher": ok && hasLauncher(set.Stick)}, "selected": set.Selected, "details": known, "getCovers": !set.NoCovers, "maxGames": maxGames, "pages": pages}
 }
 
 func (a *App) idle() error {
@@ -520,7 +522,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	last, quiet := "", 0
 	for {
 		a.mu.Lock()
-		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "list": a.list})
+		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "list": a.list, "stay": a.stay})
 		a.mu.Unlock()
 		quiet++
 		if string(b) != last || quiet > 30 {
@@ -632,10 +634,10 @@ func main() {
 		a.mu.Unlock()
 		a.scanFor(a.restore())
 	}()
-	go func() { // the program ends a minute after its page is closed
+	go func() { // the program ends a minute after its page in the browser is closed
 		for range time.Tick(5 * time.Second) {
 			a.mu.Lock()
-			if a.pages == 0 && !a.copy.Running && !a.covers.Running && time.Since(a.lastPage) > time.Minute {
+			if !a.window && a.pages == 0 && !a.copy.Running && !a.covers.Running && time.Since(a.lastPage) > time.Minute {
 				os.Exit(0)
 			}
 			a.mu.Unlock()
@@ -644,8 +646,43 @@ func main() {
 	url := "http://" + a.host + "/?k=" + a.key
 	if os.Getenv("STICKMANAGER_NOPAGE") != "" {
 		fmt.Println(url)
-	} else {
-		openPage(url)
+		http.Serve(l, a)
+		return
 	}
-	http.Serve(l, a)
+	if os.Getenv("STICKMANAGER_SHOWURL") != "" { // for test/window.py
+		fmt.Println(url)
+	}
+	go http.Serve(l, a)
+	browser := func() { a.inBrowser(url) }
+	if os.Getenv("STICKMANAGER_BROWSER") == "" {
+		a.mu.Lock()
+		a.window = true
+		a.mu.Unlock()
+		if showWindow(url, home, a.mayClose, browser) {
+			os.Exit(0)
+		}
+	}
+	browser()
+}
+
+func init() { runtime.LockOSThread() } // windows belong to the first thread: a Mac insists on it
+
+// inBrowser is for a computer that can't show the page in a window of our own. It never returns.
+func (a *App) inBrowser(url string) {
+	a.mu.Lock()
+	a.window, a.lastPage = false, time.Now()
+	a.mu.Unlock()
+	openPage(url)
+	select {}
+}
+
+// mayClose says if the window can close now. While something is being written to the stick it can't, and the page says why.
+func (a *App) mayClose() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.copy.Running || a.covers.Running {
+		a.stay++
+		return false
+	}
+	return true
 }

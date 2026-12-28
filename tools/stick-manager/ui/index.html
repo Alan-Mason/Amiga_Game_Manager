@@ -507,7 +507,9 @@ function covering(c, copied) { // copied: the copy that it follows
 
 // ---------- news from the program ----------
 let chain = Promise.resolve(), last = "";
+let stay = 0;
 async function news(m) {
+  if (m.stay > stay) { stay = m.stay; say(m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
   const was = scan.running; scan = m.scan; looking();
   $("status").textContent = scan.running ? `Looking: ${scan.files.toLocaleString()} files` + (scan.zipsAll ? `, opened ${scan.zips.toLocaleString()} of ${scan.zipsAll.toLocaleString()} zips` : "") : scan.quiet ? "Checking your folders for changes…" : scan.ignored ? `${many(scan.ignored, "file")} skipped` : "";
   $("status").title = "Skipped: .zip files without an .adf and kinds that Amiga Game Manager can't play, such as .lzx, .dms and .ipf";

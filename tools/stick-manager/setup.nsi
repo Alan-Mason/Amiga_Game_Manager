@@ -35,7 +35,7 @@ VIAddVersionKey LegalCopyright "(C) 2026 Alan-Mason. GPL-3.0"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
-; Windows can't replace or delete a program that runs, but can rename it. It runs on for a minute after its window closes.
+; Windows can't replace or delete a program that runs, but can rename it. In a browser it runs on for a minute after its page closes.
 !macro moveAside
 	Delete "$INSTDIR\old-*.exe"
 	${If} ${FileExists} "$INSTDIR\${N}.exe"
@@ -113,6 +113,7 @@ Section "Uninstall"
 		Delete "$APPDATA\${N}\pictures\*.jpg"
 		Delete "$APPDATA\${N}\pictures\*.new"
 		RMDir "$APPDATA\${N}\pictures"
+		RMDir /r "$APPDATA\${N}\window" ; made by WebView2, for the program's window
 		RMDir "$APPDATA\${N}"
 		keep:
 	${EndIf}

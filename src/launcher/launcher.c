@@ -1480,9 +1480,10 @@ int main(int argc, char **argv) {
         free(p);
     }
     lg("Amiga Game Manager %s", VERSION); make_back(); if (!video_open()) return 1;
+    lg("screen %d x %d", glw, glh); save_log();
     memcpy(px, back, W * H * 4); centred(1, 52, 270, 0xffffffff, "Amiga Game Manager"); centred(0, 28, 350, 0xffffd166, "Looking for games"); centred(0, 22, 660, 0xffa9b5cb, "Version " VERSION); show();
     whole_stick(); if (!starter_back()) lg("the starter could not be put back");
-    find_games(); load_choices(); all_saves(); if (look) { load_amiga(); forget_glyphs(); } if (theme || look) make_back(); set_filter(ALL, 0);
+    find_games(); load_choices(); all_saves(); if (look) { load_amiga(); forget_glyphs(); } if (theme || look) make_back(); set_filter(ALL, 0); save_log();
     int sel = 0, held = 0, quit = 0, dirty = 1, rest = 0; float pos = 0, top = 0; uint32_t next = 0, calm = 0, last = SDL_GetTicks();
     const char *keys = getenv("CAR_KEYS"); uint32_t keyat = SDL_GetTicks() + 500;
     while (!quit) {

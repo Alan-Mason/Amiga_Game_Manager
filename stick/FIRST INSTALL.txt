@@ -3,13 +3,19 @@ From an empty USB stick to your first game. Nothing is installed on the THEA1200
 
 1. FORMAT THE STICK
    Use a spare USB stick, formatted as exFAT or FAT32 (MBR). Formatting erases everything on it.
+   On a Mac: in Disk Utility, choose View > Show All Devices, choose the stick itself and press Erase.
+   Set Format to ExFAT and Scheme to Master Boot Record. (The Mac steps have not been tried on a real Mac yet.)
 
 2. ADD RETRO GAMES' WHDLOAD PACKAGE
    Download it from https://retrogames.biz/support/thea1200/whdload/ and unzip it to the top of the stick, not into a folder.
    You should see a folder THEA1200. It holds WHDLoad, the Kickstarts and the list of games.
+   On a Mac, unzipping usually makes a new folder. Copy what is inside that folder to the top of the stick.
+   If the Mac asks whether to replace a folder on the stick, stop: Replace removes what was in it.
 
 3. ADD AMIGA GAME MANAGER
    Unzip the Amiga Game Manager zip to the top of the same stick, not into a folder.
+   "Amiga Game Manager.adf", AGM Data and THEA1200 should now be side by side at the top. If they are inside
+   another folder, the launcher won't start.
 
 4. COPY YOUR GAMES
      WHDLoad   games as .lha. Don't unpack them. Use complete games, not just the WHDLoad installer.
@@ -30,7 +36,8 @@ From an empty USB stick to your first game. Nothing is installed on the THEA1200
    To go back, delete the file WHDLoad from AGM Data/WHDLoad. Keep the folder THEA1200: the games need the other files in it.
 
 7. START THE LAUNCHER
-   Eject the stick on the PC. Plug it into the THEA1200 while that is switched off. Use only this one stick.
+   Eject the stick on the PC or Mac. Plug it into the THEA1200 while that is switched off.
+   Use only this one stick, with no other USB drive: the launcher may not start from a second one.
    Switch on, open Media Access and pick "Amiga Game Manager". The first start can take a little longer.
    Don't switch off or pull the stick out while the drive light flashes.
 

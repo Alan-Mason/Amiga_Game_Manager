@@ -3,9 +3,6 @@ name: Companion
 on:
   pull_request:
     paths: [tools/stick-manager/**, .github/workflows/companion.yml]
-  push:
-    branches: [companion-**]
-    paths: [tools/stick-manager/**, .github/workflows/companion.yml]
   workflow_dispatch:
 permissions:
   contents: read

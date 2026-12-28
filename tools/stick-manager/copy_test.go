@@ -5,8 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 )
 
@@ -134,5 +136,27 @@ func TestOldSettingsMove(t *testing.T) {
 		if hasLauncher(s) != c.want {
 			t.Error(c)
 		}
+	}
+}
+
+func TestCopyError(t *testing.T) {
+	for want, err := range map[string]error{
+		"iCloud":       readError{&os.PathError{Op: "read", Path: "/x/Zool.lha", Err: syscall.ETIMEDOUT}},
+		"your folder:": readError{&os.PathError{Op: "open", Path: "/x/Zool.lha", Err: syscall.ENOENT}},
+		"the stick":    &os.PathError{Op: "write", Path: "/y/Zool.lha", Err: syscall.ETIMEDOUT},
+	} {
+		if got := copyError(err); !strings.Contains(got, want) {
+			t.Errorf("%q: no %q in it", got, want)
+		}
+	}
+	dir := t.TempDir()
+	var jobs []job
+	for i := range 6 {
+		jobs = append(jobs, job{filepath.Join(dir, "gone"), filepath.Join(dir, "stick", strconv.Itoa(i)), 1})
+	}
+	var s CopyState
+	runCopy(jobs, func(f func(*CopyState)) { f(&s) }, func() bool { return false })
+	if len(s.Problems) != 5 || !strings.Contains(s.Error, "read from your folder") {
+		t.Errorf("%+v", s)
 	}
 }

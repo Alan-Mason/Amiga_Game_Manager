@@ -6,7 +6,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"syscall"
 )
 
 type CopyState struct {
@@ -63,10 +65,30 @@ func planCopy(games []*Game, stick string, on map[string]int64) (jobs []job, ski
 
 var errStopped = errors.New("stopped")
 
+// readError is an error with the game in the user's folder, not with the stick.
+type readError struct{ error }
+
+func (e readError) Unwrap() error { return e.error }
+
+// copyError says which side failed. A Mac gives "operation timed out" for a file that iCloud Drive or Dropbox keeps online.
+func copyError(err error) string {
+	var r readError
+	if !errors.As(err, &r) {
+		if runtime.GOOS == "darwin" && errors.Is(err, syscall.EPERM) {
+			return "macOS doesn't allow writing to the stick. Open System Settings > Privacy & Security > Files & Folders, and allow Removable Volumes for this program"
+		}
+		return "could not be written to the stick: " + plainError(err)
+	}
+	if errors.Is(err, syscall.ETIMEDOUT) {
+		return "could not be read from your folder in time. If it's in iCloud Drive, Dropbox or on a network drive, download it to this computer first"
+	}
+	return "could not be read from your folder: " + plainError(err)
+}
+
 func copyOne(j job, progress func(int64), stop func() bool) (err error) {
 	in, err := os.Open(j.from)
 	if err != nil {
-		return err
+		return readError{err}
 	}
 	defer in.Close()
 	if err = os.MkdirAll(filepath.Dir(j.to), 0o755); err != nil {
@@ -101,11 +123,11 @@ func copyOne(j job, progress func(int64), stop func() bool) (err error) {
 			break
 		}
 		if e != nil {
-			return e
+			return readError{e}
 		}
 	}
 	if n != j.size {
-		return fmt.Errorf("the file changed since the scan, so scan again")
+		return readError{errors.New("the file changed since the scan, so scan again")}
 	}
 	if err = out.Sync(); err != nil {
 		return err
@@ -141,11 +163,14 @@ func runCopy(jobs []job, tell func(func(*CopyState)), stop func() bool) {
 		row++
 		tell(func(s *CopyState) {
 			s.Bytes += j.size - got
-			s.Problems = append(s.Problems, name+": "+plainError(err))
+			s.Problems = append(s.Problems, name+": "+copyError(err))
 		})
 		if row == 5 {
 			tell(func(s *CopyState) {
 				s.Error = "Stopped after five errors in a row. Is the stick still connected, and is there room on it?"
+				if errors.As(err, new(readError)) {
+					s.Error = "Stopped after five errors in a row. The last game could not be read from your folder. If your games are in iCloud Drive, Dropbox or on a network drive, download them to this computer first, then copy again."
+				}
 			})
 			return
 		}

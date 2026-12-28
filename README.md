@@ -9,7 +9,7 @@ There are two programs here:
 | Program | Runs on | What it does |
 | --- | --- | --- |
 | **Amiga Game Manager** | THEA1200, from a USB stick | Shows your games and plays them. This page is about it. |
-| **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows and Mac | Optional. Finds the games on your computer, copies them to the stick and fetches covers and descriptions. |
+| **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows, Mac and Linux | Optional. Finds the games on your computer, copies them to the stick and fetches covers and descriptions. |
 
 ## Download
 
@@ -118,7 +118,7 @@ Save your work and close your programs first. Then use one of these:
 | `build` | Build scripts |
 | `docs` | Pictures for these pages |
 | `releases` | The newest zip and Windows installer |
-| `tools/stick-manager` | Amiga Game Manager Companion, the program for Windows and Mac that copies games to the stick and fetches covers |
+| `tools/stick-manager` | Amiga Game Manager Companion, the program for Windows, Mac and Linux that copies games to the stick and fetches covers |
 | `third-party` | Source of BusyBox, which the launcher's scripts use |
 
 ## Build it

@@ -8,20 +8,39 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"syscall"
 )
 
 func listDrives() (l []Drive) {
-	pattern := "/Volumes/*"
 	if runtime.GOOS != "darwin" {
-		pattern = "/media/*/*"
+		b, _ := os.ReadFile("/proc/self/mounts")
+		return mountedDrives(string(b))
 	}
-	found, _ := filepath.Glob(pattern)
+	found, _ := filepath.Glob("/Volumes/*")
 	for _, p := range found {
 		if r, err := filepath.EvalSymlinks(p); err != nil || r == "/" { // the Mac's own disk is listed there too
 			continue
 		}
 		l = append(l, Drive{Path: p, Name: filepath.Base(p), Removable: true})
+	}
+	return l
+}
+
+// mountedDrives: the disks and sticks in Linux's list of what is mounted, where desktops and people put them.
+func mountedDrives(mounts string) (l []Drive) {
+	plain := strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n", `\134`, `\`)
+	for _, line := range strings.Split(mounts, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 3 || !strings.HasPrefix(f[0], "/dev/") || strings.HasPrefix(f[0], "/dev/loop") {
+			continue
+		}
+		p := plain.Replace(f[1])
+		sticks := strings.HasPrefix(p, "/media/") || strings.HasPrefix(p, "/run/media/")
+		if (sticks || strings.HasPrefix(p, "/mnt/")) && !slices.ContainsFunc(l, func(d Drive) bool { return d.Path == p }) {
+			l = append(l, Drive{Path: p, Name: filepath.Base(p), Removable: sticks})
+		}
 	}
 	return l
 }
@@ -47,5 +66,7 @@ func sayError(s string) {
 	fmt.Fprintln(os.Stderr, s)
 	if runtime.GOOS == "darwin" {
 		exec.Command("osascript", "-e", "on run a", "-e", `display alert "Amiga Game Manager Companion" message (item 1 of a)`, "-e", "end run", s).Run()
+	} else if exec.Command("zenity", "--error", "--no-markup", "--text", s).Run() != nil {
+		exec.Command("kdialog", "--error", s).Run()
 	}
 }

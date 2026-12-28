@@ -1,6 +1,6 @@
 # Amiga Game Manager Companion
 
-Choose Amiga games from the folders on your computer and copy them to the USB stick for [Amiga Game Manager](../../README.md) on the THEA1200, with their covers and descriptions. For Windows and Mac.
+Choose Amiga games from the folders on your computer and copy them to the USB stick for [Amiga Game Manager](../../README.md) on the THEA1200, with their covers and descriptions. For Windows, Mac and Linux.
 
 You don't need it to play: you can also copy games to the stick by hand.
 
@@ -8,7 +8,7 @@ You don't need it to play: you can also copy games to the stick by hand.
 
 **[Download for Windows (.exe)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe)** · **[Download for Mac (.dmg)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg)** · **[Report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues)**
 
-> **Test version.** Tried on Windows. The Mac version has not been tried on a real Mac yet.
+> **Test version.** Tried on Windows. The Mac version has worked for a few people, on a Mac mini with an M2 for example. The Linux version is new, and has only been tried on test systems with Ubuntu and Debian, without a real USB stick.
 
 ## Features
 
@@ -32,13 +32,14 @@ You don't need it to play: you can also copy games to the stick by hand.
 The program isn't signed, so Windows and macOS may warn about it.
 
 - **Windows:** download and run the [Windows installer](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe), then start it from the Start menu. If Windows says it protected your PC and you're happy to go on, choose **More info**, then **Run anyway**.
-- **Mac** (macOS 13 or later): open the [Mac download](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg), drag the program to Applications and start it there. The first time, open **System Settings > Privacy & Security** and choose **Open Anyway**.
+- **Mac** (macOS 13 or later): open the [Mac download](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg), drag the program to Applications and start it there. The first time, open **System Settings > Privacy & Security** and choose **Open Anyway**. When macOS asks if the program may use files on a removable volume, choose **Allow**: that is your USB stick.
+- **Linux** (64-bit PC or ARM): get the file for Linux from the [latest release](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest), from version 0.13 of the Companion. Unpack it, open a terminal in the unpacked folder and run `./install.sh`. It installs for you only, without root. Then start the program from your applications menu. `uninstall.sh` removes it.
 
 Microsoft Defender blocked one of our earlier test builds (0.10). We believe that was a false alarm, but Microsoft hasn't confirmed it. If Defender blocks or removes the program, leave Defender on, don't force it, and [tell us](https://github.com/Alan-Mason/Amiga_Game_Manager/issues) what it said and which version you have.
 
 ## Mac testers wanted
 
-The Mac version hasn't been tried on a real Mac yet. If you have one, please try it and [open an issue](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/new) that says:
+The Mac version has only been tried on a few Macs. If you have one, please try it and [open an issue](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/new) that says:
 
 - which Mac and macOS version you have
 - whether the program opened, and what macOS said
@@ -55,20 +56,25 @@ It helps to hear that it works, too.
 5. Tick the games you want, and click **Copy to stick**.
 6. Eject the stick before you take it out.
 
-The window is a page in your browser, which only works on your own computer. The program uses the internet only for covers, types, pictures and descriptions. It stops by itself a minute after you close the page.
+The program uses the internet only for covers, types, pictures and descriptions.
+
+From version 0.13 it has a window of its own, before that it opened in your browser. It still does that on a system without a web view, such as some Linux desktops. To get the window there, install WebKitGTK (`libwebkit2gtk-4.1-0` on Ubuntu, Debian and Mint, `webkit2gtk4.1` on Fedora).
 
 More tips are in [`READ ME.txt`](READ%20ME.txt).
 
 ## For developers
 
-One Go program without other libraries. It serves its page (`ui/index.html`) to this computer only, on a random port and with a random key.
+One Go program. It serves its page (`ui/index.html`) to this computer only, on a random port and with a random key.
 
 - `names.go`: what file names mean. `diskPart` and `pretty` follow `disk_part` and `pretty` in the launcher, so change them together.
 - `scan.go`: finds the games and groups their disks as the launcher does (`add_disk`, `complete_sets`).
 - `covers.go`: covers and details from the LaunchBox Games Database. `Get covers and details.cs` on the stick has the same matching, so change them together.
 - `details.go`: types, pictures and descriptions for the list, and the list remembered from last time.
-- `browse_*.go`: the folder window of Windows and macOS.
+- `window_*.go`: the program's own window, with the web view that the system has: WebView2, WKWebView or WebKitGTK. No C compiler is needed, thanks to [go-webview2](https://github.com/wailsapp/go-webview2) and [purego](https://github.com/ebitengine/purego). Without a web view, the page opens in the browser.
+- `browse_*.go`: the folder window of Windows, macOS and Linux, else one in the page.
+- `linux/`: installs and removes the program on Linux.
 - `copy.go`: copies to the stick, never replacing a file.
+- `test/window.py`: opens the real window, copies and closes it. `.github/workflows/companion.yml` runs it on Windows, Macs and Linux for every pull request.
 - `setup.nsi`: the Windows installer, for the current user only.
 - `icon/`: the logo. `icon/make.sh` makes the icon files from the two drawings (the small one for 32 pixels and below).
 

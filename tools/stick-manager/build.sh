@@ -1,9 +1,9 @@
 #!/bin/sh
-# Makes the Windows installer, the Mac disk image and the zips in out/. Works on Linux.
+# Makes the Windows installer, the Mac disk image, the Linux archive and the zips in out/. Works on Linux.
 # The .syso file gives the Windows program its icon: icon/make.sh makes it.
 set -e
 cd "$(dirname "$0")"
-V=0.12; R=${RCODESIGN:-rcodesign}; F="-s -w -X main.version=$V"
+V=0.13; R=${RCODESIGN:-rcodesign}; F="-s -w -X main.version=$V"
 rm -rf out; mkdir -p out/win "out/mac/Amiga Game Manager Companion.app/Contents/MacOS" "out/mac/Amiga Game Manager Companion.app/Contents/Resources"
 export CGO_ENABLED=0
 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$F -H windowsgui" -o "out/win/Amiga Game Manager Companion.exe" .
@@ -25,7 +25,10 @@ cat > "$A/Contents/Info.plist" <<P
 <key>CFBundleShortVersionString</key><string>$V</string>
 <key>CFBundleVersion</key><string>$V</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
-<key>LSUIElement</key><true/>
+<key>NSRemovableVolumesUsageDescription</key><string>This lets the program see and copy games on your USB stick.</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSHumanReadableCopyright</key><string>Copyright 2026 Alan-Mason. GPL-3.0</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
 </dict></plist>
 P
 "$R" sign "$A"
@@ -36,3 +39,8 @@ makensis -V2 -DV="$V" setup.nsi
 # A disk image the Mac way: drag the program to Applications.
 mkdir out/dmg; cp -R out/mac/. out/dmg/; ln -s /Applications out/dmg/Applications
 genisoimage -quiet -V "Game Manager $V" -D -R -no-pad -o "out/Amiga Game Manager Companion $V.dmg" out/dmg
+# Linux: one archive for PCs and for ARM, such as a Raspberry Pi with a 64-bit system.
+L="out/linux/amiga-game-manager-companion"; mkdir -p "$L"
+for a in amd64 arm64; do GOOS=linux GOARCH=$a go build -trimpath -ldflags "$F" -o "$L/companion-$a" .; done
+cp linux/install.sh linux/uninstall.sh icon/icon.png "READ ME.txt" LICENSE.txt "$L/"; chmod 755 "$L"/*.sh "$L"/companion-*
+tar -C out/linux --owner=0 --group=0 --numeric-owner -czf "out/Amiga-Game-Manager-Companion-Linux.tar.gz" amiga-game-manager-companion

@@ -136,6 +136,17 @@ progress{width:100%;height:14px;accent-color:var(--accent)}
 @media (max-width:1900px){#head,.row{gap:10px}#table{--cols:22px minmax(0,1fr) 44px 40px 64px 84px}#table[data-tab=whd]{--cols:22px minmax(0,1fr) 44px 64px 84px}#table[data-tab=stick]{--cols:minmax(0,1fr) 84px 44px 40px 64px 100px}}
 @media (max-width:1400px){#logo{width:auto}#logo span{display:none}body{grid-template-columns:240px minmax(0,1fr) 36vw}}
 @media (max-width:1150px){body{grid-template-columns:220px minmax(0,1fr) 320px}#info{padding:16px}#info .title{display:block}#info .title>:last-child{margin-top:10px}}
+@media (max-width:1300px){
+body{grid-template-columns:236px minmax(0,1fr) clamp(300px,31vw,400px)}
+#logo{padding:12px 16px}#logo img{width:60px;height:60px}
+header section{padding:12px 14px 8px}.top button{padding:5px 9px}
+aside{padding:16px}#info{padding:18px}
+aside button{white-space:normal;text-align:left}
+#tabs{padding:12px 8px 0;gap:0}#tabs button{padding:9px 8px;font-size:14px}#tabs small{margin-left:4px;font-size:12.5px}
+#table{--cols:22px minmax(0,1fr) 40px 40px 60px 0px!important}#table[data-tab=whd]{--cols:22px minmax(0,1fr) 40px 60px 0px!important}#table[data-tab=stick]{--cols:minmax(0,1fr) 78px 40px 40px 60px 0px!important}
+#tools,#bar{padding-inline:12px}
+#head,.row{gap:10px;padding:0 12px}
+}
 </style>
 
 <header>
@@ -337,7 +348,8 @@ function draw() {
       : some ? ["No game fits these filters", "Clear the filters above the list, or change them on the left."]
       : tab === "stick" ? state.stick.ok ? ["No games on your stick yet", "Tick games in the other two tabs and copy them."] : ["No stick chosen", "Put your USB stick in and choose it at the top."]
       : !state.sources.length ? ["Add the folders where your games are", "Amiga Game Manager Companion finds WHDLoad games (.lha) and floppy games (.adf, or .zip with the .adf inside), also in folders within them. It never changes your folders."]
-      : [`No ${kind} games in your folders`, games.some(g => g.source >= 0 && g.type === tab) ? "All of them are on your stick already." : tab === "whd" ? "WHDLoad games are .lha files. Add the folder they are in at the top." : "ADF games are .adf files, or .zip files with an .adf inside. Add the folder they are in at the top."];
+      : games.some(g => g.source >= 0 && g.type === tab) ? [`All your ${kind} games are on your stick already`, "Add another folder at the top if you have more."]
+      : [`No ${kind} games in your folders`, tab === "whd" ? "WHDLoad games are .lha files. Add the folder they are in at the top." : "ADF games are .adf files, or .zip files with an .adf inside. Add the folder they are in at the top."];
     e.replaceChildren(el("h1", t), el("p", p, "dim"));
   }
 }
@@ -507,6 +519,7 @@ function covering(c, copied) { // copied: the copy that it follows
 
 // ---------- news from the program ----------
 let chain = Promise.resolve(), last = "";
+let stay = 0;
 async function news(m) {
   const was = scan.running; scan = m.scan; looking();
   $("status").textContent = scan.running ? `Looking: ${scan.files.toLocaleString()} files` + (scan.zipsAll ? `, opened ${scan.zips.toLocaleString()} of ${scan.zipsAll.toLocaleString()} zips` : "") : scan.quiet ? "Checking your folders for changes…" : scan.ignored ? `${many(scan.ignored, "file")} skipped` : "";
@@ -520,6 +533,8 @@ async function news(m) {
   } else if (was !== scan.running) { top_(); draw(); summary(); }
   if (m.covers.after && !m.copy.running) covering(m.covers, m.copy);
   else if (m.covers.running || last === "covers" && !m.copy.running) { last = "covers"; covering(m.covers); } else { if (m.copy.running) last = "copy"; copying(m.copy); }
+  // last, so that it opens on top of the copy window
+  if (m.stay > stay) { stay = m.stay; say(m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
 }
 (async () => {
   state = await api("state"); $("getCovers").checked = state.getCovers; picked = new Set(state.selected || []); top_(); filters(); apply();

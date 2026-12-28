@@ -1,4 +1,4 @@
-AMIGA GAME MANAGER COMPANION 0.12 (test version)
+AMIGA GAME MANAGER COMPANION 0.13 (test version)
 Choose Amiga games from folders on your computer and copy them to the USB stick for Amiga Game Manager on THEA1200.
 
 START IT
@@ -9,7 +9,12 @@ START IT
   Mac (macOS 13 or later): open the .dmg file, drag the program to Applications and start it there.
     The Mac will block it the first time, because the program is not signed by Apple. Open System Settings >
     Privacy & Security, scroll down and choose "Open Anyway".
-  The window is a page in your browser. It only works on this computer.
+    When it asks if the program may use files on a removable volume, choose Allow: that is your USB stick.
+  Linux: unpack the .tar.gz file and run ./install.sh in a terminal, in the unpacked folder. It needs no root. Then
+    start the program from your applications menu. To remove it, run uninstall.sh; install.sh says where that is.
+  The program has its own window. If your system lacks the web view for that, it opens as a page in your browser
+  instead, and works the same. Most Linux desktops have it. If yours doesn't, install WebKitGTK, for example
+  "sudo apt install libwebkit2gtk-4.1-0" on Ubuntu, Debian and Mint, or "sudo dnf install webkit2gtk4.1" on Fedora.
   It uses the internet only for covers, "Get game types and pictures", and the pictures of a game you click.
 
 USE IT
@@ -39,7 +44,8 @@ GOOD TO KNOW
   - "Show only" with two ticks shows games with either. NTSC narrows that down further.
   - Hold the mouse over a filter or a game to see more about it.
   - A disk that is missing from one version is taken from another version of the same game, as Amiga Game Manager does.
-  - Close the page and the program stops by itself after a minute.
+  - Close the window and the program stops. While it is copying it stays open and says so.
+    In a browser, it stops by itself a minute after you close the page.
 
 Copyright (C) 2026 Alan-Mason. Free software under the GNU General Public License, version 3, with no warranty: see
 LICENSE.txt. The source is at https://github.com/Alan-Mason/Amiga_Game_Manager

@@ -13,7 +13,9 @@
 #include <sys/mount.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/syscall.h>
+#include <sys/vfs.h>
 #include <sys/wait.h>
 #include <linux/capability.h>
 #include <unistd.h>
@@ -31,7 +33,7 @@ enum { W = 1280, H = 720, CW = 330, CH = 430, MAXG = 8000, KEEP = 9, DISKS = 20,
 enum { ALL, FAVOURITES, WHDLOAD, ADF, FILTERS };
 enum { ROW, TILES, LIST, VIEWS };                            /* the ways to look at the games */
 enum { COLS = 8, TILEW = 128, TILEH = 147, PITCHX = 147, PITCHY = 164, TILETOP = 116, TILEROWS = 3, LINES = 13, LINEH = 39, LISTTOP = 120 };
-#define PICK 0xffc2410c                                       /* the orange of whatever is chosen, on every page */
+#define PICK pick_of[look]                                    /* the colour of whatever is chosen, on every page */
 enum { ANY = -1, UNKNOWN = -2, KINDS = 64 };                 /* the filter for the type of game: these, or a place in kinds */
 /* the Amigas a floppy game can run on. Kickstarts without a path come from THEA1200/Kickstarts on the stick. */
 enum { A500, A500PLUS, A1200, A500OLD, MACHINES };
@@ -62,7 +64,9 @@ static const char *here = "/tmp/whdcar", *mnt = "/tmp/mnt";
 static char whd[600];                          /* .../THEA1200 on the stick */
 static char msg[200]; static uint32_t msg_until;
 enum { DUSK, GRID, COPPER, PLASMA, DISKETTES, THEMES };
-static const char *const themes[THEMES] = { "dusk", "grid", "copper", "plasma", "disks" }; static int theme;     /* the background */
+enum { STANDARD, BLUE, GREY, DEMO, LOOKS }; static int look;       /* the last three themes change everything: square boxes, a font from the Amiga scene, their own background. STANDARD: one of the backgrounds below */
+static const char *const looks[LOOKS] = { "standard", "blue", "grey", "demo" }; static const uint32_t pick_of[LOOKS] = { 0xffc2410c, 0xffff8800, 0xff5577aa, 0xffd01e78 };
+static const char *const themes[THEMES] = { "dusk", "grid", "copper", "plasma", "disks" }; static int theme;     /* the first five themes, which only change the background */
 static const char *const views[VIEWS] = { "carousel", "tiles", "list" }; static int view;
 /* A game that was left with HOME. The emulator wrote its state to the folder snap, and can go on from there. */
 static const char *snap = "/tmp/amiberry"; static Game *paused; static int kept; static uint32_t pausedpic[TW * TH];      /* kept: it is saved on the stick too */
@@ -296,6 +300,28 @@ static void find_games(void) {
     lg("%d games, %d of them on floppy, package: %s", nall, n, *whd ? whd : "missing");
 }
 
+/* ---------- the stick is only open for writing while something is written ----------
+   Linux marks a FAT32 stick as in use for as long as it can be written to, even when all is saved. When the power goes off then, Windows finds
+   that mark and wants to scan and fix the stick. Read-only takes the mark away. exFAT needs none of this: there, a sync clears the mark. */
+static int stick_shut; static uint32_t stick_used;           /* stick_used: when something was last written */
+static int stick_mode(int shut) {                            /* 1: done, 0: no FAT32 stick, -1: not possible now */
+    int done = 0;
+    for (int u = 0; u < 4; u++) {
+        char *p = fmt("%s/usb%d", mnt, u), *a = fmt("%s/AGM Data", p); struct statfs fs; struct statvfs v; unsigned long keep = 0;
+        if (!access(a, F_OK) && !statfs(p, &fs) && fs.f_type == 0x4d44 && !statvfs(p, &v) && (v.f_flag & ST_RDONLY ? 0 : 1) == shut) {
+            static const unsigned long flag[][2] = { { ST_NOSUID, MS_NOSUID }, { ST_NODEV, MS_NODEV }, { ST_NOEXEC, MS_NOEXEC }, { ST_SYNCHRONOUS, MS_SYNCHRONOUS }, { ST_NOATIME, MS_NOATIME }, { ST_NODIRATIME, MS_NODIRATIME }, { ST_RELATIME, MS_RELATIME } };
+            for (int i = 0; i < 7; i++) if (v.f_flag & flag[i][0]) keep |= flag[i][1];
+            if (mount("none", p, 0, MS_REMOUNT | keep | (shut ? MS_RDONLY : 0), "")) { lg("the stick could not be %s: %s", shut ? "closed" : "opened", strerror(errno)); done = -1; } else if (!done) done = 1;
+        }
+        free(p); free(a);
+    }
+    return done;
+}
+static void stick_open(void) {                               /* before anything is written */
+    if (stick_shut > 0) { int ok = stick_mode(0); lg("stick open for writing: %s", ok > 0 ? "yes" : "no"); }
+    stick_shut = 0; stick_used = SDL_GetTicks();
+}
+static void stick_close(void) { if (!stick_shut) stick_shut = stick_mode(1) > 0 ? 1 : -1; }      /* -1: not possible, so not again until the next write */
 /* ---------- what the player chose: kept in a text file on the stick ---------- */
 static char *own_file(const char *name, int mode) {          /* in the folder AGM Data on the stick */
     for (int u = 0; u < 4; u++) { char *d = fmt("%s/usb%d/AGM Data", mnt, u); int ok = !access(d, mode); char *p = ok ? fmt("%s/%s", d, name) : 0; free(d); if (p) return p; }
@@ -307,6 +333,7 @@ static void load_choices(void) {
         char *n = strchr(l, ' '); if (!n) continue;
         *n++ = 0;
         if (!strcmp(n, "*")) for (int i = 0; i < THEMES; i++) if (!strcmp(l, themes[i])) theme = i;
+        if (!strcmp(n, "*")) for (int i = 0; i < LOOKS; i++) if (!strcmp(l, looks[i])) look = i;
         if (!strcmp(n, "*")) for (int i = 0; i < VIEWS; i++) if (!strcmp(l, views[i])) view = i;
         for (int i = 0; i < nall; i++) if (!strcasecmp(all[i]->file, n) || (!strcmp(n, "*") && !all[i]->speed)) {     /* "normal *": all games, for the speed only */
             if (!strcmp(l, "normal")) all[i]->speed = NORMAL; else if (!strcmp(l, "fast")) all[i]->speed = FAST;
@@ -319,7 +346,7 @@ static void load_choices(void) {
 }
 /* Changes one line and leaves the others alone, so games that are not on the stick today keep theirs. */
 static int save_choice(const char *drop, const char *add, const char *file) {        /* drop: the words that go, like "|fast|normal|" */
-    char *p = own_file("my games.txt", W_OK); if (!p) return 0;
+    stick_open(); char *p = own_file("my games.txt", W_OK); if (!p) return 0;
     char *t = readfile(p, 1 << 20, 0), *tmp = fmt("%s.new", p); FILE *f = fopen(tmp, "wb"); int ok = f != 0;
     if (f) {
         if (t) for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) {
@@ -363,19 +390,32 @@ static void all_saves(void) {                                /* only looks insid
 static stbtt_fontinfo font[2];
 typedef struct { int key, w, h, x, y, adv; uint8_t *bm; } Glyph;
 static Glyph cache[4096];
+static stbtt_fontinfo amiga[2]; static int has_amiga;         /* the font of the other looks. Without it they use the standard one */
+static int px_size(int size) { return !look || !has_amiga ? size : size <= 17 ? 16 : size <= 25 ? 20 : size <= 31 ? 24 : 32; }      /* its pixels are only sharp at some sizes */
+static void forget_glyphs(void) { for (int i = 0; i < 4096; i++) { if (cache[i].bm) stbtt_FreeBitmap(cache[i].bm, 0); cache[i] = (Glyph){ 0 }; } }
+static void load_amiga(void) {                               /* straight from the stick, and kept in memory */
+    static int tried; if (tried++) return;
+    for (int i = 0; i < 2; i++) {
+        char *p = own_file(i ? "microknight-bold.ttf" : "microknight.ttf", R_OK), *d = p ? readfile(p, 4 << 20, 0) : 0; free(p);
+        if (!d || !stbtt_InitFont(&amiga[i], (uint8_t *)d, 0)) { lg("the Amiga font is missing"); return; }
+    }
+    has_amiga = 1;
+}
 static Glyph *glyph(int f, int size, int c) {
+    size = px_size(size); const stbtt_fontinfo *from = look && has_amiga && stbtt_FindGlyphIndex(&amiga[f], c) ? &amiga[f] : &font[f];
     int key = (c << 9 | size << 1 | f) + 1; Glyph *g = &cache[(unsigned)key * 2654435761u >> 20];
     if (g->key == key) return g;
     if (g->bm) stbtt_FreeBitmap(g->bm, 0);
-    float s = stbtt_ScaleForPixelHeight(&font[f], size); int adv, lsb;
-    stbtt_GetCodepointHMetrics(&font[f], c, &adv, &lsb);
-    g->bm = stbtt_GetCodepointBitmap(&font[f], s, s, c, &g->w, &g->h, &g->x, &g->y);
+    float s = stbtt_ScaleForPixelHeight(from, size); int adv, lsb;
+    stbtt_GetCodepointHMetrics(from, c, &adv, &lsb);
+    g->bm = stbtt_GetCodepointBitmap(from, s, s, c, &g->w, &g->h, &g->x, &g->y);
     g->adv = adv * s * 64; g->key = key; return g;
 }
 static int utf(const char **s) {
     int c = (unsigned char)*(*s)++, n = c >= 0xf0 ? 3 : c >= 0xe0 ? 2 : c >= 0xc0 ? 1 : 0;
     if (!n) return c;
     c &= 0x3f >> n; while (n-- && (**s & 0xc0) == 0x80) c = c << 6 | (*(*s)++ & 0x3f);
+    if (look) { if (c == 0x2018 || c == 0x2019) c = '\''; else if (c == 0x201c || c == 0x201d) c = '"'; else if (c == 0x2013 || c == 0x2014) c = '-'; }      /* not in the Amiga font */
     return c;
 }
 static int textw(int f, int size, const char *s) { int w = 0; while (*s) w += glyph(f, size, utf(&s))->adv; return w / 64; }
@@ -384,13 +424,23 @@ static inline uint32_t mix(uint32_t a, uint32_t b, int t) {      /* t 0..256 */
     uint32_t g = ((a & 0xff00) * (256 - t) + (b & 0xff00) * t) >> 8 & 0xff00;
     return 0xff000000 | rb | g;
 }
+static int light(uint32_t c) { return ((c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255)) / 10; }
+static uint32_t ink(uint32_t col, uint32_t under) {          /* the other looks have few colours, so words are light on dark and dark on light */
+    int gold = col == 0xffffd166 || col == 0xffffc04d;
+    if (look == BLUE) return gold ? 0xffffaa33 : light(under) > 170 ? 0xff000022 : 0xffffffff;
+    if (look == GREY) return light(under) <= 135 ? 0xffffffff : gold ? 0xff1c3f7a : 0xff000000;
+    return gold ? 0xffffc830 : light(under) > 170 ? 0xff101020 : light(col) < 100 ? 0xffa9b5cb : col;
+}
+static uint32_t shine_at(int y) { return y < 0 ? 0xffffffff : y < 18 ? mix(0xffffffff, 0xff40e0ff, y * 14) : mix(0xff40e0ff, 0xffff50c0, y > 34 ? 256 : (y - 18) * 16); }
 static void text(uint32_t *d, int dw, int dh, int f, int size, int x, int y, uint32_t col, const char *s) {
-    int asc, X = x * 64; stbtt_GetFontVMetrics(&font[f], &asc, 0, 0); y += asc * stbtt_ScaleForPixelHeight(&font[f], size);
+    int first = y, shine = look == DEMO && size >= 26;        /* large words change colour from line to line, as in a demo */
+    if (look) { int u = x < 1 ? 0 : x > dw ? dw - 1 : x - 1, v = y + 2 < 0 ? 0 : y + 2 >= dh ? dh - 1 : y + 2; col = ink(col, d[v * dw + u]); if (light(col) < 60) shine = 0; if (has_amiga) y += 2; }
+    int asc, X = x * 64; stbtt_GetFontVMetrics(look && has_amiga ? &amiga[f] : &font[f], &asc, 0, 0); y += asc * stbtt_ScaleForPixelHeight(look && has_amiga ? &amiga[f] : &font[f], px_size(size));
     while (*s) {
         Glyph *g = glyph(f, size, utf(&s));
         for (int j = 0; j < g->h; j++) for (int i = 0; i < g->w; i++) {
             int px_ = X / 64 + g->x + i, py = y + g->y + j, a = g->bm[j * g->w + i];
-            if (a && px_ >= 0 && px_ < dw && py >= 0 && py < dh) d[py * dw + px_] = mix(d[py * dw + px_], col, a + (a >> 7));
+            if (a && px_ >= 0 && px_ < dw && py >= 0 && py < dh) d[py * dw + px_] = mix(d[py * dw + px_], shine ? shine_at(py - first) : col, a + (a >> 7));
         }
         X += g->adv;
     }
@@ -418,10 +468,30 @@ static void para(int size, int cx, int y, int step, int lines, int width, uint32
     }
 }
 static int cover(int x, int y, int w, int h, int r) {        /* 0..256: how much of this pixel a rounded box fills */
+    if (look) return 256;
     int cx = x < r ? r - x : x >= w - r ? x - (w - r) + 1 : 0, cy = y < r ? r - y : y >= h - r ? y - (h - r) + 1 : 0; if (!cx || !cy) return 256;
     float in = r + 0.5f - SDL_sqrtf((cx - 0.5f) * (cx - 0.5f) + (cy - 0.5f) * (cy - 0.5f)); return in <= 0 ? 0 : in >= 1 ? 256 : in * 256;
 }
+/* A box in the other looks: their own colours, a raised edge in GREY, and a bright line around the large ones in BLUE and DEMO. */
+static void frame(uint32_t *d, int dw, int x, int y, int w, int h, int wide, uint32_t upper, uint32_t lower) {
+    for (int k = 0; k < wide; k++) {
+        for (int i = k; i < w - k; i++) { d[(y + k) * dw + x + i] = upper; d[(y + h - 1 - k) * dw + x + i] = lower; }
+        for (int j = k; j < h - k; j++) { d[(y + j) * dw + x + k] = upper; d[(y + j) * dw + x + w - 1 - k] = lower; }
+    }
+}
+static void square(uint32_t *d, int dw, int x, int y, int w, int h, uint32_t c) {
+    static const struct { uint32_t was, is[LOOKS]; } own[] = {
+        { 0xff10172a, { 0, 0xff0055aa, 0xffb4b4b4, 0xff0a0a1e } }, { 0xff141b2e, { 0, 0xff0055aa, 0xffb4b4b4, 0xff0a0a1e } },     /* panels */
+        { 0xff6f7c99, { 0, 0xffffffff, 0xff000000, 0xff40a0ff } }, { 0xff232c42, { 0, 0xff002266, 0xffaaaaaa, 0xff1a1a34 } },     /* the edge of a panel, a key */
+        { 0xffc2410c, { 0, 0xffdd5500, 0xffaa4422, 0xffd05a10 } }, { 0xff0055aa, { 0, 0xff003377, 0xff0055aa, 0xff0055aa } } };   /* ADF and WHDLoad */
+    int panel_ = c == 0xff10172a || c == 0xff141b2e;
+    for (unsigned i = 0; i < sizeof own / sizeof *own; i++) if (c == own[i].was) { c = own[i].is[look]; break; }
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) d[(y + j) * dw + x + i] = c;
+    if (look == GREY && w > 14 && h > 14) frame(d, dw, x, y, w, h, 2, 0xffffffff, 0xff000000);
+    else if (look != GREY && panel_) { uint32_t e = look == BLUE ? 0xffffffff : 0xff40a0ff; frame(d, dw, x, y, w, h, 3, e, e); }
+}
 static void box(uint32_t *d, int dw, int x, int y, int w, int h, int r, uint32_t c) {
+    if (look) { square(d, dw, x, y, w, h, c); return; }
     for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { uint32_t *p = d + (y + j) * dw + x + i; int t = (j < r || j >= h - r) && (i < r || i >= w - r) ? cover(i, j, w, h, r) : 256; *p = t == 256 ? c : mix(*p, c, t); }
 }
 static void plain(const Game *g, uint32_t *art, int aw, int ah) {                 /* the name on a plain colour, for games without a cover */
@@ -486,6 +556,9 @@ static void picture(Game *g) {
         int edge = 256 - (i < 2 || j < 2 || i >= CW - 2 || j >= CH - 2 ? 0 : cover(i - 2, j - 2, CW - 4, CH - 4, ROUND - 2));
         g->pic[j * CW + i] = mix(mix(0xfff4f1ea, 0xffd3cfc6, j * 256 / CH), 0xffffffff, edge);
     }
+    if (look) { static const uint32_t body[LOOKS][3] = { { 0 }, { 0xffffffff, 0xffffffff, 0xffffffff }, { 0xffaaaaaa, 0xffffffff, 0xff000000 }, { 0xff14142c, 0xff5060a0, 0xff5060a0 } };
+        for (int i = 0; i < CW * CH; i++) g->pic[i] = body[look][0];
+        frame(g->pic, CW, 0, 0, CW, CH, 3, body[look][1], body[look][2]); }
     for (int j = 0; j < AH; j++) for (int i = 0; i < AW; i++) { uint32_t *p = g->pic + (j + AX) * CW + i + AX; *p = mix(*p, art[j * AW + i], cover(i, j, AW, AH, 10)); }
     free(art);
     const char *k = g->type == ADF ? "ADF" : "WHDLoad"; int pw = textw(1, 24, k) + 36, y = AX + AH + 13;
@@ -499,10 +572,11 @@ static Shade shade(int i, int j, int w, int h, float r, float lit) {
     float ax = SDL_fabsf(i + 0.5f - w / 2.0f) - w / 2.0f + r, ay = SDL_fabsf(j + 0.5f - h / 2.0f) - h / 2.0f + r, by = SDL_fabsf(j + 0.5f - DOWN - h / 2.0f) - h / 2.0f + r;
     float e = (ax > 0 && ay > 0 ? SDL_sqrtf(ax * ax + ay * ay) : ax > ay ? ax : ay) - r, d = (ax > 0 && by > 0 ? SDL_sqrtf(ax * ax + by * by) : ax > by ? ax : by) - r;
     if (d < 0) d = 0;
-    Shade s = { d < SOFT ? 150 * (1 - d / SOFT) * (1 - d / SOFT) : 0, e < 5 ? lit * 256 * (e < 4 ? 1 : 5 - e) : 0 }; return s;
+    Shade s = { look ? d <= 0 ? 130 : 0 : d < SOFT ? 150 * (1 - d / SOFT) * (1 - d / SOFT) : 0, e < 5 ? lit * 256 * (e < 4 ? 1 : 5 - e) : 0 }; return s;
 }
 static int top_ = 0, end_ = H;                                 /* cards and tiles are only drawn between these lines */
 static void shadow_of(int w, int h, float r, float cx, float cy, float lit) {
+    if (look) r = 0;
     int x0 = cx - w / 2, y0 = cy - h / 2, ri = r + 1; Shade side[2 * SOFT + 4];
     for (int i = 0; i < SOFT + 2; i++) { side[i] = shade(i - SOFT, h / 2, w, h, r, lit); side[SOFT + 2 + i] = shade(w - 2 + i, h / 2, w, h, r, lit); }
     for (int j = -SOFT; j < h + SOFT + DOWN; j++) {
@@ -541,10 +615,10 @@ static void star(int cx, int cy, int r) {                    /* the mark on a fa
     for (int y = -r - 9; y <= r + 9; y++) for (int x = -r - 9; x <= r + 9; x++) {
         float d = SDL_sqrtf(x * x + y * y), edge = r + 9 - d; if (edge <= 0) continue;
         if (cy + y < top_ || cy + y >= end_) continue;
-        uint32_t *p = &px[(cy + y) * W + cx + x]; *p = mix(*p, 0xff0b1020, edge > 1 ? 225 : edge * 225);
+        uint32_t *p = &px[(cy + y) * W + cx + x]; if (!look || r > 11) *p = mix(*p, 0xff0b1020, edge > 1 ? 225 : edge * 225);
         float a = SDL_fabsf(SDL_fmodf(SDL_atan2f(x, -y) + 6.2831853f, 1.2566371f) - 0.62831853f);      /* 0 between two points, 0.628 at a point */
         a = 0.62831853f - a; float lim = r * 0.40f * SDL_sinf(0.62831853f) / (0.40f * SDL_sinf(0.62831853f - a) + SDL_sinf(a)), in = lim - d + 0.5f;
-        if (in > 0) *p = mix(*p, 0xffffd166, in > 1 ? 256 : in * 256);
+        if (in > 0) *p = mix(*p, look == GREY && r < 12 ? 0xffc05000 : 0xffffd166, in > 1 ? 256 : in * 256);
     }
 }
 static int in_floppy(float x, float y) {                     /* -1..1 both ways: 0 outside, 1 the plastic, 2 the shutter and the label */
@@ -554,10 +628,10 @@ static int in_floppy(float x, float y) {                     /* -1..1 both ways:
 static void floppy(int cx, int cy, int r) {                  /* the mark on a game with something saved */
     for (int y = -r - 9; y <= r + 9; y++) for (int x = -r - 9; x <= r + 9; x++) {
         float edge = r + 9 - SDL_sqrtf(x * x + y * y); if (edge <= 0 || cy + y < top_ || cy + y >= end_) continue;
-        uint32_t *p = &px[(cy + y) * W + cx + x]; *p = mix(*p, 0xff0b1020, edge > 1 ? 225 : edge * 225);
+        uint32_t *p = &px[(cy + y) * W + cx + x]; if (!look || r > 11) *p = mix(*p, 0xff0b1020, edge > 1 ? 225 : edge * 225);
         if (x < -r || x > r || y < -r || y > r) continue;
         int n[3] = { 0 }; for (int k = 0; k < 16; k++) n[in_floppy((x + (k % 4 - 1.5f) / 4) / (r * 0.85f), (y + (k / 4 - 1.5f) / 4) / (r * 0.85f))]++;
-        if (n[1] + n[2]) *p = mix(*p, mix(0xff3fa7ff, 0xffffffff, n[2] * 256 / (n[1] + n[2])), (n[1] + n[2]) * 16);
+        if (n[1] + n[2]) *p = mix(*p, mix(look == GREY && r < 12 ? 0xff0055aa : 0xff3fa7ff, 0xffffffff, n[2] * 256 / (n[1] + n[2])), (n[1] + n[2]) * 16);
     }
 }
 /* Buttons as they look: round for the gamepad, in the colours of the THEA1200's own, square for the keyboard. With d = 0 only the width is measured. */
@@ -568,7 +642,7 @@ static int button(uint32_t *d, int x, int y, const char *name, int pad) {
         int c = name[1] ? 0 : *name; uint32_t face = c == 'A' ? 0xffd3202f : c == 'B' ? 0xff2460cc : c == 'X' ? 0xff168a43 : c == 'Y' ? 0xffffb51f : 0xff6a7183;      /* HOME, MENU, L and R are grey */
         box(d, W, x, y, w, h, pad ? h / 2 : 6, pad ? face : 0xffc9d2e3);
         if (!pad) box(d, W, x + 2, y + 2, w - 4, h - 5, 5, 0xff232c42);
-        text(d, W, H, 1, t, x + (w - textw(1, t, name)) / 2, y + 3 * hs / 21, pad && c == 'Y' ? 0xff20160a : 0xffffffff, name);
+        text(d, W, H, 1, t, x + (w - textw(1, t, name)) / 2, y + (look ? (h - px_size(t)) / 2 - 2 : 3 * hs / 21), pad && c == 'Y' ? 0xff20160a : 0xffffffff, name);
     }
     return w;
 }
@@ -597,7 +671,7 @@ static void draw_slots(const Game *g) {
     Hint h[4]; int n = 0; h[n++] = (Hint){ 0, "Left / Right", "Choose a slot" };
     if (full) h[n++] = (Hint){ "A", "Enter", "Resume this saved game" }; else if (mine) h[n++] = (Hint){ "A", "Enter", "Save here" };
     if (full && mine) h[n++] = (Hint){ "Y", "F1", "Save over it" };
-    h[n++] = (Hint){ "B", "Esc", "Back" }; hints(660, h, n);
+    h[n++] = (Hint){ "B", "Esc", "Back" }; hints(look ? 672 : 660, h, n);
 }
 static void state_of(const Game *g, char *t, int room) {     /* "Amiga 500, Kickstart 1.3, 2 disks, fast, 1 saved" */
     int saves = __builtin_popcount(g->saves); char d[20] = "", sv[20] = ""; if (g->ndisks > 1) snprintf(d, sizeof d, ", %d disks", g->ndisks);
@@ -617,12 +691,12 @@ static void draw_top(const Game *g, int sel) {               /* what is shown, a
     if (!panel) x += button(px, x - 28, 41, "R", 1);
     if (kind != ANY) { const char *k = fit(1, 22, kind_name(kind), 370); box(px, W, x - 8, 38, textw(1, 22, k) + 32, 36, 18, PICK); text(px, W, H, 1, 22, x + 8, 43, 0xffffffff, k); }
     if (!g) return;
-    char n[60], t[160]; snprintf(n, sizeof n, "%d of %d", sel + 1, ngames); text(px, W, H, 0, 26, W - 60 - textw(0, 26, n), 40, 0xffb9c4d8, n);
-    state_of(g, t, sizeof t); text(px, W, H, 0, 20, W - 60 - textw(0, 20, t), view == ROW || panel ? 74 : 80, 0xffa9b5cb, t);
+    char n[60], t[160]; snprintf(n, sizeof n, "%d of %d", sel + 1, ngames); text(px, W, H, 0, 26, W - 60 - textw(0, 26, n), look ? 24 : 40, 0xffb9c4d8, n);
+    state_of(g, t, sizeof t); text(px, W, H, 0, 20, W - 60 - textw(0, 20, t), look ? 51 : view == ROW || panel ? 74 : 80, 0xffa9b5cb, t);
 }
 static void draw_paused_line(void) {                         /* tiles and list have no room for the picture */
     if (!paused) return;
-    char t[120]; snprintf(t, sizeof t, "%s: %.70s", kept ? "Paused, and saved" : "Paused, not saved yet", paused->name); text(px, W, H, 0, 20, 60, 82, 0xffffd166, fit(0, 20, t, 560));
+    char t[120]; snprintf(t, sizeof t, "%s: %.70s", kept ? "Paused, and saved" : "Paused, not saved yet", paused->name); text(px, W, H, 0, 20, 60, look ? 80 : 82, 0xffffd166, fit(0, 20, t, 560));
 }
 static void draw_row(const Game *g, float pos) {             /* cards in a row: the view called carousel */
     for (int k = 4; k >= 0; k--) for (int side = -1; side <= 1; side += 2) {   /* far ones first */
@@ -632,14 +706,15 @@ static void draw_row(const Game *g, float pos) {             /* cards in a row: 
         if (x < -200 || x > W + 200) continue;
         shadow(x, y, z, 1 - near); blit(games[i]->pic, x, y, z, near * 70 + (a > 1 ? (a - 1) * 35 : 0));
     }
-    char v[64]; snprintf(v, sizeof v, "%.60s", tags_of(g)); text(px, W, H, 0, 18, W - 60 - textw(0, 18, v), 100, 0xffa3b0c8, v);
+    char v[64]; snprintf(v, sizeof v, "%.60s", tags_of(g)); text(px, W, H, 0, 18, W - 60 - textw(0, 18, v), look ? 74 : 100, 0xffa3b0c8, v);
     if (g->fav) star(W / 2 + (details ? 128 : 146), details ? 112 : 124, 26);
     if (g->saves) floppy(W / 2 - (details ? 128 : 146), details ? 112 : 124, 26);
     centred(1, details ? 38 : 42, details ? 482 : 552, 0xffffffff, g->name);
     if (paused) {
-        show_thumb(pausedpic, 63, 90, 96, 72, PICK); char v[60], *q = v; snprintf(v, sizeof v, "%.50s", paused->name);
+        int low = look ? 28 : 0; if (look) { box(px, W, 50, 109, 428, 90, 0, 0xff6f7c99); box(px, W, 52, 111, 424, 86, 0, 0xff141b2e); }
+        show_thumb(pausedpic, 63, 90 + low, 96, 72, PICK); char v[60], *q = v; snprintf(v, sizeof v, "%.50s", paused->name);
         while (textw(1, 20, v) > 290 && strrchr(v, ' ')) *strrchr(v, ' ') = 0;
-        text(px, W, H, 0, 18, 176, 88, 0xffffd166, kept ? "Paused, and saved" : "Paused, not saved yet"); text(px, W, H, 1, 20, 176, 110, 0xffffffff, q); { static const Hint h = { "HOME", "F6", "Resume" }; hint(px, 176, 135, &h, 0xffe4e9f4); }
+        text(px, W, H, 0, 18, 176, 88 + low, 0xffffd166, kept ? "Paused, and saved" : "Paused, not saved yet"); text(px, W, H, 1, 20, 176, 110 + low, 0xffffffff, q); { static const Hint h = { "HOME", "F6", "Resume" }; hint(px, 176, 135 + low, &h, 0xffe4e9f4); }
     }
     if (panel) { draw_slots(g); return; }
     if (g->info) centred(0, 24, details ? 527 : 604, details ? 0xffffd166 : 0xffb9c4d8, g->info);
@@ -701,7 +776,7 @@ static void draw(float pos, float top, int sel) {
     else if (view == TILES) draw_tiles(g, top, sel);
     else draw_list(g, sel);
     details = details_;
-    if (panel) { if (msg_until > SDL_GetTicks()) centred(0, 24, 660, 0xffffd166, msg); return; }
+    if (panel) { if (msg_until > SDL_GetTicks()) centred(0, 24, look ? 672 : 660, 0xffffd166, msg); return; }
     if (page) return;                                        /* that has its own row */
     Hint h[12]; int n = 0;                                   /* every button that does something now, in one row */
     if (g) {
@@ -712,32 +787,45 @@ static void draw(float pos, float top, int sel) {
     h[n++] = (Hint){ "X", "F2", "View, filter" };
     if (g && g->type == ADF) h[n++] = (Hint){ 0, "F3", "Amiga" };
     if (g) h[n++] = (Hint){ 0, "F4", "Speed" };
-    h[n++] = (Hint){ 0, "F5", "Backdrop" }; h[n++] = (Hint){ 0, "F10", "Help" }; h[n++] = (Hint){ "MENU", "Esc", "Menu" };
+    h[n++] = (Hint){ 0, "F5", "Theme" }; h[n++] = (Hint){ 0, "F10", "Help" }; h[n++] = (Hint){ "MENU", "Esc", "Menu" };
     if (msg_until > SDL_GetTicks()) centred(0, view == LIST ? 22 : 24, view == LIST ? 638 : view == TILES ? 634 : 632, 0xffffd166, msg);
     hs = 18; hints(675, h, n); hs = 21;                      /* the same size for every game */
 }
 static int one_step(void);
 /* ---------- the menu and the help page ---------- */
-enum { M_BACK, M_RESUME, M_HELP, M_BACKGROUND, M_WORKBENCH, M_LEAVE, M_ALL };
-static int menuat;                                           /* page: 0 the games, 1 the menu, 2 help */
+enum { M_BACK, M_RESUME, M_HELP, M_THEME, M_WORKBENCH, M_LEAVE, M_ALL };
+static int menuat;                                           /* page: 0 the games, 1 the menu, 2 help, 3 view and filter, 4 the themes */
 static int menu_items(int *item) { int n = 0; for (int i = 0; i < M_ALL; i++) if (i != M_RESUME || paused) item[n++] = i; return n; }
 static void panel_box(int x, int y, int w, int h) {
     for (int i = 0; i < W * H; i++) px[i] = mix(px[i], 0xff05070f, 150);
     box(px, W, x - 2, y - 2, w + 4, h + 4, 20, 0xff6f7c99); box(px, W, x, y, w, h, 18, 0xff141b2e);
 }
+static const char *const theme_name[THEMES + LOOKS - 1] = { "Dusk", "Grid", "Copper bars", "Plasma", "Floppy disks", "Blue", "Grey", "Demo" };
+static int theme_was;                                        /* the theme to go back to when the list is left without choosing */
+static int theme_now(void) { return look ? THEMES + look - 1 : theme; }
 static void draw_menu(void) {
-    static const char *const label[M_ALL][2] = { { "Back to the games", "" }, { "Resume the paused game", "Carries on where you pressed HOME" }, { "Help", "All buttons, and how to save a game" }, { "Change the background", 0 },
+    static const char *const label[M_ALL][2] = { { "Back to the games", "" }, { "Resume the paused game", "Carries on where you pressed HOME" }, { "Help", "All buttons, and how to save a game" }, { "Change the theme", 0 },
         { "Go to the THEA1200's Workbench", "The launcher makes way for it until you switch off" }, { "Leave Amiga Game Manager", "Goes back to the THEA1200's own menu" } };
-    static const char *const look[THEMES] = { "Now: dusk", "Now: grid", "Now: copper bars", "Now: plasma", "Now: floppy disks" };
     int item[M_ALL], n = menu_items(item), h = 100 + n * 74, y = (H - h) / 2 - 20, x = 270, w = W - 2 * x;
     panel_box(x, y, w, h); text(px, W, H, 1, 34, x + 36, y + 22, 0xffffffff, "Menu"); { const char *v = "Amiga Game Manager " VERSION; text(px, W, H, 0, 20, x + w - 36 - textw(0, 20, v), y + 32, 0xffa9b5cb, v); }
     for (int i = 0; i < n; i++) {
-        int at = y + 82 + i * 74; const char *more = item[i] == M_BACKGROUND ? look[theme] : label[item[i]][1];
+        int at = y + 82 + i * 74; const char *more = item[i] == M_THEME ? theme_name[theme_now()] : label[item[i]][1];
         if (i == menuat) box(px, W, x + 16, at, w - 32, 68, 12, PICK);
         text(px, W, H, 1, 25, x + 36, at + (*more ? 6 : 18), 0xffffffff, label[item[i]][0]); text(px, W, H, 0, 19, x + 36, at + 37, i == menuat ? 0xffffe6d8 : 0xffa9b5cb, more);
     }
     static const Hint keys[] = { { 0, "Up / Down", "Choose" }, { "A", "Enter", "OK" }, { "B", "Esc", "Back" } };
     if (msg_until > SDL_GetTicks()) centred(0, 24, 672, 0xffffd166, msg); else hints(672, keys, 3);
+}
+/* The list stands at the left and the rest of the screen stays as bright as it is, to show the chosen theme. */
+static void draw_themes(void) {
+    int n = THEMES + LOOKS - 1, x = 56, y = 116, w = 400, h = 84 + n * 54; box(px, W, x - 2, y - 2, w + 4, h + 4, 20, 0xff6f7c99); box(px, W, x, y, w, h, 18, 0xff141b2e);
+    text(px, W, H, 1, 30, x + 32, y + 18, 0xffffffff, "Themes");
+    for (int i = 0; i < n; i++) {
+        int at = y + 68 + i * 54, on = i == theme_now(); if (on) box(px, W, x + 14, at, w - 28, 48, 12, PICK);
+        text(px, W, H, on, 24, x + 32, at + 9, on ? 0xffffffff : 0xffd5dcea, theme_name[i]);
+        if (i == theme_was) text(px, W, H, 0, 19, x + w - 32 - textw(0, 19, "now"), at + 12, on ? 0xffffe6d8 : 0xffa9b5cb, "now");
+    }
+    static const Hint keys[] = { { 0, "Up / Down", "Choose" }, { "A", "Enter", "OK" }, { "B", "Esc", "Back" } }; hints(675, keys, 3);
 }
 #define HEAD(X, Y, T) text(px, W, H, 1, 26, X, Y, 0xffffc04d, T)
 /* View and filter: three lists side by side. The types take one or two columns, so there are three or four places to go left and right. */
@@ -775,7 +863,7 @@ static void draw_filter(void) {
 }
 static void draw_help(void) {
     static const Hint choose[] = { { 0, "Arrows", "Choose a game" }, { "L / R", "Tab", "All, Favourites, WHDLoad or ADF" }, { 0, "Up / Down", "Next letter, in the carousel" }, { 0, "Left / Right", "Next letter, in the list" }, { 0, "A to Z", "Go to a letter" }, { "A", "Enter", "Play" }, { "B", "F7", "Saved games" },
-        { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "View, and filter by kind or type" }, { 0, "F8", "Next view: carousel, tiles, list" }, { 0, "F3", "Which Amiga (floppy games only)" }, { 0, "F4", "Fast or normal speed for this game" }, { 0, "F5", "Change the background" }, { "MENU", "Esc", "Menu" } };
+        { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "View, and filter by kind or type" }, { 0, "F8", "Next view: carousel, tiles, list" }, { 0, "F3", "Which Amiga (floppy games only)" }, { 0, "F4", "Fast or normal speed for this game" }, { 0, "F5", "Change the theme" }, { "MENU", "Esc", "Menu" } };
     static const Hint home = { "HOME", 0, "Pause and come back here" }, again = { "HOME", "F6", "Resume, once you are back here" }, disk = { "R", 0, "Next disk, if the game asks for it" }, disk2 = { "R", 0, "and then L: next disk, if asked for it" };
     static const char *const save[] = { "1.  In the game, press HOME.", "2.  Press B to see the four slots.", "3.  Choose an empty slot and press A." }, *const load[] = { "1.  Choose a game with this mark and press B.", "2.  Choose the slot and press A." },
         *const note[] = { "A paused game that is not in a slot is lost", "when you switch off or start another game." };
@@ -803,7 +891,7 @@ static void loading(const Game *g, int resume) {                       /* stays 
         centred(0, 24, 600, 0xffb9c4d8, "Please wait for the game to appear.");
     }
 }
-/* ---------- the backgrounds, drawn once. F5 changes them. All are made here from sums, with no artwork or logos of others ---------- */
+/* ---------- the backgrounds, drawn once. F5 opens the list of themes. All are made here from sums, with no artwork or logos of others ---------- */
 enum { LW = W / 4, LH = H / 4 };                             /* some are drawn in big pixels, four screen pixels wide */
 static void dot(int x, int y, uint32_t c) { if (x >= 0 && y >= 0 && x < LW && y < LH) for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) back[(y * 4 + j) * W + x * 4 + i] = c; }
 /* A few colours, mixed with a dot pattern as on a machine with a small palette. t is 0..n-1. */
@@ -826,6 +914,21 @@ static float ridge(float x, float seed, float rough) {       /* the top of a row
 }
 static void make_back(void) {
     if (!back) { back = malloc(W * H * 4); px = malloc(W * H * 4); }
+    if (look == BLUE) {
+        static const uint32_t pal[] = { 0xff0055aa, 0xff004a99, 0xff004088 };
+        for (int y = 0; y < LH; y++) for (int x = 0; x < LW; x++) dot(x, y, dither(pal, 3, y < 60 ? 0 : (y - 60) / 60.0f, x, y));
+        return;
+    }
+    if (look == GREY) {                                      /* a pattern between two plain strips */
+        for (int y = 0; y < LH; y++) for (int x = 0; x < LW; x++) dot(x, y, y == 26 ? 0xff000000 : y == 165 ? 0xffffffff : y < 26 || y > 165 ? 0xffaaaaaa : (x + y) & 1 ? 0xffa0a0a0 : 0xff949cac);
+        return;
+    }
+    if (look == DEMO) {                                      /* stars and colour bars on black */
+        static const uint32_t c[] = { 0xffe02020, 0xfff08020, 0xfff0e030, 0xff30c040, 0xff3070f0, 0xffb040e0 };
+        for (int i = 0; i < W * H; i++) back[i] = 0xff000008;
+        stars(260, H, 2); for (int k = 0; k < 6; k++) bar(230 + k * 26, 24, c[k]);
+        bar(103, 6, 0xff40a0ff); bar(660, 6, 0xff40a0ff); return;
+    }
     if (theme == DUSK) {                                     /* an evening sky with a low sun and rows of hills */
         static const uint32_t sky[] = { 0xff120c30, 0xff1e1145, 0xff34175a, 0xff541d68, 0xff7c2770, 0xffa8376c, 0xffd0525c, 0xffec7a4c, 0xfff8a850 };
         static const uint32_t hill[] = { 0xff6a2a66, 0xff44205a, 0xff281745, 0xff150f2c };
@@ -1179,7 +1282,7 @@ static char *game_output(void) {
     *q = 0; return t;
 }
 static void save_log(void) {                                /* onto the stick, so it is there even after a power-off */
-    char *p = fmt("%s/log.txt", here); long n; char *t = readfile(p, 1 << 20, &n); free(p); if (!t) return;
+    stick_open(); char *p = fmt("%s/log.txt", here); long n; char *t = readfile(p, 1 << 20, &n); free(p); if (!t) return;
     for (int u = 0; u < 4; u++) {
         p = fmt("%s/usb%d/AGM Data", mnt, u); if (!access(p, W_OK)) { char *o = fmt("%s/log.txt", p); FILE *f = fopen(o, "wb"); if (f) { fwrite(t, 1, n, f); fclose(f); } free(o); } free(p);
     }
@@ -1326,7 +1429,7 @@ static void open_panel(Game *g) {
     else while (slot < SLOTS - 1 && g->saves && !(g->saves >> slot & 1)) slot++;                                             /* or the first filled one to go on from */
 }
 static int save_slot(Game *g, int n) {
-    char *d = own_file("Saved games", R_OK); int ok = d != 0; if (!d) return 0;
+    stick_open(); char *d = own_file("Saved games", R_OK); int ok = d != 0; if (!d) return 0;
     mkdir(d, 0755); char *e = fmt("%s/%s", d, g->file); mkdir(e, 0755); free(d); free(e);
     char *to[3], *tmp[3];
     for (int i = 0; i < 3; i++) {                            /* all three complete before the old ones go */
@@ -1357,7 +1460,7 @@ static void play(Game *g, int resume) {
     int adf = g->type == ADF; uint32_t t0;
     if (!adf && !*whd) { tell("The THEA1200 WHDLoad package is not on the stick"); free(cfg); return; }
     { char *p = fmt("%s/game", here), *k = fmt("%s/package", p); mkdir(p, 0755); unlink(k); if (*whd && symlink(whd, k)) lg("no link to the package"); free(p); free(k); }
-    lg("%s %s", resume ? "go on with" : "start", g->path);
+    lg("%s %s", resume ? "go on with" : "start", g->path); stick_open();
     if (!(adf ? prepare_adf(g, cfg) : prepare(g, cfg))) { free(cfg); return; }
     char *again = resume ? resume_config(cfg) : 0; if (!resume) drop_snapshot();
     if (resume && !adf) { char *p = fmt("%s/game/boot/whdload.txt", here); write_file(p, "", 0); free(p); }      /* WHDLoad has this open in the snapshot */
@@ -1405,6 +1508,12 @@ static int jump(int sel, int dir) {
     if (dir < 0) { l = letter(i); while (i > 0 && letter(i - 1) == l) i--; }
     return i;
 }
+static void set_theme(int n) {                               /* 0 to 4: a background, 5 to 7: a look with its own */
+    int was = look; if (n == theme_now()) return;
+    look = n < THEMES ? STANDARD : n - THEMES + 1; if (!look) theme = n;
+    if (look != was) { load_amiga(); forget_glyphs(); for (int i = 0; i < nall; i++) { forget(&all[i]->pic); forget(&all[i]->tile); } }     /* everything that was drawn before goes */
+    make_back();
+}
 int main(int argc, char **argv) {
     for (int i = 1; i + 1 < argc; i += 2) { if (!strcmp(argv[i], "--here")) here = argv[i + 1]; if (!strcmp(argv[i], "--mnt")) mnt = argv[i + 1]; if (!strcmp(argv[i], "--menu")) menupid = atoi(argv[i + 1]); if (!strcmp(argv[i], "--snap")) snap = argv[i + 1]; }
     menu_view(); SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"); SDL_Init(SDL_INIT_TIMER);
@@ -1414,13 +1523,17 @@ int main(int argc, char **argv) {
         free(p);
     }
     lg("Amiga Game Manager %s", VERSION); make_back(); if (!video_open()) return 1;
+    lg("screen %d x %d", glw, glh);
+    { char l[300]; FILE *f = fopen("/proc/version", "r"); if (f) { if (fgets(l, sizeof l, f)) lg("%.*s", (int)strcspn(l, "("), l); fclose(f); }
+      if ((f = fopen("/proc/mounts", "r"))) { while (fgets(l, sizeof l, f)) if (strstr(l, mnt)) lg("mounted: %.*s", (int)strcspn(l, "\n"), l); fclose(f); } }
+    save_log();
     memcpy(px, back, W * H * 4); centred(1, 52, 270, 0xffffffff, "Amiga Game Manager"); centred(0, 28, 350, 0xffffd166, "Looking for games"); centred(0, 22, 660, 0xffa9b5cb, "Version " VERSION); show();
     whole_stick(); if (!starter_back()) lg("the starter could not be put back");
-    find_games(); load_choices(); all_saves(); if (theme) make_back(); set_filter(ALL, 0);
+    find_games(); load_choices(); all_saves(); if (look) { load_amiga(); forget_glyphs(); } if (theme || look) make_back(); set_filter(ALL, 0); save_log();
     int sel = 0, held = 0, quit = 0, dirty = 1, rest = 0; float pos = 0, top = 0; uint32_t next = 0, calm = 0, last = SDL_GetTicks();
     const char *keys = getenv("CAR_KEYS"); uint32_t keyat = SDL_GetTicks() + 500;
     while (!quit) {
-        int act = 0; SDL_Event e;                            /* l r U D: move, u d: letter, [ ]: tab, p: play, f: favourite, t: view and filter, w: next view, m: which Amiga, s: speed, b: background, v: saved games, c: back, h: go on with the paused game, ?: help, q: menu */
+        int act = 0; SDL_Event e;                            /* l r U D: move, u d: letter, [ ]: tab, p: play, f: favourite, t: view and filter, w: next view, m: which Amiga, s: speed, b: themes, v: saved games, c: back, h: go on with the paused game, ?: help, q: menu */
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) quit = 1;
             if (e.type == SDL_KEYDOWN) {
@@ -1472,6 +1585,13 @@ int main(int argc, char **argv) {
                 else { if (fcol == F_SHOW) filter = frow; else kind = korder[frow + (fcol == F_TYPE2 ? kper : 0)]; sel = set_filter(filter, cur); pos = sel; top = first_tile(sel); act = ' '; }
                 page = 0;
             } else { if (act == 't' || act == 'c' || act == 'q') page = 0; else filter_move(act); act = ' '; }
+        } else if (page == 4 && act) {                       /* the themes: each one shows at once, OK keeps it */
+            int n = THEMES + LOOKS - 1, at = theme_now();
+            if (act == 'U') set_theme((at + n - 1) % n);
+            else if (act == 'D' || act == 'b') set_theme((at + 1) % n);
+            else if (act == 'p') { page = 0; if (at != theme_was && !save_choice("|dusk|grid|copper|plasma|disks|boing|workbench|standard|blue|grey|demo|", look ? looks[look] : themes[theme], "*")) tell("The theme could not be saved on the stick"); }
+            else if (act == 'c' || act == 'q' || act == 'h') { page = 0; set_theme(theme_was); }
+            if (act != 'h') act = ' ';
         } else if (page && act && act != 'h') {                     /* the menu or the help page is open */
             int item[M_ALL], n = menu_items(item), pick = page == 1 && act == 'p' ? item[menuat] : -1;
             if (act != 'p') sure = 0, msg_until = 0;
@@ -1483,12 +1603,12 @@ int main(int argc, char **argv) {
             if (pick == M_BACK) page = 0;
             else if (pick == M_RESUME) act = 'h';
             else if (pick == M_HELP) page = 2;
-            else if (pick == M_BACKGROUND) act = 'b';
+            else if (pick == M_THEME) page = 4, theme_was = theme_now();
             else if (pick >= 0) {
                 if (paused && !kept && !AGAIN(400 + pick)) tell("The paused game is not saved and will be lost. Press again to do it");
                 else if (pick == M_LEAVE) quit = 1;
                 else {
-                    int by = make_way_mounted() ? 1 : make_way_renamed() ? 2 : 0;
+                    stick_open(); int by = make_way_mounted() ? 1 : make_way_renamed() ? 2 : 0;
                     if (!by) { tell("The stick could not be changed for this. See log.txt"); goto done; }
                     const char *const how[] = { "Next, in the THEA1200's menu:", "choose Switch to Workbench mode, or Start Workbench.", "The first time, the THEA1200 copies its Workbench to this stick.",
                         by == 1 ? "The launcher is back after you switch the THEA1200 off and on," : "To get the launcher back, open Media Access", by == 1 ? "or when you open Media Access and choose Amiga Game Manager." : "and choose Amiga Game Manager." };
@@ -1500,6 +1620,7 @@ int main(int argc, char **argv) {
             }
         } else if (act == 'q' && !panel) { page = 1; menuat = 0; act = ' '; }
         else if (act == '?' && !panel) { page = 2; act = ' '; }
+        else if (act == 'b' && !panel) { page = 4; theme_was = theme_now(); act = ' '; }
         if (quit) break;
         if (panel) {                                         /* the row of saved games is open */
             if (act == 'U') act = 'c';
@@ -1555,10 +1676,6 @@ int main(int argc, char **argv) {
             Game *g = games[sel]; g->speed = speed_of(g) == FAST ? NORMAL : FAST;
             if (!save_choice("|normal|fast|", g->speed == FAST ? "fast" : "normal", g->file)) tell("The choice could not be saved on the stick");
         }
-        if (act == 'b') {
-            theme = (theme + 1) % THEMES; make_back();
-            if (!save_choice("|dusk|grid|copper|plasma|disks|boing|workbench|", themes[theme], "*")) tell("The background could not be saved on the stick");
-        }
         if (act == 'p' && ngames) {
             if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");
             else start = 1;
@@ -1591,9 +1708,10 @@ int main(int argc, char **argv) {
         int moving = pos != sel || (view == TILES && top != goal);
         if (moving) { float t = dt * 9; pos += (sel - pos) * (t > 1 ? 1 : t); if (SDL_fabsf(sel - pos) < 0.004f) pos = sel; top += (goal - top) * (t > 1 ? 1 : t); if (SDL_fabsf(goal - top) < 0.004f) top = goal; }
         static int hadmsg; int hasmsg = msg_until > now;
-        if (moving || act || dirty || hasmsg != hadmsg) { draw(pos, top, sel); if (page == 1) draw_menu(); else if (page == 3) draw_filter(); else if (page) draw_help(); show(); dirty = 0; if (!mali) SDL_Delay(8); } else SDL_Delay(want ? 1 : 15);
+        if (moving || act || dirty || hasmsg != hadmsg) { draw(pos, top, sel); if (page == 1) draw_menu(); else if (page == 3) draw_filter(); else if (page == 4) draw_themes(); else if (page) draw_help(); show(); dirty = 0; if (!mali) SDL_Delay(8); } else SDL_Delay(want ? 1 : 15);
         hadmsg = hasmsg;
+        if (!moving && !act && now - stick_used > 1500 && now >= stick_used) stick_close();
     }
     if (keys) lg("at %d of %d, view %s, tab %d", sel + 1, ngames, views[view], filter);      /* tests only */
-    video_close(); SDL_Quit(); lg("bye"); return 0;
+    stick_open(); video_close(); SDL_Quit(); lg("bye"); return 0;       /* the THEA1200's own menu gets the stick as it was */
 }

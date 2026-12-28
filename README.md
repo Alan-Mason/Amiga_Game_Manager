@@ -75,7 +75,7 @@ There are two programs here:
 
 In short: put Retro Games' [THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/), the newest `amiga-game-manager` zip from the [downloads](https://github.com/Alan-Mason/Amiga_Game_Manager/releases) and your own games on a USB stick. Then open **Media Access** on the THEA1200 and choose **Amiga Game Manager**.
 
-To update, unzip the new version over the old one. Your games, saves and favourites stay as they are. Coming from 0.21 or older? See [Updating later](INSTALL.md#updating-later). To use a newer WHDLoad, see [step 6 of the guide](INSTALL.md#6-add-a-newer-whdload-optional).
+To use a newer WHDLoad, see [step 6 of the guide](INSTALL.md#6-add-a-newer-whdload-optional).
 
 The controls, saving, speed settings and cover file names are in [`stick/READ ME.txt`](stick/READ%20ME.txt), which also goes on the stick.
 

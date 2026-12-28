@@ -1,6 +1,5 @@
 AMIGA GAME MANAGER COMPANION 0.11 (test version)
 Choose Amiga games from folders on your computer and copy them to the USB stick for Amiga Game Manager on THEA1200.
-It was called Game Launcher Stick Manager before. Your settings carry over.
 
 START IT
   Windows: run "Amiga Game Manager Companion Setup", then start it from the Start menu. Remove it in Settings > Apps.

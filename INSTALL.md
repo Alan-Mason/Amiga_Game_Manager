@@ -88,13 +88,9 @@ Press **HOME** on the gamepad to pause a game and return to the launcher. Press 
 
 In the THEA1200's own menu, set **Options > Device options > Boot mode** to **Workbench mode**. From the next power-on, the launcher starts by itself. To undo this, set it back to **Carousel mode**.
 
-## Updating later
+## Before you format the stick again
 
-Unzip the new version to the top of the stick and replace the files. Your games, covers, saved games, favourites and newer WHDLoad stay as they are.
-
-To replace 0.21 or older, first rename the folder `Launcher` on the stick to `AGM Data`. Your saved games and favourites are in it.
-
-Before you format a stick that you've already used, copy these to your PC: `ADF`, `WHDLoad`, `Covers`, and from `AGM Data` the folders `Saved games`, `Saved disks`, `WHDLoad` and `Workbench` and the file `my games.txt`. Some of them only exist once you've used them.
+Your saved games are only on the stick. To keep everything, copy these to your PC first: `ADF`, `WHDLoad`, `Covers`, and from `AGM Data` the folders `Saved games`, `Saved disks`, `WHDLoad` and `Workbench` and the file `my games.txt`. Some of them only exist once you've used them.
 
 ## If it doesn't work
 

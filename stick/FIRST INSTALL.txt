@@ -37,8 +37,4 @@ From an empty USB stick to your first game. Nothing is installed on the THEA1200
 8. START IT AT POWER-ON (OPTIONAL)
    In the THEA1200's menu, set Options > Device options > Boot mode to Workbench mode.
 
-UPDATING LATER
-   Unzip the new version over the old one. Your games, covers, saves, favourites and newer WHDLoad stay as they are.
-   Coming from 0.21 or older? Rename the folder Launcher on the stick to AGM Data first, or your saves are not found.
-
 The controls and tips are in READ ME.txt.

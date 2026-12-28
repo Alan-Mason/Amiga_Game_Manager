@@ -2,6 +2,9 @@ FIRST INSTALLATION OF AMIGA GAME MANAGER
 From an empty USB stick to your first game. Nothing is installed on the THEA1200 itself.
 
 1. FORMAT THE STICK
+   Already have a stick with games that the THEA1200 can read? Skip this step and keep your games.
+   But if it has files called thea1200_system.hdf and thea1200_system.uae, they are your own Workbench, and step 3
+   would replace them. Copy them somewhere safe first, or use another stick.
    Use a spare USB stick, formatted as exFAT or FAT32 (MBR). Formatting erases everything on it.
    On a Mac: in Disk Utility, choose View > Show All Devices, choose the stick itself and press Erase.
    Set Format to ExFAT and Scheme to Master Boot Record. (The Mac steps have not been tried on a real Mac yet.)

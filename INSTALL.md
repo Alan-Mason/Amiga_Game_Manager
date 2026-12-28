@@ -11,6 +11,8 @@ This guide sets up a USB stick with Amiga Game Manager, from an empty stick to y
 
 ## 1. Format the stick
 
+**Already have a stick with games that the THEA1200 can read?** Skip this step and keep your games. The launcher finds `.lha` and `.adf` files in the folders `WHDLoad`, `ADF`, `Games`, `Demos` and `Programs` at the top of the stick. But if the stick has files called `thea1200_system.hdf` and `thea1200_system.uae`, they are your own Workbench, and step 3 would replace them. Copy them somewhere safe first, or use another stick.
+
 This gives you a clean stick that the THEA1200 can read. **It erases everything on the stick**, so copy anything you want to keep first.
 
 **On Windows**

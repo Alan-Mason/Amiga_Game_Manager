@@ -29,7 +29,7 @@ The package may also make the folders `Games`, `Demos` and `Programs`. You can l
 
 ## 3. Add Amiga Game Manager
 
-1. Download the zip from [`releases`](releases).
+1. Download the `amiga-game-manager` zip from the [downloads](https://github.com/Alan-Mason/Amiga_Game_Manager/releases).
 2. Unzip it to the top of the same stick. If Windows asks about folders that already exist, let it merge them.
 
 The top of the stick should now look like this:
@@ -58,7 +58,7 @@ You can use folders inside these. If a game has several disks, give them matchin
 
 ## 5. Get covers and descriptions (optional)
 
-Amiga Game Manager Companion, the program for Windows and Mac in `tools/stick-manager`, fetches covers, dates and descriptions from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com). It can also copy your games to the stick. Without it, double-click `Get covers and details.bat` on the stick in a Windows PC.
+[Amiga Game Manager Companion](tools/stick-manager/README.md), the program for Windows and Mac, fetches covers, dates and descriptions from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com). It can also copy your games to the stick. Without it, double-click `Get covers and details.bat` on the stick in a Windows PC.
 
 ## 6. Add a newer WHDLoad (optional)
 

@@ -1,20 +1,79 @@
 # Amiga Game Manager
 
-A game launcher for the THEA1200 that plays WHDLoad games (`.lha`) and floppy disk games (`.adf`, zipped or not) straight from a USB stick, with three views (carousel, tiles and list), favourites, filters by kind and type of game, Amiga style backgrounds and four save slots per game. No Workbench needed.
+Play your own WHDLoad games (`.lha`) and floppy disk games (`.adf`) from a USB stick on the THEA1200, with covers, favourites and saved games. No Workbench needed, and nothing is installed on the THEA1200 itself.
 
-![The launcher with a favourite, saved game in the middle, its cover, date and description, and the buttons at the bottom](docs/screen.jpg)
+![Amiga Game Manager with a favourite, saved game in the middle, its cover, date and description, and the buttons at the bottom](docs/screen.jpg)
 
-![The same games as tiles, as a list, and the page with views and filters](docs/views.jpg)
+There are two programs here:
 
-*Amiga Game Manager 0.23. The covers belong to their owners and are only here to show how the launcher looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
+| Program | Runs on | What it does |
+| --- | --- | --- |
+| **Amiga Game Manager** | THEA1200, from a USB stick | Shows your games and plays them. This page is about it. |
+| **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows and Mac | Optional. Finds the games on your computer, copies them to the stick and fetches covers and descriptions. |
 
-> **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested.
+**[Download both](https://github.com/Alan-Mason/Amiga_Game_Manager/releases)** · **[First installation guide](INSTALL.md)** · **[Report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues)**
+
+> **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested. Not confirmed on a THEA1200 yet: changing disks with R.
+
+## Features
+
+**Games**
+- Plays WHDLoad games straight from their `.lha` files, without unpacking them.
+- Plays floppy games from `.adf` files, or `.zip` files with the `.adf` inside.
+- Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with one button.
+- Picks the Amiga and Kickstart for each floppy game: A500, A500 Plus or A1200. You can choose another one.
+- Fast or normal speed for each game. Fast mode also makes the floppy drives quicker and silent.
+- Never changes your `.adf` files. If a game saves on its disk, the saved copy is kept separately.
+- Can use a newer WHDLoad than the one in Retro Games' package.
+
+**Saved games**
+- Press HOME to pause any game and go back to your games, and HOME again to carry on.
+- Four save slots for every game, WHDLoad or floppy, each with a small picture of where you were.
+- A blue floppy mark shows which games have a save.
+
+**Finding a game**
+- Three views: carousel, tiles and list.
+- Tabs for all games, favourites, WHDLoad and ADF.
+- A filter by type of game, such as puzzle, shooter or platform.
+- Favourites, and jumping from letter to letter.
+- Covers, release dates, makers and descriptions.
+
+**The rest**
+- Works with THEGamepad or a keyboard. The buttons on screen have the gamepad's colours.
+- Five Amiga style backgrounds.
+- Can start by itself when you switch the THEA1200 on.
+- Opens the THEA1200's own Workbench when you want it.
+- Help page and version number on screen, and a log file if something goes wrong.
+
+## Screenshots
+
+**Saved games:** four slots for each game.
+
+![The four save slots of a game, three with a picture and one empty](docs/saves.jpg)
+
+**Tiles:** 24 covers at a time. A star marks a favourite, and a blue floppy marks a saved game.
+
+![Games as tiles](docs/tiles.jpg)
+
+**List:** names and types, with the cover and description beside them.
+
+![Games as a list](docs/list.jpg)
+
+**View and filter:** press X or F2.
+
+![The page with the views, tabs and types of game](docs/filter.jpg)
+
+**Backgrounds:** dusk, grid, colour bars, plasma and floppy disks. Press F5 to change.
+
+![The five backgrounds](docs/backgrounds.jpg)
+
+*Made with version 0.23 on a PC, with example games and saves. The covers and game pictures belong to their owners and are only here to show how the program looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
 
 ## Install it
 
 **New here? Follow the [first installation guide](INSTALL.md).** It goes from an empty USB stick to your first game, step by step.
 
-In short: put Retro Games' [THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/), the newest zip from [`releases`](releases) and your own games on a USB stick. Then open **Media Access** on the THEA1200 and choose **Amiga Game Manager**.
+In short: put Retro Games' [THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/), the newest `amiga-game-manager` zip from the [downloads](https://github.com/Alan-Mason/Amiga_Game_Manager/releases) and your own games on a USB stick. Then open **Media Access** on the THEA1200 and choose **Amiga Game Manager**.
 
 To update, unzip the new version over the old one. Your games, saves and favourites stay as they are. Coming from 0.21 or older? See [Updating later](INSTALL.md#updating-later). To use a newer WHDLoad, see [step 6 of the guide](INSTALL.md#6-add-a-newer-whdload-optional).
 
@@ -44,7 +103,8 @@ Save your work and close your programs first. Then use one of these:
 | `src/linux` | The scripts that pause the THEA1200's menu and bring it back afterwards |
 | `stick` | Files that go on the stick as they are |
 | `build` | Build scripts |
-| `releases` | Ready-made zips |
+| `docs` | Pictures for these pages |
+| `releases` | The newest zip and Windows installer |
 | `tools/stick-manager` | Amiga Game Manager Companion, the program for Windows and Mac that copies games to the stick and fetches covers |
 | `third-party` | Source of BusyBox, which the launcher's scripts use |
 
@@ -77,6 +137,10 @@ Nothing is written to the THEA1200 itself, only to its memory and the stick.
 Games, Kickstart ROMs, AmigaOS and the WHDLoad package are not in this repo, and `.gitignore` keeps them out. Please don't add them.
 
 Other people's work used here is listed in [`stick/AGM Data/licences`](stick/AGM%20Data/licences). This is an unofficial project. It is not connected to Amiga Corporation, AmigaKit Ltd, Retro Games Ltd or LaunchBox. Amiga, A1200 and THEA1200 are trademarks of their owners.
+
+## Thanks
+
+Thank you to **Dimitri Hilverda**, whose work on [OMEGA Carousel](https://retroshop.hilverda.eu/tools/omega-carousel) for the THEA1200 inspired this project. Amiga Game Manager is a separate program with its own code.
 
 ## Take part
 

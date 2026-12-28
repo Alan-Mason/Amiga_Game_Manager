@@ -121,6 +121,7 @@ func showWindow(url, _ string, mayClose func() bool, _ func()) bool {
 	win.Send(sel("setCollectionBehavior:"), fullScreen)
 	win.Send(sel("setDelegate:"), delegate)
 	settings := class("WKWebViewConfiguration").Send(sel("new"))
+	settings.Send(sel("setWebsiteDataStore:"), class("WKWebsiteDataStore").Send(sel("nonPersistentDataStore"))) // keep nothing on the disk
 	web = class("WKWebView").Send(sel("alloc")).Send(sel("initWithFrame:configuration:"), size, settings)
 	if web == 0 {
 		return false

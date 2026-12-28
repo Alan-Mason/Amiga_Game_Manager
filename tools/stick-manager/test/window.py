@@ -44,6 +44,31 @@ def close():
         subprocess.run(["xdotool", "key", "alt+F4"], check=True)
 
 
+def look(what, expected):
+    """On a Mac, reads the window as a screen reader does."""
+    if system != "Darwin":
+        return
+    s = f'tell application "System Events" to tell (first process whose unix id is {p.pid})\n' + """
+        set o to "in the Dock: " & (not background only) & ", in front: " & frontmost & ", window: " & (name of window 1) & " " & (item 1 of (size of window 1 as list)) & "x" & (item 2 of (size of window 1 as list)) & ", menus: "
+        repeat with m in menu bar items of menu bar 1
+            set o to o & (name of m) & "; "
+        end repeat
+        repeat with e in (entire contents of window 1)
+            try
+                if role of e is "AXStaticText" then set o to o & linefeed & (value of e)
+            end try
+        end repeat
+        return o
+    end tell"""
+    for _ in range(3):
+        r = subprocess.run(["osascript", "-e", s], capture_output=True, text=True)
+        if expected in r.stdout:
+            break
+        time.sleep(1)
+    print(f"--- {what}:", " | ".join(r.stdout.split("\n"))[:900], r.stderr[:300], flush=True)
+    assert expected in r.stdout, f"not in the window: {expected}"
+
+
 def ask(path, data=None):
     r = urllib.request.Request(f"http://{host}/api/{path}", None if data is None else json.dumps(data).encode(), {"X-Key": key})
     return json.load(urllib.request.build_opener(urllib.request.ProxyHandler({})).open(r, timeout=20))
@@ -67,10 +92,12 @@ try:
     wait("the games are found", lambda: len(ask("games") or []) == 3)
     time.sleep(3)
     picture("1-open")
+    look("open", "WHDLoad games")
     ask("copy", {"ids": [g["id"] for g in ask("games")], "covers": False})
     close()
     time.sleep(1)
     picture("2-closed-during-copy")
+    look("closed during the copy", "still being copied")
     copied = lambda: sum(e.stat().st_size for e in os.scandir(os.path.join(stick, "WHDLoad")) if e.name.endswith(".lha"))
     print("copied when the window was closed:", copied(), "of 6000000000")
     assert p.poll() is None, "the program ended during a copy"

@@ -21,7 +21,7 @@ Exec="$to/companion"
 Icon=$to/icon.png
 Terminal=false
 StartupWMClass=amiga-game-manager-companion
-Categories=Utility;Game;
+Categories=Utility;
 E
 update-desktop-database "$data/applications" 2>/dev/null || true
 echo "Installed. Start Amiga Game Manager Companion from your applications menu, or with:"

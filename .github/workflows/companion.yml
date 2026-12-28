@@ -73,7 +73,7 @@ jobs:
           tar xzf out/*.tar.gz -C "$RUNNER_TEMP" && "$RUNNER_TEMP/amiga-game-manager-companion/install.sh"
           desktop-file-validate ~/.local/share/applications/amiga-game-manager-companion.desktop
           xvfb-run -s "-screen 0 1600x1000x24" sh -c 'openbox & sleep 2; python3 test/window.py ~/.local/share/amiga-game-manager-companion/companion pictures'
-          ~/.local/share/amiga-game-manager-companion/uninstall.sh; test ! -e ~/.local/share/amiga-game-manager-companion
+          ~/.local/share/amiga-game-manager-companion/uninstall.sh; ls -A ~/.local/share ~/.config; test ! -e ~/.local/share/amiga-game-manager-companion
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "pictures ${{ matrix.os }}", path: tools/stick-manager/pictures }

@@ -42,7 +42,8 @@ var gtk struct {
 	folder           func(uintptr, string) int32
 	run              func(uintptr) int32
 	names            func(uintptr) uintptr
-	webView          func() uintptr
+	context          func() uintptr
+	webView          func(uintptr) uintptr
 	load             func(uintptr, string)
 }
 
@@ -80,7 +81,8 @@ func gtkLoad() (err error) {
 	} {
 		purego.RegisterLibFunc(f, g, name)
 	}
-	purego.RegisterLibFunc(&gtk.webView, w, "webkit_web_view_new")
+	purego.RegisterLibFunc(&gtk.context, w, "webkit_web_context_new_ephemeral")
+	purego.RegisterLibFunc(&gtk.webView, w, "webkit_web_view_new_with_context")
 	purego.RegisterLibFunc(&gtk.load, w, "webkit_web_view_load_uri")
 	return nil
 }
@@ -102,7 +104,7 @@ func showWindow(url, home string, mayClose func() bool, _ func()) bool {
 	win := gtk.newWindow(0)
 	gtk.title(win, programName)
 	gtk.size(win, min(1500, gtk.screenW()*9/10), min(900, gtk.screenH()*85/100))
-	view, closed := gtk.webView(), false
+	view, closed := gtk.webView(gtk.context()), false // ephemeral: WebKit keeps nothing on the disk
 	gtk.add(win, view)
 	gtk.connect(win, "delete-event", purego.NewCallback(func(_, _, _ uintptr) uintptr {
 		if mayClose() {

@@ -25,6 +25,7 @@ cat > "$A/Contents/Info.plist" <<P
 <key>CFBundleShortVersionString</key><string>$V</string>
 <key>CFBundleVersion</key><string>$V</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSRemovableVolumesUsageDescription</key><string>This lets the program see and copy games on your USB stick.</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSHumanReadableCopyright</key><string>Copyright 2026 Alan-Mason. GPL-3.0</string>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>

@@ -348,7 +348,8 @@ function draw() {
       : some ? ["No game fits these filters", "Clear the filters above the list, or change them on the left."]
       : tab === "stick" ? state.stick.ok ? ["No games on your stick yet", "Tick games in the other two tabs and copy them."] : ["No stick chosen", "Put your USB stick in and choose it at the top."]
       : !state.sources.length ? ["Add the folders where your games are", "Amiga Game Manager Companion finds WHDLoad games (.lha) and floppy games (.adf, or .zip with the .adf inside), also in folders within them. It never changes your folders."]
-      : [`No ${kind} games in your folders`, games.some(g => g.source >= 0 && g.type === tab) ? "All of them are on your stick already." : tab === "whd" ? "WHDLoad games are .lha files. Add the folder they are in at the top." : "ADF games are .adf files, or .zip files with an .adf inside. Add the folder they are in at the top."];
+      : games.some(g => g.source >= 0 && g.type === tab) ? [`All your ${kind} games are on your stick already`, "Add another folder at the top if you have more."]
+      : [`No ${kind} games in your folders`, tab === "whd" ? "WHDLoad games are .lha files. Add the folder they are in at the top." : "ADF games are .adf files, or .zip files with an .adf inside. Add the folder they are in at the top."];
     e.replaceChildren(el("h1", t), el("p", p, "dim"));
   }
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 )
@@ -73,6 +74,9 @@ func (e readError) Unwrap() error { return e.error }
 func copyError(err error) string {
 	var r readError
 	if !errors.As(err, &r) {
+		if runtime.GOOS == "darwin" && errors.Is(err, syscall.EPERM) {
+			return "macOS doesn't allow writing to the stick. Open System Settings > Privacy & Security > Files & Folders, and allow Removable Volumes for this program"
+		}
 		return "could not be written to the stick: " + plainError(err)
 	}
 	if errors.Is(err, syscall.ETIMEDOUT) {

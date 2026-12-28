@@ -9,6 +9,7 @@ START IT
   Mac (macOS 13 or later): open the .dmg file, drag the program to Applications and start it there.
     The Mac will block it the first time, because the program is not signed by Apple. Open System Settings >
     Privacy & Security, scroll down and choose "Open Anyway".
+    When it asks if the program may use files on a removable volume, choose Allow: that is your USB stick.
   Linux: unpack the .tar.gz file and run ./install.sh in a terminal, in the unpacked folder. It needs no root. Then
     start the program from your applications menu. To remove it, run uninstall.sh; install.sh says where that is.
   The program has its own window. If your system lacks the web view for that, it opens as a page in your browser

@@ -8,7 +8,7 @@ You don't need it to play: you can also copy games to the stick by hand.
 
 **[Download for Windows (.exe)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe)** · **[Download for Mac (.dmg)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg)** · **[Report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues)**
 
-> **Test version.** Tried on Windows. The Mac version has not been tried much on a real Mac yet. The Linux version is new, and has only been tried on a test system with Ubuntu, without a real USB stick.
+> **Test version.** Tried on Windows. The Mac version has worked for a few people, on a Mac mini with an M2 for example. The Linux version is new, and has only been tried on test systems with Ubuntu and Debian, without a real USB stick.
 
 ## Features
 
@@ -32,14 +32,14 @@ You don't need it to play: you can also copy games to the stick by hand.
 The program isn't signed, so Windows and macOS may warn about it.
 
 - **Windows:** download and run the [Windows installer](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe), then start it from the Start menu. If Windows says it protected your PC and you're happy to go on, choose **More info**, then **Run anyway**.
-- **Mac** (macOS 13 or later): open the [Mac download](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg), drag the program to Applications and start it there. The first time, open **System Settings > Privacy & Security** and choose **Open Anyway**.
+- **Mac** (macOS 13 or later): open the [Mac download](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg), drag the program to Applications and start it there. The first time, open **System Settings > Privacy & Security** and choose **Open Anyway**. When macOS asks if the program may use files on a removable volume, choose **Allow**: that is your USB stick.
 - **Linux** (64-bit PC or ARM): get the file for Linux from the [latest release](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest), from version 0.13 of the Companion. Unpack it, open a terminal in the unpacked folder and run `./install.sh`. It installs for you only, without root. Then start the program from your applications menu. `uninstall.sh` removes it.
 
 Microsoft Defender blocked one of our earlier test builds (0.10). We believe that was a false alarm, but Microsoft hasn't confirmed it. If Defender blocks or removes the program, leave Defender on, don't force it, and [tell us](https://github.com/Alan-Mason/Amiga_Game_Manager/issues) what it said and which version you have.
 
 ## Mac testers wanted
 
-The Mac version hasn't been tried on a real Mac yet. If you have one, please try it and [open an issue](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/new) that says:
+The Mac version has only been tried on a few Macs. If you have one, please try it and [open an issue](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/new) that says:
 
 - which Mac and macOS version you have
 - whether the program opened, and what macOS said

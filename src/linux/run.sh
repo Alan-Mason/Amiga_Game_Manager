@@ -31,6 +31,8 @@ while s=$($b sed -n 's/^State:[^A-Z]*\([A-Z]\).*/\1/p' $P/$emu/status 2>/dev/nul
   $b sleep 0.25
 done
 say "screen is free"
+# the log of last time stays, for when the THEA1200 had to be switched off
+for d in "$M"/usb*/"AGM Data"; do [ -f "$d/log.txt" ] && $b mv -f "$d/log.txt" "$d/log before.txt"; done 2>/dev/null
 save_log   # in case the screen stays black and the THEA1200 is switched off
 $H/launcher --here "$H" --mnt "$M" --menu "$menu"
 say "launcher ended: $?"

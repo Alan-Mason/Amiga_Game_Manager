@@ -46,7 +46,7 @@ Amiga Game Manager 0.25, Companion 0.12 (not changed)
 
 ### Fixed
 
-- Windows asked to scan and fix a FAT32 stick after it had been used in the THEA1200. The stick is now closed while nothing is being saved.
+- Windows asked to scan and fix a FAT32 stick after it had been used in the THEA1200. The stick is now closed while nothing is being saved, so this shouldn't happen any more if you switch off at the list of games.
 
 ## [0.24](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.24) · 28 December 2026
 

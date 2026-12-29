@@ -12,9 +12,11 @@
 #include <sched.h>
 #include <sys/mount.h>
 #include <sys/prctl.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/syscall.h>
+#include <sys/un.h>
 #include <sys/vfs.h>
 #include <sys/wait.h>
 #include <linux/capability.h>
@@ -1263,23 +1265,18 @@ static void keep_disks(Game *g) {                            /* a game that save
         unlink(p); free(p); free(s);
     }
 }
-static void child(char **arg) {
-    static char *const env[] = { "EXTERNAL_FILES_DIR=/usr/share/amiberry", "WHDBOOT_SAVE_DATA=/tmp/amiberry/saves", 0 };
-    for (int i = 3; i < 256; i++) close(i);
-    if (getenv("CAR_EMU")) { arg[0] = getenv("CAR_EMU"); execv(arg[0], arg); _exit(127); }
-    if (chroot("/emulator") || chdir("/tmp")) _exit(126);
-    /* the THEA1200 menu gives the emulator these same, smaller rights */
-    struct __user_cap_header_struct h = { _LINUX_CAPABILITY_VERSION_3, 0 }; struct __user_cap_data_struct c[2];
-    for (int i = 0; i < 4; i++) prctl(PR_CAPBSET_DROP, i, 0, 0, 0);
-    if (!syscall(SYS_capget, &h, c)) { c[0].effective &= ~15; c[0].permitted &= ~15; c[0].inheritable &= ~15; syscall(SYS_capset, &h, c); }
-    execve("/usr/bin/amiberry", arg, env); _exit(127);
-}
 /* What WHDLoad printed, on one line. It only prints when something is wrong. */
 static char *game_output(void) {
     char *p = fmt("%s/game/boot/whdload.txt", here), *t = readfile(p, 600, 0), *q = t; free(p); if (!t) return 0;
     for (char *s = t; *s; s++) if ((unsigned char)*s >= 32 && (unsigned char)*s < 127) *q++ = *s; else if (q > t && q[-1] != ' ') *q++ = ' ';
     while (q > t && q[-1] == ' ') q--;
     *q = 0; return t;
+}
+/* How much memory is free, for finding out about trouble that only comes after several games. */
+static void memory(const char *when) {
+    FILE *f = fopen("/proc/meminfo", "r"); char l[200]; long v, all_ = 0, left = 0; struct statfs t; if (!f) return;
+    while (fgets(l, sizeof l, f)) { if (sscanf(l, "MemTotal: %ld", &v) == 1) all_ = v; else if (sscanf(l, "MemFree: %ld", &v) == 1 || sscanf(l, "Buffers: %ld", &v) == 1 || sscanf(l, "Cached: %ld", &v) == 1) left += v; }
+    fclose(f); lg("memory %s: %ld of %ld MB free, %ld MB left in /tmp", when, left >> 10, all_ >> 10, statfs("/tmp", &t) ? -1 : (long)((uint64_t)t.f_bavail * t.f_bsize >> 20));
 }
 static void save_log(void) {                                /* onto the stick, so it is there even after a power-off */
     stick_open(); char *p = fmt("%s/log.txt", here); long n; char *t = readfile(p, 1 << 20, &n); free(p); if (!t) return;
@@ -1455,6 +1452,61 @@ static char *resume_config(const char *cfg) {
     if (f) fclose(f);
     free(t); return p;
 }
+/* Each emulator calls the THEA1200's menu through /tmp/amiprivd_sock. The menu is paused and never answers, so the calls wait in its queue. After six
+   of them that is full, and the seventh game would wait forever (seen on the THEA1200). So each emulator gets sockets of its own in their place. */
+enum { DOORS = 8 };
+static struct { char name[110]; int type, listens; } door[DOORS]; static int ndoors;
+/* Which local sockets the menu has, from the kernel's list. */
+static void find_doors(void) {
+    FILE *f = fopen("/proc/net/unix", "r"); char l[400], p[200]; unsigned flags, type, state; unsigned long ino; if (!f || menupid <= 0) { if (f) fclose(f); return; }
+    while (fgets(l, sizeof l, f)) {
+        *p = 0; if (sscanf(l, "%*s %*s %*s %x %x %x %lu %199[^\n]", &flags, &type, &state, &ino, p) < 4) continue;
+        if (!*p) continue;
+        char *d = fmt("/proc/%d/fd", menupid), a[80], b[80]; DIR *dir = opendir(d); struct dirent *e; int own = 0; snprintf(a, sizeof a, "socket:[%lu]", ino);
+        while (dir && !own && (e = readdir(dir))) { char *q = fmt("%s/%s", d, e->d_name); long k = readlink(q, b, sizeof b - 1); free(q); if (k > 0) { b[k] = 0; own = !strcmp(a, b); } }
+        if (dir) closedir(dir);
+        free(d); if (!own) continue;
+        int listens = flags >> 16 & 1, i = 0; while (i < ndoors && strcmp(door[i].name, p)) i++;      /* calls that wait or were answered have the same name */
+        if (i < ndoors) { door[i].listens |= listens; continue; }
+        if (ndoors == DOORS || strlen(p) >= 108) continue;
+        snprintf(door[ndoors].name, sizeof door[0].name, "%s", p); door[ndoors].type = type; door[ndoors++].listens = listens;
+    }
+    fclose(f); for (int i = 0; i < ndoors; i++) lg("the menu's socket %s, type %d%s", door[i].name, door[i].type, door[i].listens ? ", listens" : "");
+}
+static char *own_door(int i) { return fmt("%s/door%d", here, i); }
+static void own_doors(void) {                                /* in the new process, just before it becomes the emulator */
+    int net = 0; if (!ndoors) return;
+    if (unshare(CLONE_NEWNS) || mount(0, "/", 0, MS_REC | MS_PRIVATE, 0)) { lg("no mounts of its own: %s", strerror(errno)); return; }
+    for (int i = 0; i < ndoors; i++) {
+        struct sockaddr_un a = { AF_UNIX, "" }; char *own = own_door(i), *n = door[i].name; int hidden = *n == '@', done = 0; socklen_t len = sizeof a;
+        if (hidden && !net && (net = unshare(CLONE_NEWNET) ? -1 : 1) < 0) lg("no network of its own: %s", strerror(errno));
+        if (hidden) { memcpy(a.sun_path, n, strlen(n)); a.sun_path[0] = 0; len = offsetof(struct sockaddr_un, sun_path) + strlen(n); } else { snprintf(a.sun_path, sizeof a.sun_path, "%s", own); unlink(own); }
+        int f = socket(AF_UNIX, door[i].type, 0);            /* stays open in the emulator */
+        if (f < 0 || bind(f, (struct sockaddr *)&a, len) || (door[i].listens && listen(f, 5))) lg("no socket of its own for %s: %s", n, strerror(errno));
+        else if (hidden) done = 1;
+        else {
+            char root[200], at[60]; snprintf(at, sizeof at, "/proc/%d/root", menupid); long k = readlink(at, root, sizeof root - 1); root[k > 1 ? k : 0] = 0; chmod(own, 0777);
+            const char *in[] = { "", "/emulator", root };
+            for (int j = 0; j < 2 + (*root && strcmp(root, "/emulator")); j++) {
+                char *t = fmt("%s%s", in[j], n); struct stat b; if (*n == '/' && !stat(t, &b) && S_ISSOCK(b.st_mode) && !same(own, &b)) { if (mount(own, t, 0, MS_BIND, 0)) lg("%s: %s", t, strerror(errno)); else done++; } free(t);
+            }
+        }
+        lg("the emulator gets its own %s: %s", n, done ? "yes" : "no"); free(own);
+    }
+    fflush(0);
+}
+static void child(char **arg) {
+    static char *const env[] = { "EXTERNAL_FILES_DIR=/usr/share/amiberry", "WHDBOOT_SAVE_DATA=/tmp/amiberry/saves", 0 };
+    for (int i = 3; i < 256; i++) close(i);
+    own_doors();
+    if (getenv("CAR_EMU")) { arg[0] = getenv("CAR_EMU"); execv(arg[0], arg); _exit(127); }
+    if (chroot("/emulator") || chdir("/tmp")) _exit(126);
+    /* the THEA1200 menu gives the emulator these same, smaller rights */
+    struct __user_cap_header_struct h = { _LINUX_CAPABILITY_VERSION_3, 0 }; struct __user_cap_data_struct c[2];
+    for (int i = 0; i < 4; i++) prctl(PR_CAPBSET_DROP, i, 0, 0, 0);
+    if (!syscall(SYS_capget, &h, c)) { c[0].effective &= ~15; c[0].permitted &= ~15; c[0].inheritable &= ~15; syscall(SYS_capset, &h, c); }
+    execve("/usr/bin/amiberry", arg, env); _exit(127);
+}
 static void play(Game *g, int resume) {
     char *cfg = fmt("%s/game/game.cfg", here), joy[32] = ""; int st = 0, major, minor; glob_t gl;
     int adf = g->type == ADF; uint32_t t0;
@@ -1481,7 +1533,7 @@ static void play(Game *g, int resume) {
         while (use[n + 2]) { use[n] = use[n + 2]; n++; }
         use[n] = 0; for (n = 0; use[n]; n++) if (use[n] == cfg) use[n] = again;
     } else if (!adf || g->ndisks < 2) { use = arg + 2; use[0] = arg[0]; }
-    fflush(0); pid_t pid = fork(); t0 = SDL_GetTicks(); if (!pid) child(getenv("CAR_EMU") ? test : use);
+    memory("before the game"); save_log(); fflush(0); pid_t pid = fork(); t0 = SDL_GetTicks(); if (!pid) child(getenv("CAR_EMU") ? test : use);
     while (pid > 0 && waitpid(pid, &st, 0) < 0 && errno == EINTR);
     lg("emulator ended: signal %d, code %d", st & 127, st >> 8); free(list);
     if (!video_open()) { lg("screen did not come back"); exit(1); }
@@ -1528,7 +1580,7 @@ int main(int argc, char **argv) {
       if ((f = fopen("/proc/mounts", "r"))) { while (fgets(l, sizeof l, f)) if (strstr(l, mnt)) lg("mounted: %.*s", (int)strcspn(l, "\n"), l); fclose(f); } }
     save_log();
     memcpy(px, back, W * H * 4); centred(1, 52, 270, 0xffffffff, "Amiga Game Manager"); centred(0, 28, 350, 0xffffd166, "Looking for games"); centred(0, 22, 660, 0xffa9b5cb, "Version " VERSION); show();
-    whole_stick(); if (!starter_back()) lg("the starter could not be put back");
+    find_doors(); whole_stick(); if (!starter_back()) lg("the starter could not be put back");
     find_games(); load_choices(); all_saves(); if (look) { load_amiga(); forget_glyphs(); } if (theme || look) make_back(); set_filter(ALL, 0); save_log();
     int sel = 0, held = 0, quit = 0, dirty = 1, rest = 0; float pos = 0, top = 0; uint32_t next = 0, calm = 0, last = SDL_GetTicks();
     const char *keys = getenv("CAR_KEYS"); uint32_t keyat = SDL_GetTicks() + 500;
@@ -1713,5 +1765,5 @@ int main(int argc, char **argv) {
         if (!moving && !act && now - stick_used > 1500 && now >= stick_used) stick_close();
     }
     if (keys) lg("at %d of %d, view %s, tab %d", sel + 1, ngames, views[view], filter);      /* tests only */
-    stick_open(); video_close(); SDL_Quit(); lg("bye"); return 0;       /* the THEA1200's own menu gets the stick as it was */
+    stick_open(); video_close(); lg("bye"); SDL_Quit(); return 0;       /* the THEA1200's own menu gets the stick as it was */
 }

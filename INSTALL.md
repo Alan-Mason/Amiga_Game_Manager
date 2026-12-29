@@ -119,6 +119,6 @@ Switch the THEA1200 off while you see the list of games, not during a game, and 
 - **The screen stays black, or the launcher doesn't start:** check that the files are at the top of the stick, as in step 3, that the folder `THEA1200` is there, and that no other USB stick or drive is plugged in.
 - **The launcher shows no games:** check that they are in `WHDLoad` or `ADF` at the top of the stick.
 - **A floppy game doesn't start:** choose it and press **F3** to try another Amiga, or **F4** for normal speed.
-- **Anything else:** `AGM Data/log.txt` on the stick says what happened.
+- **Anything else:** `AGM Data/log.txt` on the stick says what happened. The log of the time before is in `AGM Data/log before.txt`.
 
 To stop using the launcher, set **Boot mode** back to **Carousel mode**, switch the THEA1200 off and take the stick out.

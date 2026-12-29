@@ -12,6 +12,8 @@ Open an [issue](https://github.com/Alan-Mason/Amiga_Game_Manager/issues) and say
 
 Add `AGM Data/log.txt` from the stick if you can. It lists the names of the games you started, so read it first.
 
+No GitHub account? Tell us in the [Facebook group](https://www.facebook.com/groups/amigagamemanager/).
+
 ## Change something
 
 1. For anything bigger than a small fix, open an issue first, so nobody does the work twice.

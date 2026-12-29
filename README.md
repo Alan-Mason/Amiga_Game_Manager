@@ -23,6 +23,8 @@ There are two programs here:
 
 Then follow the **[first installation guide](INSTALL.md)**. The links always give you the newest version. What's new is in the [changelog](CHANGELOG.md), and you can [report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues) too.
 
+**Questions, news and tips:** join the [Amiga Game Manager group on Facebook](https://www.facebook.com/groups/amigagamemanager/).
+
 > **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested. Not confirmed on a THEA1200 yet: changing disks with R.
 
 ## Features
@@ -158,7 +160,7 @@ Thank you to **Dimitri Hilverda**, whose work on [OMEGA Carousel](https://retros
 
 ## Take part
 
-Ideas, bug reports and changes are welcome. Changes come in as pull requests, and Alan-Mason looks at each one before it goes in. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Ideas, bug reports and changes are welcome. You can ask for help and share ideas in the [Facebook group](https://www.facebook.com/groups/amigagamemanager/). Problems and ideas are tracked as [issues](https://github.com/Alan-Mason/Amiga_Game_Manager/issues), so you can also add them there yourself. Changes come in as pull requests, and Alan-Mason looks at each one before it goes in. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support the project
 

@@ -6,7 +6,7 @@ This guide sets up a USB stick with Amiga Game Manager, from an empty stick to y
 
 - A THEA1200. Amiga Game Manager has been tried on firmware 1.0.5. To see yours, look in **Options > Advanced options > System information**.
 - A USB stick. Use a spare one, because step 1 erases it.
-- A PC or a Mac. Where they differ, there are steps for both. The Mac steps have not been tried on a real Mac yet.
+- A computer with Windows, macOS or Linux. Where they differ, there are steps for each. The Mac and Linux steps have not been tried yet.
 - Your own games. WHDLoad games are `.lha` files, and floppy games are `.adf` files. No games are included.
 
 ## 1. Format the stick
@@ -25,6 +25,10 @@ This gives you a clean stick that the THEA1200 can read. **It erases everything 
 1. Open **Disk Utility** and choose **View > Show All Devices**. Without this, you can't choose the scheme in step 3.
 2. In the list on the left, choose the stick itself, not the line under it. Check that it's the right drive, then press **Erase**.
 3. Set **Format** to **ExFAT** and **Scheme** to **Master Boot Record**, then press **Erase**.
+
+**On Linux**
+
+Use a disk program, such as GNOME Disks or GParted. Check that you have the right drive, then give the stick an **MBR** partition table (also called msdos or DOS) with one **FAT32** or **exFAT** partition.
 
 If the THEA1200 can't read the stick afterwards, it may use GPT partitions. The THEA1200 needs MBR.
 
@@ -70,7 +74,7 @@ You can use folders inside these. If a game has several disks, give them matchin
 
 ## 5. Get covers and descriptions (optional)
 
-[Amiga Game Manager Companion](tools/stick-manager/README.md), the program for [Windows](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe) and [Mac](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg), fetches covers, dates and descriptions from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com). It can also copy your games to the stick. Without it, double-click `Get covers and details.bat` on the stick in a Windows PC.
+[Amiga Game Manager Companion](tools/stick-manager/README.md), the program for [Windows](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe), [Mac](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg) and [Linux](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Linux.tar.gz), fetches covers, dates and descriptions from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com). It can also copy your games to the stick. Without it, double-click `Get covers and details.bat` on the stick in a Windows PC.
 
 ## 6. Add a newer WHDLoad (optional)
 

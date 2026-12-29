@@ -19,6 +19,7 @@ There are two programs here:
 | **2. Needed** | **[THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/)** | From Retro Games. Unzip it onto the same stick |
 | Optional | **[Companion for Windows (.exe)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe)** | Copies games to the stick and gets covers |
 | Optional | **[Companion for Mac (.dmg)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg)** | The same for a Mac. [Mac testers wanted](tools/stick-manager/README.md#mac-testers-wanted) |
+| Optional | **[Companion for Linux (.tar.gz)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Linux.tar.gz)** | The same for a 64-bit PC or ARM computer with Linux. [How to install it](tools/stick-manager/README.md#install-it) |
 
 Then follow the **[first installation guide](INSTALL.md)**. The links always give you the newest version. What's new is on the [releases page](https://github.com/Alan-Mason/Amiga_Game_Manager/releases), and you can [report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues) too.
 

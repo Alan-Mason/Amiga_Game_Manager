@@ -4,6 +4,15 @@ What changed in each release, the newest first. The files are on the [releases p
 
 Amiga Game Manager, the program on the USB stick, and the Companion, the app for your computer, have their own version numbers.
 
+## Not released yet
+
+Companion 0.14
+
+### Added
+
+- The Companion says when there is a newer version of itself, with a button to download it ([#25](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/25)). You can turn this off with **Look for new versions**.
+- It also shows which version of Amiga Game Manager is on your stick. If there is a newer one, **Update stick** puts it on the stick and keeps your games, covers, saves, favourites and settings.
+
 ## [0.26](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26) · 29 December 2026
 
 Amiga Game Manager 0.26, Companion 0.13 (not changed)

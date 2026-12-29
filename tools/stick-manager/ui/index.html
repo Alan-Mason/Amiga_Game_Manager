@@ -25,6 +25,9 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent);margin:0;
 header{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);border-bottom:1px solid var(--line);background:var(--panel)}
 #logo{display:flex;align-items:center;gap:14px;padding:12px 20px;box-sizing:border-box;width:280px;font-size:18px;font-weight:700;line-height:1.25}
 #logo img{width:76px;height:76px;display:block}
+#news{grid-column:1/-1;background:var(--bluebg);border-bottom:1px solid var(--line)}
+#news div{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:7px 20px}
+#news button{padding:4px 12px}
 header section{min-width:0;padding:12px 20px 8px}
 header section{border-left:1px solid var(--line)}
 h2{font-size:16px;margin:0 0 4px;font-weight:600}
@@ -150,6 +153,7 @@ aside button{white-space:normal;text-align:left}
 </style>
 
 <header>
+  <div id="news" role="status" hidden></div>
   <div id="logo"><img alt=""><span>Amiga Game<br>Manager<br>Companion</span></div>
   <section aria-label="Your game folders"><div class="top"><h2>1. Folders with your games</h2><button id="rescan">Scan again</button><button id="addSource">Add folder…</button></div><div class="box" id="sources"></div><div class="under" id="looking"></div></section>
   <section aria-label="Your USB stick"><div class="top"><h2>2. Your USB stick</h2><button id="covers" hidden>Get covers</button><button id="pickStick">Choose stick…</button></div><div class="box" id="stick"></div><div class="under" id="onstick"></div></section>
@@ -172,6 +176,9 @@ aside button{white-space:normal;text-align:left}
     <label class="f"><span>From folder</span><select id="folder"></select></label>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="names"><span>Show file names in the list</span></label>
   </details>
+  <h2>New versions</h2>
+  <label class="check"><input type="checkbox" id="checkNew"><span>Look for new versions</span></label>
+  <p class="help" id="newest"></p>
 </aside>
 
 <main>
@@ -195,6 +202,8 @@ aside button{white-space:normal;text-align:left}
   <div class="actions"><button id="cpStop">Stop</button><button id="cpClose" class="main">Close</button></div></dialog>
 
 <dialog id="big" aria-label="Picture"><img alt=""><div><button id="bigBack">Previous</button><span></span><button id="bigNext">Next</button><button id="bigClose">Close</button></div></dialog>
+<dialog id="updating"><h1 id="upTitle"></h1><p id="upText"></p><progress id="upBar"></progress>
+  <div class="actions"><button id="upCancel">Cancel</button><button id="upGo" class="main">Update stick</button></div></dialog>
 <dialog id="message"><p id="msgText"></p><div class="actions"><button class="main" id="msgOk">OK</button></div></dialog>
 
 <script>
@@ -450,14 +459,14 @@ function top_() {
   $("rescan").hidden = !state.sources.length; $("rescan").disabled = scan.running; looking();
   const s = state.stick;
   $("stick").replaceChildren(s.path ? pathRow("stick", s.path, !s.ok ? "not connected" : scan.running ? "looking…" : many(s.games, "game"), s.ok ? "ok" : "bad") : el("div", "No stick chosen yet.", "none"));
-  $("onstick").textContent = !s.ok ? "" : [size(s.free) + " free", s.launcher ? "Amiga Game Manager is on it" : "Amiga Game Manager is not on it, but you can still copy games", scan.running || !s.games ? "" : s.noCover ? `${s.noCover.toLocaleString()} without a cover or details` : "all with a cover and details"].filter(Boolean).join(" · ");
+  $("onstick").textContent = !s.ok ? "" : [size(s.free) + " free", s.launcher ? `Amiga Game Manager ${s.version ? s.version + " " : ""}is on it` : "Amiga Game Manager is not on it, but you can still copy games", scan.running || !s.games ? "" : s.noCover ? `${s.noCover.toLocaleString()} without a cover or details` : "all with a cover and details"].filter(Boolean).join(" · ");
   $("covers").hidden = !s.ok || !s.games; $("covers").disabled = scan.running || !s.noCover;
 }
 function looking() { // the folder that is being read now
   $("looking").textContent = scan.running && state.sources.length ? "Looking in " + (scan.folder || "…") : state.sources.length ? "Folders inside these are searched too." : ""; $("looking").title = scan.running ? scan.folder || "" : "";
 }
 $("rescan").onclick = guard(() => api("scan", {}));
-async function load() { state = await api("state"); top_(); summary(); }
+async function load() { state = await api("state"); top_(); summary(); versions(); }
 let choose = "", at = "";
 async function openDir(p) {
   const d = await api("folders", { path: p }); at = d.path; $("chPath").value = at; const l = [];
@@ -483,6 +492,35 @@ $("addSource").onclick = guard(() => browse("add")); $("pickStick").onclick = gu
 $("chGo").onsubmit = e => { e.preventDefault(); guard(() => openDir($("chPath").value))(); };
 $("chCancel").onclick = () => $("chooser").close(); $("msgOk").onclick = () => $("message").close();
 $("chOk").onclick = guard(async () => { await api(choose, { path: at }); $("chooser").close(); await load(); });
+
+// ---------- new versions ----------
+function versions() {
+  const u = state.updates, s = state.stick, l = [];
+  const line = (text, ...buttons) => { const d = el("div"); d.append(el("span", text), ...buttons); l.push(d); };
+  const button = (t, cls, f) => { const b = el("button", t, cls); b.onclick = guard(f); return b; };
+  const what = () => button("What's new", "link", () => api("release", { path: "notes" }));
+  if (u.on && s.ok && s.old) line(`Amiga Game Manager ${u.stick} is out. Your stick has ${s.version}.`, button("Update stick…", "main", askUpdate), what());
+  if (u.app) line(`Companion ${u.app} is out. You have ${state.version}.`, button("Download", "main", () => api("release", { path: "download" })), what());
+  $("news").replaceChildren(...l); $("news").hidden = !l.length;
+  $("checkNew").checked = u.on;
+  $("newest").textContent = `This is Companion ${state.version}. ` + (!u.on ? "" : !u.checked ? "The newest versions aren't known now." : l.length ? "See the top of the window." : "Nothing newer was found.");
+}
+$("checkNew").onchange = guard(async () => { $("checkNew").disabled = true; try { await api("updates", { path: $("checkNew").checked ? "on" : "off" }); } finally { $("checkNew").disabled = false; } await load(); });
+let upState = "";
+function upShow(st, title, text) {
+  upState = st; $("upTitle").textContent = title; $("upText").textContent = text; $("upBar").hidden = st !== "busy";
+  $("upGo").hidden = st === "busy"; $("upCancel").hidden = st !== "ask"; $("upGo").textContent = st === "ask" ? "Update stick" : "Close";
+  if (!$("updating").open) $("updating").showModal();
+}
+function askUpdate() { upShow("ask", `Update your stick to ${state.updates.stick}?`, `This replaces the program's own files in the folder AGM Data, and READ ME.txt, on ${state.stick.path}. Your games, covers, saved games, favourites and settings stay as they are.`); }
+$("upCancel").onclick = () => $("updating").close(); $("updating").oncancel = e => { if (upState === "busy") e.preventDefault(); };
+$("upGo").onclick = async () => {
+  if (upState !== "ask") return $("updating").close();
+  upShow("busy", "Updating your stick", "Leave the stick in until this is done.");
+  try { const v = await api("update", {}); upShow("done", "Your stick is up to date", `It now has Amiga Game Manager ${v}. Eject the stick before you take it out.`); }
+  catch (x) { upShow("done", "The stick was not updated", x.message); }
+  load().catch(() => {});
+};
 
 // ---------- copying ----------
 $("copy").onclick = guard(async () => { closed = false; await api("copy", { ids: chosen().map(g => g.id), covers: $("getCovers").checked }); });
@@ -519,25 +557,26 @@ function covering(c, copied) { // copied: the copy that it follows
 
 // ---------- news from the program ----------
 let chain = Promise.resolve(), last = "";
-let stay = 0;
+let stay = 0, newsNo = 0;
 async function news(m) {
   const was = scan.running; scan = m.scan; looking();
   $("status").textContent = scan.running ? `Looking: ${scan.files.toLocaleString()} files` + (scan.zipsAll ? `, opened ${scan.zips.toLocaleString()} of ${scan.zipsAll.toLocaleString()} zips` : "") : scan.quiet ? "Checking your folders for changes…" : scan.ignored ? `${many(scan.ignored, "file")} skipped` : "";
   $("status").title = "Skipped: .zip files without an .adf and kinds that Amiga Game Manager can't play, such as .lzx, .dms and .ipf";
   if (scan.errors && !scan.running && !scan.quiet) { const b = el("button", `${many(scan.errors.length, "file")} not readable`, "link"); b.onclick = () => say(scan.errors.join("\n")); $("status").append(" ", b); }
   if (m.list !== listNo) {
-    let less = false; listNo = m.list; games = (await api("games")) || []; byId = new Map(); state = await api("state");
+    let less = false; listNo = m.list; games = (await api("games")) || []; byId = new Map(); state = await api("state"); versions();
     for (const g of games) { g.set = new Set(g.marks || []); g.langs ||= ["en"]; g.size = g.disks.reduce((s, d) => s + d.size, 0); g.text = (g.name + " " + g.file + " " + (g.maker || "") + " " + (g.genres || []).join(" ")).toLowerCase(); byId.set(g.id, g); if (!can(g) && picked.delete(g.id)) less = true; }
     if (less) api("select", { ids: [...picked] }).catch(() => {});
     top_(); filters(); apply(true); about(aboutNow ? byId.get(aboutNow.id) : null);
   } else if (was !== scan.running) { top_(); draw(); summary(); }
   if (m.covers.after && !m.copy.running) covering(m.covers, m.copy);
   else if (m.covers.running || last === "covers" && !m.copy.running) { last = "covers"; covering(m.covers); } else { if (m.copy.running) last = "copy"; copying(m.copy); }
+  if (m.news !== newsNo) { newsNo = m.news; await load(); }
   // last, so that it opens on top of the copy window
-  if (m.stay > stay) { stay = m.stay; say(m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
+  if (m.stay > stay) { stay = m.stay; say(m.updating ? "Your stick is still being updated. Wait until that's done. Then you can close this window." : m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
 }
 (async () => {
-  state = await api("state"); $("getCovers").checked = state.getCovers; picked = new Set(state.selected || []); top_(); filters(); apply();
+  state = await api("state"); $("getCovers").checked = state.getCovers; picked = new Set(state.selected || []); top_(); versions(); filters(); apply();
   const e = new EventSource("/events?k=" + KEY);
   e.onmessage = m => { gone = false; chain = chain.then(() => news(JSON.parse(m.data))).catch(x => say(x.message)); };
   e.onerror = () => { gone = true; $("status").textContent = "Amiga Game Manager Companion is no longer running. Start it again."; };

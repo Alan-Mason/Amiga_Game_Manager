@@ -34,10 +34,11 @@ type Drive struct {
 }
 
 type Settings struct {
-	Sources  []string `json:"sources"`
-	Stick    string   `json:"stick"`
-	Selected []string `json:"selected"`
-	NoCovers bool     `json:"noCovers,omitempty"` // copy games without their covers
+	Sources   []string `json:"sources"`
+	Stick     string   `json:"stick"`
+	Selected  []string `json:"selected"`
+	NoCovers  bool     `json:"noCovers,omitempty"`  // copy games without their covers
+	NoUpdates bool     `json:"noUpdates,omitempty"` // don't look for new versions
 }
 
 type App struct {
@@ -57,9 +58,13 @@ type App struct {
 	stopWork atomic.Bool
 	pages    int
 	lastPage time.Time
-	window   bool   // the page is in the program's own window, not in the browser
-	stay     int    // goes up when the window can't close, because games or covers are being copied
-	home     string // settings folder
+	window   bool     // the page is in the program's own window, not in the browser
+	stay     int      // goes up when the window can't close, because games or covers are being copied
+	latest   *Release // the newest release, once it is known
+	checked  bool     // the last look for it worked
+	news     int      // goes up when there is something to tell about versions
+	updating bool     // the program on the stick is being replaced
+	home     string   // settings folder
 	key      string
 	host     string
 }
@@ -171,6 +176,7 @@ func (b bad) Error() string { return b.msg }
 func (a *App) state() map[string]any {
 	a.mu.Lock()
 	set, there, bare, counts, known, pages := a.set, len(a.stick), a.noCover, a.counts, a.index != nil, a.pages // a new scan makes a new map
+	updates := a.updates()
 	a.mu.Unlock()
 	type src struct {
 		Path string `json:"path"`
@@ -192,19 +198,23 @@ func (a *App) state() map[string]any {
 	if ok {
 		free, _ = freeBytes(set.Stick)
 	}
-	on := 0
+	on, has := 0, ""
 	if ok {
+		has = stickVersion(set.Stick)
 		m, _ := readStick(set.Stick, nil)
 		on = len(m)
 	} else {
 		there, bare = 0, 0
 	}
 	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "files": on, "games": there, "noCover": bare,
-		"launcher": ok && hasLauncher(set.Stick)}, "selected": set.Selected, "details": known, "getCovers": !set.NoCovers, "maxGames": maxGames, "pages": pages}
+		"launcher": ok && hasLauncher(set.Stick), "version": has, "old": has != "" && updates["stick"] != "" && newer(updates["stick"].(string), has)}, "updates": updates, "selected": set.Selected, "details": known, "getCovers": !set.NoCovers, "maxGames": maxGames, "pages": pages}
 }
 
+// working: something is being written to the stick. The caller holds the lock.
+func (a *App) working() bool { return a.copy.Running || a.covers.Running || a.updating }
+
 func (a *App) idle() error {
-	if a.copy.Running || a.covers.Running {
+	if a.working() {
 		return bad{"Wait until the work on the stick is done, or stop it first."}
 	}
 	return nil
@@ -321,6 +331,18 @@ func (a *App) api(name string, r *http.Request) (any, error) {
 		return true, nil
 	case "POST copy":
 		return true, a.startCopy(in.IDs, in.Covers)
+	case "POST updates": // on or off
+		a.mu.Lock()
+		a.set.NoUpdates = in.Path != "on"
+		a.latest, a.checked = nil, false
+		a.save()
+		a.mu.Unlock()
+		a.checkUpdates()
+		return true, nil
+	case "POST release":
+		return true, a.openRelease(in.Path)
+	case "POST update":
+		return a.updateStick()
 	case "POST stop":
 		a.stopWork.Store(true)
 		return true, nil
@@ -339,7 +361,7 @@ func (a *App) api(name string, r *http.Request) (any, error) {
 func (a *App) startCopy(ids []string, covers bool) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.copy.Running || a.covers.Running || a.progress.Running {
+	if a.working() || a.progress.Running {
 		return bad{"Wait until the scan or copy is done."}
 	}
 	stick := a.set.Stick
@@ -432,7 +454,7 @@ func (a *App) endQuiet() {
 func (a *App) startCovers() error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.copy.Running || a.covers.Running || a.progress.Running {
+	if a.working() || a.progress.Running {
 		return bad{"Wait until the scan or copy is done."}
 	}
 	stick := a.set.Stick
@@ -522,7 +544,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	last, quiet := "", 0
 	for {
 		a.mu.Lock()
-		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "list": a.list, "stay": a.stay})
+		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "list": a.list, "stay": a.stay, "news": a.news, "updating": a.updating})
 		a.mu.Unlock()
 		quiet++
 		if string(b) != last || quiet > 30 {
@@ -628,6 +650,7 @@ func main() {
 		}
 	}
 	a.progress.Running = true
+	go a.checkUpdates()
 	go func() {
 		a.mu.Lock()
 		a.index = savedIndex(home)
@@ -637,7 +660,7 @@ func main() {
 	go func() { // the program ends a minute after its page in the browser is closed
 		for range time.Tick(5 * time.Second) {
 			a.mu.Lock()
-			if !a.window && a.pages == 0 && !a.copy.Running && !a.covers.Running && time.Since(a.lastPage) > time.Minute {
+			if !a.window && a.pages == 0 && !a.working() && time.Since(a.lastPage) > time.Minute {
 				os.Exit(0)
 			}
 			a.mu.Unlock()
@@ -680,7 +703,7 @@ func (a *App) inBrowser(url string) {
 func (a *App) mayClose() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.copy.Running || a.covers.Running {
+	if a.working() {
 		a.stay++
 		return false
 	}

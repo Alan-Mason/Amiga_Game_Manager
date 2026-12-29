@@ -1,4 +1,4 @@
-AMIGA GAME MANAGER COMPANION 0.13 (test version)
+AMIGA GAME MANAGER COMPANION 0.14 (test version)
 Choose Amiga games from folders on your computer and copy them to the USB stick for Amiga Game Manager on THEA1200.
 
 START IT
@@ -15,7 +15,8 @@ START IT
   The program has its own window. If your system lacks the web view for that, it opens as a page in your browser
   instead, and works the same. Most Linux desktops have it. If yours doesn't, install WebKitGTK, for example
   "sudo apt install libwebkit2gtk-4.1-0" on Ubuntu, Debian and Mint, or "sudo dnf install webkit2gtk4.1" on Fedora.
-  It uses the internet only for covers, "Get game types and pictures", and the pictures of a game you click.
+  It uses the internet only for covers, "Get game types and pictures", the pictures of a game you click,
+  and to ask GitHub for the newest version when it starts. Untick "Look for new versions" on the left to turn that off.
 
 USE IT
   1. Choose stick: pick your USB stick.
@@ -34,7 +35,10 @@ USE IT
 GOOD TO KNOW
   - The list of games is remembered. When you start the program it shows at once, and your folders are checked for
     changes in the meantime.
-  - Your game folders are only read. On the stick, nothing is replaced or deleted.
+  - Your game folders are only read. Copying never replaces or deletes anything on the stick.
+  - When there is a newer Companion or a newer Amiga Game Manager, a line at the top says so. "Update stick" replaces
+    only the program's own files in AGM Data, and READ ME.txt. Your games, covers, saves, favourites and settings stay.
+    A newer Companion you install yourself, with the button "Download".
   - The tabs WHDLoad and ADF show what you can copy. "On your stick" shows what is there already.
     That compares file names and sizes, so a renamed file or another version counts as a different game.
     "Not in your folders": the game is on the stick, but in none of your folders.

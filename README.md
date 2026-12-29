@@ -160,6 +160,10 @@ Thank you to **Dimitri Hilverda**, whose work on [OMEGA Carousel](https://retros
 
 Ideas, bug reports and changes are welcome. Changes come in as pull requests, and Alan-Mason looks at each one before it goes in. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Support the project
+
+Amiga Game Manager is free. If you're enjoying it, you can [buy me a coffee on Ko-fi](https://ko-fi.com/alanmason). Trying it out and reporting problems helps just as much.
+
 ## Licence
 
 Copyright (C) 2026 Alan-Mason. Both programs are free software under the [GNU GPL version 3](LICENSE): you may use, change and share them, but versions you share must stay open source under the same licence. They come with no warranty. The parts made by others keep their own licences.

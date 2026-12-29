@@ -1,0 +1,55 @@
+# Changelog
+
+What changed in each release, the newest first. The files are on the [releases page](https://github.com/Alan-Mason/Amiga_Game_Manager/releases).
+
+Amiga Game Manager, the program on the USB stick, and the Companion, the app for your computer, have their own version numbers.
+
+## [0.26](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26) · 29 December 2026
+
+Amiga Game Manager 0.26, Companion 0.13 (not changed)
+
+### Fixed
+
+- The THEA1200 froze with a black screen when you started the seventh game in a row ([#23](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/23)).
+
+### Changed
+
+- `AGM Data/log.txt` is also saved before each game, and shows how much memory is free.
+- The log of the time before is kept as `AGM Data/log before.txt`.
+
+## [0.25.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.25.1) · 28 December 2026
+
+Amiga Game Manager 0.25 (not changed), Companion 0.13
+
+### Added
+
+- The Companion has a version for Linux.
+- The Companion has its own window instead of a page in your browser ([#15](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/15)). On a Mac it also has a Dock icon and a menu.
+
+### Changed
+
+- When copying fails, the Companion says whether your game folder or the USB stick was the problem.
+
+## [0.25](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.25) · 28 December 2026
+
+Amiga Game Manager 0.25, Companion 0.12 (not changed)
+
+### Added
+
+- Three new themes: blue, grey and demo, with square boxes and a pixel font from the Amiga scene.
+- A list to choose one of the eight themes from, with F5 or from the menu.
+- Install steps for a Mac, and help for when the THEA1200 doesn't see your stick.
+
+### Changed
+
+- The log is also saved on the stick while the program starts, which helps when the screen stays black.
+
+### Fixed
+
+- Windows asked to scan and fix a FAT32 stick after it had been used in the THEA1200. The stick is now closed while nothing is being saved, so this shouldn't happen any more if you switch off at the list of games.
+
+## [0.24](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.24) · 28 December 2026
+
+Amiga Game Manager 0.24, Companion 0.12
+
+- The first public version. The [README](README.md#features) lists what the program does.

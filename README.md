@@ -21,7 +21,7 @@ There are two programs here:
 | Optional | **[Companion for Mac (.dmg)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg)** | The same for a Mac. [Mac testers wanted](tools/stick-manager/README.md#mac-testers-wanted) |
 | Optional | **[Companion for Linux (.tar.gz)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Linux.tar.gz)** | The same for a 64-bit PC or ARM computer with Linux. [How to install it](tools/stick-manager/README.md#install-it) |
 
-Then follow the **[first installation guide](INSTALL.md)**. The links always give you the newest version. What's new is on the [releases page](https://github.com/Alan-Mason/Amiga_Game_Manager/releases), and you can [report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues) too.
+Then follow the **[first installation guide](INSTALL.md)**. The links always give you the newest version. What's new is in the [changelog](CHANGELOG.md), and you can [report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues) too.
 
 > **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested. Not confirmed on a THEA1200 yet: changing disks with R.
 

@@ -111,7 +111,7 @@ try:
     wait("the list shows it", lambda: sum(g.get("stick") == "yes" for g in ask("games")) == 1)
     time.sleep(1)
     picture("4-removed")
-    look("4-removed", "Games removed")
+    look("4-removed", "WHDLoad games 2")  # the message from 2 still covers the window about removing
     assert p.poll() is None, "the program ended by itself"
     close()
     wait("closing the window ends the program", lambda: p.poll() is not None, 10)

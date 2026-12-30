@@ -89,7 +89,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(
 .row.there{cursor:default}
 .row div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row b{font-size:16px;font-weight:600}
-.row small{display:block;color:var(--dim);font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
+.row small{display:block;color:var(--dim);font-size:13.5px;overflow:hidden;text-overflow:ellipsis}.row small.bad{color:var(--bad)}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .kind{display:inline-block;border-radius:5px;font-size:13px;font-weight:600;padding:2px 8px}
 .kind.whd{color:var(--accent);background:var(--bluebg)}.kind.adf{color:var(--orange);background:var(--orangebg)}
@@ -213,7 +213,7 @@ document.querySelector("link").href = document.querySelector("#logo img").src = 
 let state = { sources: [], stick: {}, selected: [] }, games = [], shown = [], picked = new Set(), byId = new Map(), scan = {}, listNo = -1, lastClick = -1, gone = false;
 const LANGS = { en: "English", de: "German", fr: "French", it: "Italian", es: "Spanish", pl: "Polish", nl: "Dutch", da: "Danish", sv: "Swedish", fi: "Finnish", no: "Norwegian", cs: "Czech", el: "Greek", hu: "Hungarian", pt: "Portuguese", tr: "Turkish", hr: "Croatian", ru: "Russian", multi: "Several languages" };
 const ONLY = [["aga", "AGA (A1200, A4000)"], ["plain", "Older Amigas (OCS, ECS)"], ["cd32", "CD32"], ["cdtv", "CDTV"], ["ntsc", "NTSC"]];
-const HIDE = [["ntsc", "NTSC versions", "Made for American TVs: may run faster or be cut off"], ["missing", "Games with missing disks", ""], ["bad", "Bad or virus copies", ""], ["demo", "Demos and previews", ""], ["extra", "Data and save disks", "Not a game of their own"],
+const HIDE = [["ntsc", "NTSC versions", "Made for American TVs: may run faster or be cut off"], ["missing", "Games with missing disks", ""], ["installer", "Installers without a game", "WHDLoad files that only install a game from its original disks"], ["bad", "Bad or virus copies", ""], ["demo", "Demos and previews", ""], ["extra", "Data and save disks", "Not a game of their own"],
   ["alt", "Alternative copies", "Another copy of the same version"], ["trained", "With trainer", "Cheats such as endless lives were added"], ["hacked", "Changed copies", "Someone changed the disk"], ["fixed", "Fixed copies", "Mended to run on more Amigas"], ["cracked", "Cracked copies", "Copy protection was removed. Most ADF collections are cracked."]];
 const WORDS = { aga: "AGA", cd32: "CD32", cdtv: "CDTV", ntsc: "NTSC", demo: "demo", cracked: "cracked", trained: "trainer", fixed: "fixed", hacked: "changed", alt: "alternative", extra: "data or save disk", bad: "bad or virus", verified: "verified" };
 let sort = "name", tab = "whd";
@@ -230,11 +230,13 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const size = n => n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.ceil(n / 1e3) + " KB";
 const many = (n, w) => n.toLocaleString() + " " + w + (n === 1 ? "" : "s");
 
+const INSTALLER = "This file only installs the game from its original disks. The game itself isn't in it, so it won't start.";
 const can = g => g.source >= 0 && g.stick !== "yes"; // what is on the stick already can't be chosen
 
 // ---------- filters ----------
 function has(g, m) {
   if (m === "missing") return !!g.missing;
+  if (m === "installer") return !!g.installer;
   if (m === "plain") return !g.set.has("aga") && !g.set.has("cd32") && !g.set.has("cdtv");
   return g.set.has(m);
 }
@@ -242,6 +244,7 @@ function score(g) { // which version of a game to show first
   let s = g.stick === "yes" ? 5000 : 0; // with one version on the stick, no other needs copying
   if (g.type === "whd") s += 1000;
   if (g.missing) s -= 600;
+  if (g.installer) s -= 6000; // no game at all
   if (g.set.has("extra")) s -= 550;
   if (g.set.has("bad")) s -= 500;
   if (g.set.has("demo")) s -= 400;
@@ -339,11 +342,11 @@ function row(g, i) {
   const kind = el("div"); kind.append(el("span", g.type === "whd" ? "WHDLoad" : "ADF", "kind " + g.type));
   const about = [...(g.genres || []).slice(0, 2), ...(g.marks || []).map(m => WORDS[m])]; if (g.kick) about.push("Kickstart " + g.kick);
   if (g.langs.length > 1 || g.langs[0] !== "en") about.push(g.langs.map(x => LANGS[x] || x).join(", ")); if (g.version) about.push("version " + g.version); if (g.maker) about.splice(Math.min(2, (g.genres || []).length), 0, g.maker);
-  const name = el("div"); name.append(el("b", g.name), el("small", $("names").checked ? g.file : about.join(" · ") || "\u00a0"));
+  const name = el("div"); name.append(el("b", g.name), g.installer ? el("small", "Only the installer, the game isn't in it", "bad") : el("small", $("names").checked ? g.file : about.join(" · ") || "\u00a0"));
   const st = g.missing ? [(g.missing.length > 1 ? "Disks " : "Disk ") + g.missing.join(", ") + " missing", "bad"] : g.stick === "yes" ? [g.source < 0 ? "Not in your folders" : "✓ Also in folders", "ok"] : g.stick === "part" ? ["Some disks", "dim"] : g.stick === "other" ? ["Different file", "bad"] : ["", ""];
   const cell = { name, kind, year: el("div", g.year || "", "num dim"), disks: el("div", g.type === "whd" ? "" : g.count, "num dim"), size: el("div", size(g.size), "num dim") };
   const t = el("div", undefined, "tick"); t.append(c); r.append(...(tab === "stick" ? [] : [t]), ...COLS[tab].map(k => cell[k]), el("div", st[0], st[1]));
-  r.title = g.file + "\n" + g.disks.map(d => d.path).join("\n") + (g.also ? "\nThe same in: " + g.also.join(", ") : "") + (g.maker ? "\n" + g.maker : "") + (g.stick === "other" ? "\nA different file with this name is on the stick. It will not be replaced." : "");
+  r.title = g.file + "\n" + g.disks.map(d => d.path).join("\n") + (g.also ? "\nThe same in: " + g.also.join(", ") : "") + (g.maker ? "\n" + g.maker : "") + (g.installer ? "\n" + INSTALLER : "") + (g.stick === "other" ? "\nA different file with this name is on the stick. It will not be replaced." : "");
   return r;
 }
 function draw() {
@@ -369,7 +372,7 @@ function changed() { clearTimeout(saveLater); saveLater = setTimeout(() => api("
 function pick(i, range) {
   const g = shown[i]; if (!g || !can(g)) return; const on = !picked.has(g.id);
   const [a, b] = range && lastClick >= 0 ? [Math.min(i, lastClick), Math.max(i, lastClick)] : [i, i];
-  for (let k = a; k <= b; k++) if (can(shown[k])) on ? picked.add(shown[k].id) : picked.delete(shown[k].id);
+  for (let k = a; k <= b; k++) if (can(shown[k]) && (k === i || !shown[k].installer)) on ? picked.add(shown[k].id) : picked.delete(shown[k].id);
   lastClick = focus = i; changed();
 }
 $("rows").onclick = e => { const r = e.target.closest(".row"); if (!r) return; const i = +r.dataset.i; if (e.target.closest(".tick") || e.shiftKey) pick(i, e.shiftKey); else { focus = i; draw(); } about(shown[i]); };
@@ -381,14 +384,14 @@ $("list").onkeydown = e => {
   if (y < L.scrollTop) L.scrollTop = y; else if (y + ROW > L.scrollTop + L.clientHeight) L.scrollTop = y + ROW - L.clientHeight;
   draw(); about(shown[focus]);
 };
-$("all").onchange = () => { for (const g of shown) if (can(g)) $("all").checked ? picked.add(g.id) : picked.delete(g.id); changed(); };
+$("all").onchange = () => { for (const g of shown) if (can(g)) $("all").checked && !g.installer ? picked.add(g.id) : picked.delete(g.id); changed(); };
 $("none").onclick = () => { picked.clear(); changed(); };
 const initial = g => { const c = g.name.normalize("NFD").replace(/^[^A-Za-z0-9]+/, "")[0]; return /[A-Za-z]/.test(c || "") ? c.toUpperCase() : "#"; };
 $("az").replaceChildren(...["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(c => { const b = el("button", c); b.onclick = () => { let i = shown.findIndex(g => initial(g) === c); if (i < 0) i = shown.findIndex(g => c !== "#" && initial(g) > c); if (i >= 0) { $("list").scrollTop = i * ROW; focus = i; } }; return b; }));
 
 function chosen() { return [...picked].map(i => byId.get(i)).filter(Boolean); }
 function summary() {
-  const n = shown.reduce((s, g) => s + picked.has(g.id), 0); const free = tab === "stick" ? 0 : shown.length;
+  const whole = shown.filter(g => !g.installer), n = whole.reduce((s, g) => s + picked.has(g.id), 0), free = tab === "stick" ? 0 : whole.length; // "Tick all" leaves installers out
   $("all").checked = n > 0 && n === free; $("all").indeterminate = n > 0 && n < free; $("all").disabled = !free;
   $("all").hidden = tab === "stick"; $("count").textContent = tab === "stick" ? `${many(shown.length, "game")} on your stick` : `Tick all ${many(free, "game")} in this list`; $("more_").textContent = "";
   const l = chosen(), files = new Map(); for (const g of l) { for (const d of g.disks) files.set(d.path, d.size); }
@@ -413,7 +416,7 @@ function about(g) {
   const say_ = !can(g) ? el("div", "✓ On your stick", "ok") : b; b.onclick = () => { picked.has(g.id) ? picked.delete(g.id) : picked.add(g.id); changed(); }; if (can(g)) b.setAttribute("aria-pressed", picked.has(g.id));
   let more = $("more-info"); if (!same || !more) { more = el("div"); more.id = "more-info"; }
   const file = el("div", undefined, "file"); for (const d of g.disks) file.append(el("div", d.path));
-  top.append(el("h2", g.name), say_); $("info").replaceChildren(top, more, file);
+  top.append(el("h2", g.name), say_); $("info").replaceChildren(top, ...(g.installer ? [el("p", INSTALLER, "bad")] : []), more, file);
   if (same) return;
   aboutNow = { id: g.id, details: state.details }; $("info").scrollTop = 0;
   if (!state.details) { const get = el("button", "Get game types and pictures"); get.onclick = getDetails; more.append(el("p", "Pictures and descriptions come from the LaunchBox games database, one download of about 110 MB.", "dim"), get); return; }
@@ -560,7 +563,7 @@ let chain = Promise.resolve(), last = "";
 let stay = 0, newsNo = 0;
 async function news(m) {
   const was = scan.running; scan = m.scan; looking();
-  $("status").textContent = scan.running ? `Looking: ${scan.files.toLocaleString()} files` + (scan.zipsAll ? `, opened ${scan.zips.toLocaleString()} of ${scan.zipsAll.toLocaleString()} zips` : "") : scan.quiet ? "Checking your folders for changes…" : scan.ignored ? `${many(scan.ignored, "file")} skipped` : "";
+  $("status").textContent = scan.running ? `Looking: ${scan.files.toLocaleString()} files` + (scan.zipsAll ? `, opened ${scan.zips.toLocaleString()} of ${scan.zipsAll.toLocaleString()}` : "") : scan.quiet ? "Checking your folders for changes…" : scan.ignored ? `${many(scan.ignored, "file")} skipped` : "";
   $("status").title = "Skipped: .zip files without an .adf and kinds that Amiga Game Manager can't play, such as .lzx, .dms and .ipf";
   if (scan.errors && !scan.running && !scan.quiet) { const b = el("button", `${many(scan.errors.length, "file")} not readable`, "link"); b.onclick = () => say(scan.errors.join("\n")); $("status").append(" ", b); }
   if (m.list !== listNo) {

@@ -12,6 +12,10 @@ GAMES ON SEVERAL DISKS
   Each press goes one disk on, and after the last comes disk 1. Don't press HOME for this: that leaves the game.
   WHDLoad versions of games never ask for disks.
 
+"THIS FILE IS ONLY THE INSTALLER"
+  The WHDLoad files on whdload.de install a game from its original disks. The game itself isn't in them, so they can't
+  start. You need a file with the installed game in it. If the message is wrong, press A or Enter again to start it anyway.
+
 START IT
   Put only this stick in the THEA1200, open Media Access and pick "Amiga Game Manager".
   Or use Options > Switch to Workbench mode. To start it at power-on, set Options > Device options > Boot mode to Workbench mode.

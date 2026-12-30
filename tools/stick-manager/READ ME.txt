@@ -43,6 +43,8 @@ GOOD TO KNOW
     That compares file names and sizes, so a renamed file or another version counts as a different game.
     "Not in your folders": the game is on the stick, but in none of your folders.
   - Finds .lha, .adf, and .zip with the .adf inside: what Amiga Game Manager can play.
+  - "Only the installer, the game isn't in it": a WHDLoad file that installs a game from its original disks, such as the
+    ones on whdload.de. It can't start on the THEA1200, so "Tick all" leaves it out.
   - The filters go by the file names, such as "Game_v1.0_AGA_NTSC.lha" or "Game (1992)(Maker)(AGA)(De)[cr].zip".
     A game whose name says nothing about its language counts as English.
   - "Show only" with two ticks shows games with either. NTSC narrows that down further.

@@ -41,8 +41,9 @@ type Game struct {
 	Disks   []Disk   `json:"disks"`
 	Count   int      `json:"count"` // floppies; more than len(Disks) if they share one .zip
 	Missing []int    `json:"missing,omitempty"`
-	Also    []string `json:"also,omitempty"`  // folders with an exact copy
-	Stick   string   `json:"stick,omitempty"` // yes, part, or other: a different file of that name is there
+	Also    []string `json:"also,omitempty"`      // folders with an exact copy
+	Stick   string   `json:"stick,omitempty"`     // yes, part, or other: a different file of that name is there
+	Empty   bool     `json:"installer,omitempty"` // a WHDLoad file with only the installer: the game isn't in it
 	Tags
 
 	Sub    string   `json:"sub,omitempty"`    // folder below ADF: "AGA" if only the source folder says so, because the launcher needs to see it
@@ -64,11 +65,13 @@ type found struct {
 	mod        int64
 	floppies   int // in a .zip
 	bad        bool
+	empty      bool // an .lha with only an installer
 }
 
 type zipInfo struct {
 	Size, Mod int64
 	Floppies  int
+	Empty     bool `json:",omitempty"`
 }
 
 type Progress struct {
@@ -167,7 +170,7 @@ func scanSources(sources []string, cache map[string]zipInfo, names map[string]st
 				return nil
 			}
 			f := &found{path: p, name: n, size: info.Size(), mod: info.ModTime().UnixNano()}
-			if z {
+			if z || lha && names[strings.ToLower(n[:len(n)-4])] == "" { // everything in the package's list has its game
 				zips = append(zips, f)
 			}
 			dir := filepath.Dir(p)
@@ -198,7 +201,12 @@ func scanSources(sources []string, cache map[string]zipInfo, names map[string]st
 				c, ok := cache[f.path]
 				lock.Unlock()
 				if ok && c.Size == f.size && c.Mod == f.mod {
-					f.floppies = c.Floppies
+					f.floppies, f.empty = c.Floppies, c.Empty
+				} else if ending(f.name, ".lha") {
+					f.empty = onlyInstaller(f.path)
+					lock.Lock()
+					cache[f.path] = zipInfo{f.size, f.mod, 0, f.empty}
+					lock.Unlock()
 				} else if f.size > maxZip {
 					f.floppies = 0
 				} else if n, err := countFloppies(f.path); err != nil {
@@ -207,10 +215,10 @@ func scanSources(sources []string, cache map[string]zipInfo, names map[string]st
 				} else {
 					f.floppies = n
 					lock.Lock()
-					cache[f.path] = zipInfo{f.size, f.mod, n}
+					cache[f.path] = zipInfo{f.size, f.mod, n, false}
 					lock.Unlock()
 				}
-				if f.floppies == 0 && !f.bad {
+				if f.floppies == 0 && !f.bad && !ending(f.name, ".lha") {
 					tell(func(s *Progress) { s.Ignored++ })
 				}
 				if n := done.Add(1); n%16 == 0 || n == int64(len(zips)) {
@@ -256,7 +264,7 @@ func groupFolder(files []*found, rel string, names map[string]string) []*Game {
 	for _, f := range files {
 		stem := f.name[:len(f.name)-4]
 		if ending(f.name, ".lha") {
-			g := &Game{Type: "whd", File: stem, Name: names[strings.ToLower(stem)], Tags: whdTags(stem), Disks: []Disk{{0, f.path, f.size}}}
+			g := &Game{Type: "whd", File: stem, Name: names[strings.ToLower(stem)], Tags: whdTags(stem), Disks: []Disk{{0, f.path, f.size}}, Empty: f.empty}
 			if g.Name == "" {
 				g.Name = pretty(stem)
 			}
@@ -399,7 +407,7 @@ func diskKey(d Disk) string {
 }
 
 // onlyOnStick: the games on the stick that are in none of the source folders
-func onlyOnStick(games, stick []*Game) (l []*Game) {
+func onlyOnStick(games, stick []*Game, names map[string]string) (l []*Game) {
 	have := map[string]bool{}
 	for _, g := range games {
 		for _, d := range g.Disks {
@@ -409,6 +417,9 @@ func onlyOnStick(games, stick []*Game) (l []*Game) {
 	for _, g := range stick {
 		if have[diskKey(g.Disks[0])] {
 			continue
+		}
+		if g.Type == "whd" && names[strings.ToLower(g.File)] == "" {
+			g.Empty = onlyInstaller(g.Disks[0].Path)
 		}
 		if d := g.Disks[0].Path; len(g.Disks) == 1 && ending(d, ".zip") {
 			if n, err := countFloppies(d); err == nil && n > 1 {

@@ -4,6 +4,13 @@ What changed in each release, the newest first. The files are on the [releases p
 
 Amiga Game Manager, the program on the USB stick, and the Companion, the app for your computer, have their own version numbers.
 
+## Not released yet
+
+### Added
+
+- A clear message when a WHDLoad file is only an installer and the game itself isn't in it, such as the packages on whdload.de ([#28](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/28)). You can still start it by pressing again.
+- The Companion marks these files, leaves them out of **Tick all**, and can hide them.
+
 ## [0.26.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26.1) · 29 December 2026
 
 Amiga Game Manager 0.26 (not changed), Companion 0.14

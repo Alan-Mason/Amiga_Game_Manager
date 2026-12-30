@@ -1023,12 +1023,21 @@ static void draw_types(void) {
 /* The search: letters to choose with the gamepad, or just type. The games that fit show at once on the right. */
 enum { SCOLS = 6, SROWS = 6, SWIDE = 4, S_SPACE = 0, S_DELETE, S_CLEAR, S_SHOW };      /* under the letters is a row of wide keys */
 static int scol, srow, typed;                                /* typed: the last key came from the keyboard, so no letter is marked and Enter shows the games */
-static void ask_changed(void) { ask[asklen] = 0; msg_until = 0; look_for(ask); }
+static int inlist, lat;                                      /* inlist: choosing in the list of games that fit; lat: which one */
+static void ask_changed(void) { ask[asklen] = 0; inlist = lat = 0; msg_until = 0; look_for(ask); }
 static void ask_add(int c) { if (asklen < ASK - 1 && (c != ' ' || (asklen && ask[asklen - 1] != ' '))) { ask[asklen++] = c; ask_changed(); } }
 static void ask_delete(void) { if (asklen) { asklen--; ask_changed(); } }
 static void open_search(void) { page = 5; scol = srow = typed = 0; strcpy(ask, query); asklen = strlen(ask); ask_changed(); }
 static void search_move(int act) {
-    int n = srow == SROWS ? SWIDE : SCOLS, was = srow; if (typed) { typed = 0; return; }        /* the first press only brings the mark back */
+    int n = srow == SROWS ? SWIDE : SCOLS, was = srow;
+    if (inlist) {                                            /* left goes back to the letters */
+        if (act == 'l') inlist = 0;
+        if (act == 'U' && lat) lat--;
+        if (act == 'D' && lat < nfound - 1) lat++;
+        return;
+    }
+    if (nfound && (typed ? act == 'r' || act == 'D' : act == 'r' && scol == n - 1)) { inlist = 1; typed = 0; return; }
+    if (typed) { typed = 0; return; }                        /* the first press only brings the mark back */
     if (act == 'l') scol = (scol + n - 1) % n;
     if (act == 'r') scol = (scol + 1) % n;
     if (act == 'U') srow = (srow + SROWS) % (SROWS + 1);
@@ -1048,7 +1057,7 @@ static void draw_search(void) {
     box(px, W, x, 88, r + rw - x, 56, 10, 0xff232c42); text(px, W, H, 1, 30, x + 18, look ? 96 : 95, 0xffffffff, ask);
     { int c = x + 20 + textw(1, 30, ask); for (int j = 98; j < 134; j++) for (int i = 0; i < 3; i++) px[j * W + c + i] = PICK; }
     for (int row = 0; row <= SROWS; row++) for (int c = 0; c < (row == SROWS ? SWIDE : SCOLS); c++) {
-        int w = row == SROWS ? 132 : 88, X = x + c * w, Y = y + row * 62 + (row == SROWS ? 10 : 0), on = !typed && row == srow && c == scol; char one[2] = { "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[row < SROWS ? row * SCOLS + c : 0], 0 };
+        int w = row == SROWS ? 132 : 88, X = x + c * w, Y = y + row * 62 + (row == SROWS ? 10 : 0), on = !typed && !inlist && row == srow && c == scol; char one[2] = { "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[row < SROWS ? row * SCOLS + c : 0], 0 };
         const char *k = row == SROWS ? wide[c] : one; int z = row == SROWS ? 23 : 28;
         box(px, W, X, Y, w - 6, 56, 10, on ? PICK : 0xff232c42); text(px, W, H, 1, z, X + (w - 6 - textw(1, z, k)) / 2, Y + (look ? (56 - px_size(z)) / 2 - 2 : (56 - z * 4 / 3) / 2), 0xffffffff, k);
     }
@@ -1058,12 +1067,20 @@ static void draw_search(void) {
     } else {
         if (nfound) snprintf(t, sizeof t, "%d game%s", nfound, nfound == 1 ? "" : "s"); else strcpy(t, "No games with this name");
         text(px, W, H, 1, 24, r, y, 0xffffc04d, t);
-        int rows = 11; for (int i = 0; i < nfound && i < rows; i++) {
-            const Game *g = found[i]; int Y = y + 40 + i * 37; const char *k = g->type == ADF ? "ADF" : "WHDLoad"; int pw = textw(1, 15, k) + 20;
-            if (i == rows - 1 && nfound > rows) { snprintf(t, sizeof t, "and %d more", nfound - i); text(px, W, H, 0, 20, r, Y + 2, 0xffa9b5cb, t); break; }
-            text(px, W, H, 0, 23, r, Y, 0xffe4e9f4, fit(0, 23, g->name, rw - 130));
-            box(px, W, r + rw - pw, Y + 4, pw, 23, 11, g->type == ADF ? 0xffc2410c : 0xff0055aa); text(px, W, H, 1, 15, r + rw - pw + 10, Y + 6, 0xffffffff, k);
+        if (nfound && !inlist) { const char *how = typed ? "Down: choose one" : "Go right to choose one"; text(px, W, H, 0, 20, r + rw - textw(0, 20, how), y + 3, 0xffa9b5cb, how); }
+        enum { ROWS = 11 }; int first = inlist ? lat - ROWS / 2 : 0; if (first > nfound - ROWS) first = nfound - ROWS; if (first < 0) first = 0;
+        for (int i = first; i < nfound && i < first + ROWS; i++) {
+            const Game *g = found[i]; int Y = y + 40 + (i - first) * 37, here_ = inlist && i == lat; uint32_t c = g->type == ADF ? 0xffc2410c : 0xff0055aa; const char *k = g->type == ADF ? "ADF" : "WHDLoad"; int pw = textw(1, 15, k) + 20;
+            if (i == first + ROWS - 1 && nfound > i + 1) { snprintf(t, sizeof t, "and %d more", nfound - i); text(px, W, H, 0, 20, r, Y + 2, 0xffa9b5cb, t); break; }
+            if (here_) box(px, W, r - 12, Y - 2, rw + 24, 36, 10, PICK);
+            text(px, W, H, here_, 23, r, Y, here_ ? 0xffffffff : 0xffe4e9f4, fit(here_, 23, g->name, rw - 130));
+            box(px, W, r + rw - pw, Y + 4, pw, 23, 11, here_ ? 0xffffffff : c); text(px, W, H, 1, 15, r + rw - pw + 10, Y + 6, here_ ? c : 0xffffffff, k);
         }
+    }
+    if (inlist) {
+        static const Hint list[] = { { 0, "Up / Down", "Choose" }, { "A", "Enter", "Play" }, { "Hold A", "Hold Enter", "Settings" }, { "X", "F2", "Show the games" }, { "B", "Esc", "Back to the letters" } };
+        if (msg_until > SDL_GetTicks()) centred(0, 24, 672, 0xffffd166, msg); else hints(674, list, 5);
+        return;
     }
     Hint h[5]; int n = 0; if (!typed) { h[n++] = (Hint){ 0, "Arrows", "Choose" }; h[n++] = (Hint){ "A", "Enter", "Press this key" }; }
     h[n++] = (Hint){ "Y", "Backspace", "Delete" }; h[n++] = typed ? (Hint){ "X", "Enter", "Show the games" } : (Hint){ "X", "F2", "Show the games" }; h[n++] = (Hint){ "B", "Esc", *query ? "Stop searching" : "Back" };
@@ -1833,7 +1850,7 @@ int main(int argc, char **argv) {
             { int down = e.type == SDL_CONTROLLERBUTTONDOWN ? e.cbutton.button == SDL_CONTROLLER_BUTTON_A : e.type == SDL_JOYBUTTONDOWN ? !SDL_GameControllerFromInstanceID(e.jbutton.which) : e.type == SDL_KEYDOWN && (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER || e.key.keysym.sym == SDLK_SPACE);
               int up = e.type == SDL_CONTROLLERBUTTONUP ? e.cbutton.button == SDL_CONTROLLER_BUTTON_A : e.type == SDL_JOYBUTTONUP ? !SDL_GameControllerFromInstanceID(e.jbutton.which) : e.type == SDL_KEYUP && (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER || e.key.keysym.sym == SDLK_SPACE);
               if (down && e.type == SDL_KEYDOWN && e.key.repeat) continue;
-              if (down && !page && !panel && ngames) { pressed = SDL_GetTicks() | 1; held = 0; continue; }
+              if (down && ((!page && !panel && ngames) || (page == 5 && inlist && !(e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE)))) { pressed = SDL_GetTicks() | 1; held = 0; continue; }
               if (up && pressed) { pressed = 0; act = 'p'; continue; } }
             if (e.type == SDL_KEYDOWN) {
                 int k = e.key.keysym.sym, digit = k >= SDLK_KP_1 && k <= SDLK_KP_9 ? '1' + k - SDLK_KP_1 : k == SDLK_KP_0 ? '0' : k >= '0' && k <= '9' ? k : 0;
@@ -1897,14 +1914,18 @@ int main(int argc, char **argv) {
             else if (act == 'c' || act == 'q' || act == 'h') { page = act == 'h' ? 0 : inmenu; set_theme(theme_was); }
             if (act != 'h') act = ' ';
         } else if (page == 5 && act && act != 'h') {         /* the search */
-            int go = act == 't' || act == '/' || (act == 'p' && (typed || search_press()));
-            if (act == 'f') ask_delete();
+            int go = act == 't' || act == '/' || (act == 'p' && !inlist && (typed || search_press())), then = ' ';
+            if (inlist && (go || act == 'p' || act == 'o')) {        /* the games of this search, with this one chosen. A plays it, holding A opens its settings */
+                page = 0; strcpy(query, ask); kind = ANY; sel = set_filter(ALL, found[lat]); if (!go) then = act;
+            } else if (inlist && (act == 'c' || act == 'q')) inlist = 0;
+            else if (act == 'f') { if (!inlist) ask_delete(); }
             else if (act == 'c' || act == 'q' || (go && !asklen)) { page = 0; if (*query) { *query = 0; sel = set_filter(filter, cur); } }
             else if (go && !nfound) tell("No game has this in its name. Delete a letter or try another word");
             else if (go) { page = 0; strcpy(query, ask); kind = ANY; sel = set_filter(ALL, 0); }
             else search_move(act);
             if (!page) { msg_until = 0; pos = sel; top = first_tile(sel); rest = 0; }
-            act = ' ';
+            if (then == 'o') open_settings(5);               /* Back returns to the search */
+            act = then == 'p' ? 'p' : ' ';
         } else if (page == 6 && act && act != 'h') {         /* the settings of the game */
             if (act == 'c' || act == 'q' || !cur) { page = inmenu; msg_until = 0; }
             else if (act == 'U' || act == 'D') { msg_until = 0; do setat = (setat + (act == 'U' ? S_ALL - 1 : 1)) % S_ALL; while (!set_shows(setat, cur)); }

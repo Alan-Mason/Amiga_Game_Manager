@@ -111,12 +111,25 @@ SPEED
   Games that the WHDLoad package lists with a speed of their own keep it.
 
 SETTINGS FOR EACH GAME
-  Hold A or Enter on a game for a second and let go. A short press still plays it. Up and Down choose a line, Left and Right change it.
-    Speed           fast or normal, see above
-    Amiga model     ADF games only: which Amiga and Kickstart
-    TV standard     50 Hz as in Europe, or 60 Hz as in America. Some games choose their own and don't follow this.
-    Picture         Automatic cuts off empty edges. Whole picture shows everything, if part of a game is missing.
-    Back to normal  takes back all of these
+  Hold A or Enter on a game for a second, or press F3. A short press on A or Enter still plays it.
+  L and R, or Tab, change the page. Up and Down choose a line, Left and Right change it. Y or F1, pressed twice, takes back every change.
+    GAME
+      Speed                 fast or normal, see above
+      Amiga model           ADF games only: which Amiga and Kickstart
+      Exact timing          for demos and games that flicker or go wrong. It needs much more power, so a game can get too slow.
+      Faster graphics chip  can make a slow game quicker, or spoil its picture
+    CONTROLS
+      Gamepad type          joystick, or the CD32's gamepad for games that use all its buttons
+      Autofire              fires again and again, while you hold fire or all the time
+      Second port           mouse, or a second gamepad for two players
+      B, X, Y, L, R         give a button a key, such as Space, or Up to jump with it
+    SCREEN
+      TV standard           50 Hz as in Europe, or 60 Hz as in America. Some games choose their own and don't follow this.
+      Picture               without empty edges, or the whole picture if part of a game is missing
+      Shape                 original, or stretched to fill the TV
+      Pixels                smooth or sharp
+      Scanlines             dark lines across the picture, like on an old TV
+  "Automatic" leaves it to the launcher and the emulator. A yellow dot shows a page with changes.
   The changes count from the next time you start the game, not for a paused or saved one.
   Each game that you change gets a text file in AGM Data/Game settings, with the same name as the game file.
   If you know the emulator (Amiberry), you can add its settings to that file on a PC, one on each line, such as:   ntsc=true

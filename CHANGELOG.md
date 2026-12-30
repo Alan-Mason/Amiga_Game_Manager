@@ -14,7 +14,7 @@ Amiga Game Manager 0.27, Companion 0.15
 
 ### Added
 
-- Settings for each game: hold A or Enter on a game ([#6](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/6)). Speed, Amiga model, 50 or 60 Hz and the picture, each kept in a small text file for the game in `AGM Data/Game settings`. Other settings of the emulator can be added to that file on a PC. A short press on A still plays the game, and it now starts when you let go.
+- Settings for each game: hold A or Enter on a game ([#6](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/6)). Three pages, for the game, the controls and the screen: speed, Amiga model, exact timing, a faster graphics chip, gamepad type, autofire, second gamepad or mouse, keys on the gamepad's buttons, 50 or 60 Hz, whole picture, shape, sharp pixels and scanlines. They are kept in a small text file for each game in `AGM Data/Game settings`. Other settings of the emulator can be added to that file on a PC. A short press on A still plays the game, and it now starts when you let go.
 - Search for a game by name: press X or F2 ([#8](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/8)). Type on a keyboard, or choose letters on the screen with a gamepad. You can start a game right from the list of results.
 - A clear message instead of a DOS error when a WHDLoad file is only an installer and the game itself isn't in it, such as the packages on whdload.de ([#28](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/28)). Such a file no longer starts.
 - The Companion marks these files, leaves them out of **Tick all**, and can hide them.

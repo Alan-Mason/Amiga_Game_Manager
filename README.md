@@ -34,7 +34,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 - Plays floppy games from `.adf` files, or `.zip` files with the `.adf` inside.
 - Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with HOME + R.
 - Picks the Amiga and Kickstart for each floppy game: A500, A500 Plus or A1200. You can choose another one.
-- Settings for each game: speed, Amiga model, TV standard and picture. Fast mode also makes the floppy drives quicker and silent.
+- Settings for each game: speed, Amiga model, autofire, buttons, 50 or 60 Hz, scanlines and more. Fast mode also makes the floppy drives quicker and silent.
 - Never changes your `.adf` files. If a game saves on its disk, the saved copy is kept separately.
 - Can use a newer WHDLoad than the one in Retro Games' package.
 
@@ -76,7 +76,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![Searching for TU, with the letters on the screen and the four games that fit](docs/search.jpg)
 
-**Settings for one game:** hold A or Enter on it. Speed, Amiga model, 50 or 60 Hz, and the whole picture or without its empty edges.
+**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model and more), the controls (autofire, gamepad type, keys on buttons) and the screen (50 or 60 Hz, shape, pixels, scanlines).
 
 **Layout, type of game and theme:** press MENU or Esc.
 

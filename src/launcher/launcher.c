@@ -2009,6 +2009,10 @@ int main(int argc, char **argv) {
         if (act == 'v' && page) act = 'D';
         if (!page && !panel) { if (act == 'c') { act = 'v'; held = 0; } if (view == ROW) act = act == 'U' ? 'u' : act == 'D' ? 'd' : act; if (view == LIST) act = act == 'l' ? 'u' : act == 'r' ? 'd' : act; if (cur) { rest = act || held ? 0 : rest + 1; } }
         #define AGAIN(what) (sure == (what) && now - sureat < 6000 ? (sure = 0, 1) : (sure = (what), sureat = now, 0))
+        /* why a game doesn't start at this press. 0: it can. The second press only counts for the game that was asked about */
+        static const Game *asked;
+        #define NOT_YET(g) (only_installer(g) ? (lg("only an installer: %s", (g)->path), tell("This can't start: the file is only an installer, without the game in it"), msg_until += 3600000, stays = 1) : \
+            paused && !kept && (asked == (g) || (asked = (g), sure = 0, 1)) && !AGAIN(300) ? (tell(paused == (g) ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it"), 1) : 0)
         if (page == 3 && act && act != 'h') {                /* the types: OK takes the choice and closes */
             if (act == 'p') { kind = korder[fat]; sel = set_filter(filter, cur); pos = sel; top = first_tile(sel); page = 0; }
             else if (act == '/') open_search(); else if (act == 't' || act == 'c' || act == 'q') page = inmenu; else types_move(act);
@@ -2022,8 +2026,11 @@ int main(int argc, char **argv) {
             if (act != 'h') act = ' ';
         } else if (page == 5 && act && act != 'h') {         /* the search */
             int go = act == 't' || act == '/' || (act == 'p' && !inlist && (typed || search_press())), then = ' ';
-            if (inlist && (go || act == 'p' || act == 'o')) {        /* the games of this search, with this one chosen. A plays it, holding A opens its settings */
+            if (inlist && act != 'p') sure = 0, msg_until = 0;
+            if (inlist && act == 'p' && NOT_YET(found[lat])) ;       /* asked or said here, with the results still open */
+            else if (inlist && (go || act == 'p' || act == 'o')) {        /* the games of this search, with this one chosen. A plays it, holding A opens its settings */
                 page = 0; strcpy(query, ask); kind = ANY; sel = set_filter(ALL, found[lat]); if (!go) then = act;
+                if (act == 'p') asked = found[lat], sure = 300, sureat = now;    /* answered already, so not asked once more below */
             } else if (inlist && (act == 'c' || act == 'q')) inlist = 0;
             else if (act == 'f') { if (!inlist) ask_delete(); }
             else if (act == 'c' || act == 'q' || (go && !asklen)) { page = 0; if (*query) { *query = 0; sel = set_filter(filter, cur); } }
@@ -2128,12 +2135,10 @@ int main(int argc, char **argv) {
             if (filter == FAVOURITES) { int s = sel; set_filter(FAVOURITES, 0); sel = s < ngames ? s : ngames ? ngames - 1 : 0; pos = sel; }
         }
         if (act == 'p' && ngames) {
-            if (only_installer(games[sel])) { lg("only an installer: %s", games[sel]->path); tell("This can't start: the file is only an installer, without the game in it"); msg_until += 3600000; stays = 1; }
-            else if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");
-            else start = 1;
+            if (!NOT_YET(games[sel])) start = 1;
         }
         if (start) {
-            panel = 0; pos = sel; if (!games[sel]->pic) picture(games[sel]);
+            sure = 0; panel = 0; pos = sel; if (!games[sel]->pic) picture(games[sel]);
             loading(games[sel], start == 2); show(); SDL_Delay(start == 2 ? 1000 : told ? 2000 : 6000);
             if (!told && start == 1) { told = 1; if (!save_choice("|black-screen-told|", "black-screen-told", "*")) lg("the stick can't remember that the black screen message was shown"); }
             play(games[sel], start == 2); if (told) told = 2;

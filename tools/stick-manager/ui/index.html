@@ -36,6 +36,7 @@ h2{font-size:16px;margin:0 0 4px;font-weight:600}
 .path{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 12px;min-height:40px}
 .prepare{display:flex;gap:12px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--bluebg)}
 .prepare span{flex:1}
+#prWarn{background:var(--orangebg);border-left:4px solid var(--orange);border-radius:6px;padding:10px 14px}
 #prList li{margin:7px 0}
 .path+.path{border-top:1px solid var(--line)}
 .path .p{overflow-wrap:anywhere;line-height:1.3}
@@ -210,7 +211,7 @@ aside button{white-space:normal;text-align:left}
 <dialog id="big" aria-label="Picture"><img alt=""><div><button id="bigBack">Previous</button><span></span><button id="bigNext">Next</button><button id="bigClose">Close</button></div></dialog>
 <dialog id="updating"><h1 id="upTitle"></h1><p id="upText"></p><progress id="upBar"></progress>
   <div class="actions"><button id="upCancel">Cancel</button><button id="upGo" class="main">Update stick</button></div></dialog>
-<dialog id="preparing"><h1 id="prTitle"></h1><p id="prText"></p><ul id="prList"></ul><p id="prNote"></p><progress id="prBar"></progress>
+<dialog id="preparing"><h1 id="prTitle"></h1><p id="prText"></p><ul id="prList"></ul><p id="prWarn" role="alert" hidden></p><p id="prNote"></p><progress id="prBar"></progress>
   <div class="actions"><button id="prCancel">Cancel</button><button id="prGo" class="main"></button></div></dialog>
 <dialog id="removing"><h1 id="rmTitle"></h1><p id="rmText"></p><p id="rmOnly" class="bad"></p><ul id="rmList" tabindex="0" aria-label="Games to remove"></ul><p id="rmKept" class="dim"></p>
   <label class="check" id="rmSaves"><input type="checkbox" id="rmToo"><span id="rmSavesText"></span></label>
@@ -540,8 +541,9 @@ function versions() {
 }
 $("checkNew").onchange = guard(async () => { $("checkNew").disabled = true; try { await api("updates", { path: $("checkNew").checked ? "on" : "off" }); } finally { $("checkNew").disabled = false; } await load(); });
 let prState = "";
-const OWNWB = "This stick has your own Workbench (thea1200_system). It stays as it is, so Amiga Game Manager starts from Media Access, and not by itself at power-on.";
+const OWNWB = "There are thea1200_system files on this stick that aren't from Amiga Game Manager. They are probably your own Workbench. They stay as they are, so Amiga Game Manager starts from Media Access, and not by itself at power-on.";
 function prShow(st, title, text, list, note) {
+  $("prWarn").hidden = true;
   prState = st; $("prTitle").textContent = title; $("prText").textContent = text; $("prList").replaceChildren(...list.map(t => el("li", t))); $("prNote").textContent = note;
   $("prText").hidden = !text; $("prList").hidden = !list.length; $("prNote").hidden = !note; $("prBar").hidden = st !== "busy"; $("prGo").hidden = st === "busy"; $("prCancel").hidden = st !== "ask";
   $("prGo").textContent = st === "ask" ? "Prepare stick" : st === "done" ? "Choose games" : "Close";
@@ -549,13 +551,14 @@ function prShow(st, title, text, list, note) {
 }
 function askPrepare() {
   const s = state.stick, v = state.updates.stick;
-  prShow("ask", `Prepare ${s.path} for the THEA1200?`, "This puts on the stick:", [`Amiga Game Manager${v ? " " + v : ", the newest version"}, from its own page on GitHub`, s.package ? "The WHDLoad package is there already and stays as it is" : `WHDLoad package 1.0.0, from Retro Games' website (4 MB)`], (s.ownWorkbench ? OWNWB + " " : "") + "Nothing on the stick is erased or replaced. No games are included: you add your own afterwards.");
+  prShow("ask", `Prepare ${s.path} for the THEA1200?`, "This puts on the stick:", [`Amiga Game Manager${v ? " " + v : ", the newest version"}, from its own page on GitHub`, s.package ? "The WHDLoad package is there already and stays as it is" : `WHDLoad package 1.0.0, from Retro Games' website (4 MB)`], "Nothing on the stick is erased or replaced. No games are included: you add your own afterwards.");
+  $("prWarn").hidden = !s.ownWorkbench; $("prWarn").replaceChildren(el("b", "Warning: "), OWNWB);
 }
 $("prCancel").onclick = () => $("preparing").close(); $("preparing").oncancel = e => { if (prState === "busy") e.preventDefault(); };
 $("prGo").onclick = async () => {
   if (prState !== "ask") return $("preparing").close();
   prShow("busy", "Preparing your stick", "Leave the stick in until this is done.", [], "");
-  try { const v = await api("prepare", {}); prShow("done", "Your stick is ready", "", [`Amiga Game Manager ${v} and the WHDLoad package are on it.`, "Every new file was read back and checked."].concat(state.stick.ownWorkbench ? OWNWB : []), "Next: tick the games you want and copy them. Then eject the stick and put it in the THEA1200."); }
+  try { const v = await api("prepare", {}); prShow("done", "Your stick is ready", "", [`Amiga Game Manager ${v} and the WHDLoad package are on it.`, "Every new file was read back and checked."].concat(state.stick.ownWorkbench ? "Start it from Media Access. Your own Workbench is still there." : []), "Next: tick the games you want and copy them. Then eject the stick and put it in the THEA1200."); }
   catch (x) { prShow("failed", "The stick is not ready", x.message, [], ""); }
   load().catch(() => {});
 };

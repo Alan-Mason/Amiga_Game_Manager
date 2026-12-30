@@ -48,8 +48,12 @@ func ownWorkbench(stick string) bool {
 		if err != nil {
 			continue
 		}
-		if n == systemFiles[0] { // the drive decides, if there is one. Ours has 2 MB, as the program itself checks
-			return i.Size() != 2<<20
+		if n == systemFiles[0] { // the drive decides, if there is one. Every version of ours has 2 MB and this program, as is_ours in launcher.c checks
+			if i.Size() != 2<<20 {
+				return true
+			}
+			b, _ := os.ReadFile(p)
+			return !bytes.Contains(b, []byte("LauncherStart"))
 		}
 		b, _ := os.ReadFile(p)
 		return !bytes.Contains(b, []byte("Starts the game launcher"))
@@ -159,7 +163,8 @@ func (a *App) prepareStick() (string, error) {
 		if own && slices.Contains(systemFiles, f.name) {
 			continue
 		}
-		if slices.Contains(onlyText, f.name) && inTheWay(stick, []newFile{f}, nil) != "" { // someone's own text with that name stays
+		// someone's own text with that name stays, and so does our own starter from another version, which works the same
+		if (slices.Contains(onlyText, f.name) || slices.Contains(systemFiles, f.name)) && inTheWay(stick, []newFile{f}, nil) != "" {
 			continue
 		}
 		files = append(files, f)

@@ -102,6 +102,34 @@ func TestPrepareBesideOwnWorkbench(t *testing.T) {
 	}
 }
 
+// a starter that another version left behind is ours: no warning, and nothing in the way
+func TestPrepareBesideOldStarter(t *testing.T) {
+	a, stick, _ := preparer(t)
+	old := strings.Repeat("\x00", 1000) + "LauncherStart"
+	old += strings.Repeat("\x00", 2<<20-len(old))
+	put(t, filepath.Join(stick, "thea1200_system.hdf"), old)
+	if ownWorkbench(stick) {
+		t.Error("ours is taken for someone's own")
+	}
+	if _, err := a.prepareStick(); err != nil || contents(t, stick)["thea1200_system.hdf"] != old {
+		t.Error(err)
+	}
+	put(t, filepath.Join(stick, "thea1200_system.hdf"), strings.Repeat("x", 2<<20))
+	if !ownWorkbench(stick) {
+		t.Error("a drive of the same size is taken for ours")
+	}
+}
+
+func TestReleasedStarters(t *testing.T) { // STICKMANAGER_STARTERS: a folder with a folder for each release
+	l, _ := filepath.Glob(filepath.Join(os.Getenv("STICKMANAGER_STARTERS"), "v*"))
+	for _, d := range l {
+		if ownWorkbench(d) {
+			t.Error(d)
+		}
+		t.Log("known:", filepath.Base(d))
+	}
+}
+
 func TestPrepareRefuses(t *testing.T) {
 	for name, c := range map[string]struct {
 		do   func(a *App, stick string)

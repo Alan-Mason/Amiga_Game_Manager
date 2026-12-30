@@ -1620,7 +1620,9 @@ static void save_log(void) {                                /* onto the stick, s
 static char *stick(const char *sub) { char *l = own_file("", W_OK); if (!l) return 0; char *p = fmt("%s../%s", l, sub); free(l); return p; }
 static int is_ours(const char *path) {                       /* the starter that came with the launcher? */
     const char *e = strrchr(path, '.'); struct stat st; if (!e || stat(path, &st)) return 0;
-    if (!strcasecmp(e, ".hdf")) return st.st_size == 2 << 20;
+    if (!strcasecmp(e, ".hdf")) {                            /* our program is on it, in every version */
+        long n = 0; char *b = st.st_size == 2 << 20 ? readfile(path, 2 << 20, &n) : 0; int ok = b && memmem(b, n, "LauncherStart", 13) != 0; free(b); return ok;
+    }
     char *t = strcasecmp(e, ".uae") ? 0 : readfile(path, 100, 0); int ok = t && strstr(t, "Starts the game launcher") != 0; free(t); return ok;
 }
 /* Someone's own Workbench is at the top of the stick instead of our starter. Workbench mode starts that already, so nothing may move or hide it. */

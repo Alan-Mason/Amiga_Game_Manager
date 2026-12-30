@@ -43,9 +43,52 @@ func (a *App) ejectStick() error {
 	return nil
 }
 
+// watchStick looks every two seconds if the chosen stick was put in or taken out.
+func (a *App) watchStick() {
+	a.mu.Lock()
+	seen := a.set.Stick
+	a.mu.Unlock()
+	if !isDir(seen) {
+		seen = ""
+	}
+	for range time.Tick(2 * time.Second) {
+		seen = a.lookAtStick(seen)
+	}
+}
+
+// lookAtStick reads the stick again when it came or went since the last look. seen: its folder then, or "" when it wasn't there.
+func (a *App) lookAtStick(seen string) string {
+	a.mu.Lock()
+	busy, stick, games, list := a.working() || a.progress.Running || a.progress.Quiet, a.set.Stick, a.games, a.list
+	a.mu.Unlock()
+	if busy { // that work reads the stick itself; look again after it
+		return seen
+	}
+	now := stick
+	if stick == "" || !isDir(stick) {
+		now = ""
+	}
+	if now == seen {
+		return seen
+	}
+	games, there, bare := withStick(games, stick, a.names(stick))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.working() || a.progress.Running || a.progress.Quiet || a.list != list || a.set.Stick != stick {
+		return seen // something else changed the list meanwhile: look again
+	}
+	addDetails(games, a.index)
+	a.games, a.stick, a.noCover = games, there, bare
+	a.list++
+	return now
+}
+
+// ejectWait: longer makes people wait for the answer that the stick is in use, shorter gives that answer too easily.
+const ejectWait = 2 * time.Second
+
 // tryFor repeats f until it works or the time is up. A stick is often in use for a moment, by a virus scanner for example.
 func tryFor(d time.Duration, f func() error) error {
-	for end := time.Now().Add(d); ; time.Sleep(500 * time.Millisecond) {
+	for end := time.Now().Add(d); ; time.Sleep(250 * time.Millisecond) {
 		if err := f(); err == nil || time.Now().After(end) {
 			return err
 		}

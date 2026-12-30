@@ -57,7 +57,7 @@ func eject(at string) error {
 		if said, err := tool("diskutil", "info", at); err != nil || !macStick(said) {
 			return bad{"This isn't a USB stick, so it can't be ejected here."}
 		}
-		return tryFor(5*time.Second, func() error {
+		return tryFor(ejectWait, func() error {
 			if said, err := tool("diskutil", "eject", at); err != nil {
 				return toolError(said, err)
 			}
@@ -73,7 +73,7 @@ func eject(at string) error {
 		return toolError("", exec.ErrNotFound)
 	}
 	for _, d := range mountedParts(string(b), dev) {
-		err := tryFor(5*time.Second, func() error {
+		err := tryFor(ejectWait, func() error {
 			if said, err := tool("udisksctl", "unmount", "--no-user-interaction", "-b", d); err != nil {
 				return toolError(said, err)
 			}

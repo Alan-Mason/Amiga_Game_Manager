@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -36,6 +37,31 @@ func TestGamesAfterEject(t *testing.T) {
 	if len(all) != 1 || all[0].Name != "Zool" || all[0].Stick != "" || len(on) != 0 || bare != 0 {
 		t.Errorf("%+v %v %d", all, on, bare)
 	}
+}
+
+func TestStickComesAndGoes(t *testing.T) {
+	top := t.TempDir()
+	stick, away := filepath.Join(top, "stick"), filepath.Join(top, "away")
+	os.MkdirAll(filepath.Join(stick, "WHDLoad"), 0o755)
+	os.WriteFile(filepath.Join(stick, "WHDLoad", "Zool.lha"), []byte("game!"), 0o644)
+	a := newApp(t.TempDir())
+	a.set.Stick = stick
+	a.games = []*Game{{ID: "1", Type: "whd", Name: "Zool", Disks: []Disk{{Path: "/games/Zool.lha", Size: 5}}}}
+	look := func(seen, want, mark string, list int) {
+		t.Helper()
+		if got := a.lookAtStick(seen); got != want || a.games[0].Stick != mark || a.list != list {
+			t.Errorf("%q, not %q; %q, not %q; list %d, not %d", got, want, a.games[0].Stick, mark, a.list, list)
+		}
+	}
+	look("", stick, "yes", 1) // put in
+	look(stick, stick, "yes", 1)
+	os.Rename(stick, away)
+	a.copy.Running = true
+	look(stick, stick, "yes", 1) // not during a copy
+	a.copy.Running = false
+	look(stick, "", "", 2) // taken out
+	os.Rename(away, stick)
+	look("", stick, "yes", 3) // back
 }
 
 func TestTryFor(t *testing.T) {

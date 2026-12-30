@@ -97,14 +97,24 @@ try:
         with open(os.path.join(stick, "open.txt"), "w") as f:  # another program uses the stick
             f.write("x")
             f.flush()
+            start = time.time()
             answer = ask("eject", {})
-            print("in use:", answer)
+            print("in use:", answer, "after", round(time.time() - start, 1), "seconds")
             assert "still in use" in answer["error"] and os.path.ismount(stick)
         answer = ask("eject", {})
         print("free:", answer)
         assert answer is True and not os.path.ismount(stick)
         assert not ask("state")["stick"]["ok"] and on_stick() == [""], "the page would still show the stick"
         assert "isn't there" in ask("eject", {})["error"]
+        if system == "Darwin":
+            run("hdiutil", "attach", os.path.join(top, "stick.dmg"))
+            for _ in range(20):
+                if on_stick() == ["yes"]:
+                    break
+                time.sleep(0.5)
+            assert on_stick() == ["yes"], "the stick is back, but the program didn't notice"
+            assert ask("eject", {}) is True
+            print("ok: put in again")
     print("ok: eject")
 finally:
     if p:

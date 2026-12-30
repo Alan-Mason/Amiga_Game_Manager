@@ -675,6 +675,7 @@ func main() {
 		a.mu.Unlock()
 		a.scanFor(a.restore())
 	}()
+	go a.watchStick()
 	go func() { // the program ends a minute after its page in the browser is closed
 		for range time.Tick(5 * time.Second) {
 			a.mu.Lock()

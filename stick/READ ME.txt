@@ -43,6 +43,8 @@ SEARCHING FOR A GAME
   Press X or F2. The games that fit show while you type.
     Gamepad         Choose a letter with the arrows and press A. Y deletes the last one. X shows the games.
     Keyboard        Type the name. Backspace deletes the last letter. Enter shows the games.
+    Start a game    Go right from the letters, or press Down after typing, to choose a game in the list. A or Enter plays it.
+                    Hold A or Enter for the settings of that game. Left goes back to the letters.
   Any part of the name will do. Capitals, spaces and signs don't matter: rtype finds R-Type.
   With more words, such as desert came, a game must have all of them, in any order. Names that start with your words come first.
   What you searched for stays at the top of the screen. To see all games again, open the search and press B or Esc.

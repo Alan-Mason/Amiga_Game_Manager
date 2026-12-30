@@ -8,8 +8,9 @@ GAMES ON SEVERAL DISKS
     Turrican (Disk 1 of 2).adf  and  Turrican (Disk 2 of 2).adf      or      Turrican_Disk1.adf  and  Turrican_Disk2.adf
   All disks in one .zip works too. If a disk is missing, the launcher borrows it from another version of the same game.
   The first four disks are in the four drives. Many games find them there and never ask.
-  If a game asks for the next disk, press R on the gamepad once, wait a moment, then carry on as the game says.
-  Each press goes one disk on, and after the last comes disk 1. Don't press HOME for this: that leaves the game.
+  If a game asks for the next disk, press R on the gamepad once, wait 3 seconds, then carry on as the game says.
+  Each press goes one disk on, and after the last comes disk 1.
+  If the game still asks, press R again and wait again. Don't press HOME for this: that leaves the game.
   WHDLoad versions of games never ask for disks.
 
 START IT

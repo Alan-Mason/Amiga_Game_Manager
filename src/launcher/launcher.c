@@ -866,7 +866,7 @@ static void draw_filter(void) {
 static void draw_help(void) {
     static const Hint choose[] = { { 0, "Arrows", "Choose a game" }, { "L / R", "Tab", "All, Favourites, WHDLoad or ADF" }, { 0, "Up / Down", "Next letter, in the carousel" }, { 0, "Left / Right", "Next letter, in the list" }, { 0, "A to Z", "Go to a letter" }, { "A", "Enter", "Play" }, { "B", "F7", "Saved games" },
         { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "View, and filter by kind or type" }, { 0, "F8", "Next view: carousel, tiles, list" }, { 0, "F3", "Which Amiga (floppy games only)" }, { 0, "F4", "Fast or normal speed for this game" }, { 0, "F5", "Change the theme" }, { "MENU", "Esc", "Menu" } };
-    static const Hint home = { "HOME", 0, "Pause and come back here" }, again = { "HOME", "F6", "Resume, once you are back here" }, disk = { "R", 0, "Next disk, if the game asks for it" }, disk2 = { "R", 0, "and then L: next disk, if asked for it" };
+    static const Hint home = { "HOME", 0, "Pause and come back here" }, again = { "HOME", "F6", "Resume, once you are back here" }, disk = { "R", 0, "Next disk: press once, wait 3 seconds" }, disk2 = { "R", 0, "and then L: next disk, if asked for it" };
     static const char *const save[] = { "1.  In the game, press HOME.", "2.  Press B to see the four slots.", "3.  Choose an empty slot and press A." }, *const load[] = { "1.  Choose a game with this mark and press B.", "2.  Choose the slot and press A." },
         *const note[] = { "A paused game that is not in a slot is lost", "when you switch off or start another game." };
     int x = 40, y = 28, l = x + 36, m = 690; panel_box(x, y, W - 2 * x, 628);
@@ -886,8 +886,8 @@ static void loading(const Game *g, int resume) {                       /* stays 
     if (resume) centred(0, 26, 556, 0xffffd166, "The game comes back where you left it.");
     else if (g->type == ADF) {
         centred(0, 26, 556, 0xffffd166, "Loading from floppy can take a minute, with a black screen at times. That is normal.");
-        if (g->ndisks > 1) centred(0, 24, 600, 0xffb9c4d8, one_step() ? "Asks for the next disk? Press R on the gamepad once, wait a moment, then carry on."
-            : "Asks for the next disk? Press R and then L on the gamepad, wait a moment, then carry on.");
+        if (g->ndisks > 1) centred(0, 24, 600, 0xffb9c4d8, one_step() ? "Asks for the next disk? Press R on the gamepad once, wait 3 seconds, then carry on."
+            : "Asks for the next disk? Press R and then L on the gamepad, wait 3 seconds, then carry on.");
     } else {
         centred(0, 26, 556, 0xffffd166, "The screen can go black for half a minute or more. That is normal.");
         centred(0, 24, 600, 0xffb9c4d8, "Please wait for the game to appear.");
@@ -1207,6 +1207,7 @@ static int from_zip(const char *zip, int want, char **out, long *len) {
 static int is_zip(const char *p) { int n = strlen(p); return n > 4 && !strcasecmp(p + n - 4, ".zip"); }
 static int write_file(const char *p, const char *b, long n) { FILE *f = fopen(p, "wb"); if (!f) return 0; int ok = (long)fwrite(b, 1, n, f) == n; return !fclose(f) && ok; }
 /* The next disk goes into the first drive with R alone. HOME + R, as in the THEA1200 manual, is no use here: HOME already ends the game.
+   The emulator takes 2 seconds to change a disk. A second press in that time isn't carried out but does count, so the texts say to wait.
    Some versions of the emulator may lack the one-step action; then R chooses the disk and L puts it in. */
 static int one_step(void) {
     static int known = -1; if (known >= 0) return known;
@@ -1444,11 +1445,22 @@ static int load_slot(Game *g, int n) {
     lg("load %d of %s: %s", n + 1, g->file, ok ? "done" : "failed"); if (!ok) drop_snapshot();
     return ok;
 }
-/* What still has to be said when going on; all else is in restore.uae. */
-static char *resume_config(const char *cfg) {
-    static const char *const keep[] = { "cpu_speed", "cpu_multiplier", "finegrain", "floppy_speed", "floppy0sound", "floppy1sound", "floppy2sound", "floppy3sound", "diskimage", "joyport", "amiberry.", "show_leds", "use_gui", "sound_" };
+/* Which disk was in the first drive, by the emulator's settings in restore.uae. 0: the first disk, -1: not known. */
+static int disk_in_drive(int ndisks) {
+    char *p = snap_file(1), *t = readfile(p, 1 << 20, 0); int n = 0; free(p); if (!t) return -1;
+    for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) if (!strncmp(l, "floppy0=", 8)) { char *d = strrchr(l, '/'); if (!d || sscanf(d, "/disk%d.adf", &n) != 1) n = 0; }
+    free(t); return n >= 1 && n <= ndisks ? n - 1 : -1;
+}
+/* What still has to be said when going on; all else is in restore.uae. The emulator starts counting at the first disk of its list again,
+   so the list has to start with the disk that is in the drive. Otherwise R puts in the wrong disk, or the same one, and nothing happens. */
+static char *resume_config(const Game *g, const char *cfg) {
+    static const char *const keep[] = { "cpu_speed", "cpu_multiplier", "finegrain", "floppy_speed", "floppy0sound", "floppy1sound", "floppy2sound", "floppy3sound", "joyport", "amiberry.", "show_leds", "use_gui", "sound_" };
     char *p = fmt("%s/game/again.cfg", here), *t = readfile(cfg, 1 << 20, 0); FILE *f = fopen(p, "w");
     if (t && f) for (char *l = strtok(t, "\n"); l; l = strtok(0, "\n")) for (unsigned i = 0; i < sizeof keep / sizeof *keep; i++) if (!strncmp(l, keep[i], strlen(keep[i]))) { fprintf(f, "%s\n", l); break; }
+    if (f && g->type == ADF && g->ndisks > 1) {
+        int first = disk_in_drive(g->ndisks); lg("disk in the first drive: %d%s", first < 0 ? 1 : first + 1, first < 0 ? " (a guess)" : ""); if (first < 0) first = 0;
+        for (int i = 0; i < g->ndisks; i++) fprintf(f, "diskimage%d=%s/game/disk%d.adf\n", i, here, (first + i) % g->ndisks + 1);
+    }
     if (f) fclose(f);
     free(t); return p;
 }
@@ -1514,7 +1526,7 @@ static void play(Game *g, int resume) {
     { char *p = fmt("%s/game", here), *k = fmt("%s/package", p); mkdir(p, 0755); unlink(k); if (*whd && symlink(whd, k)) lg("no link to the package"); free(p); free(k); }
     lg("%s %s", resume ? "go on with" : "start", g->path); stick_open();
     if (!(adf ? prepare_adf(g, cfg) : prepare(g, cfg))) { free(cfg); return; }
-    char *again = resume ? resume_config(cfg) : 0; if (!resume) drop_snapshot();
+    char *again = resume ? resume_config(g, cfg) : 0; if (!resume) drop_snapshot();
     if (resume && !adf) { char *p = fmt("%s/game/boot/whdload.txt", here); write_file(p, "", 0); free(p); }      /* WHDLoad has this open in the snapshot */
     if (!glob("/sys/class/input/js0/device/event*/dev", 0, 0, &gl)) {
         FILE *f = fopen(gl.gl_pathv[0], "r"); if (f) { if (fscanf(f, "%d:%d", &major, &minor) == 2) snprintf(joy, sizeof joy, "d:%x", minor); fclose(f); }
@@ -1543,6 +1555,7 @@ static void play(Game *g, int resume) {
     int again_ = !done && !(st & 127) && pid > 0 && snapshot_there();
     if (again_) { char *p = snap_file(0); thumb(p, pausedpic); free(p); paused = g; kept = 0; } else drop_snapshot();
     lg("snapshot: %s", again_ ? "yes" : "no"); free(again);
+    if (again_ && adf && g->ndisks > 1) lg("left with disk %d in the first drive (0: not known)", disk_in_drive(g->ndisks) + 1);
     if (adf) keep_disks(g);
     char *said = adf ? 0 : game_output(); if (said) lg("WHDLoad said: %s", said);
     if (said && *said) tell("WHDLoad: %.150s", said);

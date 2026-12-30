@@ -25,14 +25,14 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 **Questions, news and tips:** join the [Amiga Game Manager group on Facebook](https://www.facebook.com/groups/amigagamemanager/).
 
-> **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested. Not confirmed on a THEA1200 yet: changing disks with R.
+> **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested.
 
 ## Features
 
 **Games**
 - Plays WHDLoad games straight from their `.lha` files, without unpacking them.
 - Plays floppy games from `.adf` files, or `.zip` files with the `.adf` inside.
-- Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with one button.
+- Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with HOME + R.
 - Picks the Amiga and Kickstart for each floppy game: A500, A500 Plus or A1200. You can choose another one.
 - Fast or normal speed for each game. Fast mode also makes the floppy drives quicker and silent.
 - Never changes your `.adf` files. If a game saves on its disk, the saved copy is kept separately.

@@ -8,12 +8,11 @@ Amiga Game Manager, the program on the USB stick, and the Companion, the app for
 
 ### Fixed
 
-- In a floppy game that you went on with after a pause, or loaded from a slot, R could put in the wrong disk or do nothing ([#27](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/27)).
+- Changing disks in a floppy game: hold HOME and press R ([#27](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/27)). The texts said to press R alone, and that did nothing on the THEA1200.
 
 ### Changed
 
-- The texts about changing disks say to press R once and wait 3 seconds. The emulator takes 2 seconds to change a disk, and a second press in that time puts the disks out of step.
-- `AGM Data/log.txt` shows which disk was in the first drive when you paused a floppy game.
+- `AGM Data/log.txt` shows which disks were in the drives when you paused a floppy game.
 
 ### Added
 

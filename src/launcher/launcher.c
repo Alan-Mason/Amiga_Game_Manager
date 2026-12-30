@@ -1635,11 +1635,17 @@ static int is_ours(const char *path) {                       /* the starter that
     }
     char *t = strcasecmp(e, ".uae") ? 0 : readfile(path, 100, 0); int ok = t && strstr(t, "Starts the game launcher") != 0; free(t); return ok;
 }
-/* Someone's own Workbench is at the top of the stick instead of our starter. Workbench mode starts that already, so nothing may move or hide it. */
-static int own_workbench(void) {
-    static const char *const f[] = { "thea1200_system.hdf", "thea1200_system.uae" }; int own = 0;
-    for (int i = 0; i < 2; i++) { char *p = stick(f[i]); int there = p && !access(p, F_OK); own = there && !is_ours(p); free(p); if (there) break; }     /* the drive decides, if there is one */
+/* Someone's own Workbench is at the top of the stick instead of our starter. Workbench mode starts that already, so nothing may move or hide it.
+   The THEA1200 makes thea1200_system.uae and .vhd, others have an .hdf. If our .hdf and .uae were put beside such a .vhd, Workbench
+   mode starts ours. ownWorkbench in the Companion's prepare.go is stricter: it then adds nothing. */
+static int own_drive(void) {                                 /* a system drive that isn't ours */
+    static const char *const f[] = { "thea1200_system.vhd", "thea1200_system.hdf" }; int own = 0;
+    for (int i = 0; i < 2; i++) { char *p = stick(f[i]); own |= p && !access(p, F_OK) && !is_ours(p); free(p); }
     return own;
+}
+static int own_workbench(void) {
+    char *h = stick("thea1200_system.hdf"), *u = stick("thea1200_system.uae"); int our = h && !access(h, F_OK) && is_ours(h), uae = u && !access(u, F_OK), theirs = uae && !is_ours(u);
+    free(h); free(u); return our ? theirs && own_drive() : theirs || own_drive();
 }
 static int move_system(const char *from, const char *to, int ours) {      /* ours: 1 only the starter, 0 only the rest. Gives how many moved, or -1 */
     char *a = stick(from), *b = stick(to); DIR *d = a && b ? opendir(a) : 0; int n = 0; char *name[32]; int k = 0;
@@ -1726,7 +1732,8 @@ static int make_way_mounted(void) {
     if (!root || apart || has(root, VIEW_MARK)) return 0;
     mkdir(view, 0755); mkdir(all_, 0755); if (stat(root, &r0) || stat(view, &w)) return 0;
     DIR *d = opendir(root); char *work[8]; int nw = 0;       /* a Work drive from an earlier Workbench belongs with it */
-    if (d) { for (struct dirent *e; (e = readdir(d)) && nw < 8; ) if (!strncasecmp(e->d_name, "thea1200_work.", 14)) work[nw++] = strdup(e->d_name); closedir(d); }
+    if (d) { int leave = own_drive();                        /* it belongs with someone's own drive, even if our starter was put beside that */
+        for (struct dirent *e; (e = readdir(d)) && nw < 8; ) if (!leave && !strncasecmp(e->d_name, "thea1200_work.", 14)) work[nw++] = strdup(e->d_name); closedir(d); }
     for (int i = 0; i < nw; i++) {
         char *a = fmt("%s/%s", root, work[i]), *b = fmt("%s/%s", view, work[i]); struct stat st;
         if (!stat(b, &st) && !st.st_size) unlink(b);

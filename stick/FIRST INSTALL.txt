@@ -3,9 +3,9 @@ From an empty USB stick to your first game. Nothing is installed on the THEA1200
 
 1. FORMAT THE STICK
    Already have a stick with games that the THEA1200 can read? Skip this step and keep your games.
-   But if it has files called thea1200_system.hdf and thea1200_system.uae, they are your own Workbench. Keep
-   them: in step 3, copy everything except the two files with those names. The launcher then starts from Media Access,
-   but not by itself at power-on.
+   But if it already has files called thea1200_system, such as thea1200_system.uae and thea1200_system.vhd, they are
+   your own Workbench. Keep them: in step 3, copy everything except thea1200_system.hdf and thea1200_system.uae.
+   The launcher then starts from Media Access, but not by itself at power-on.
    Use a spare USB stick, formatted as exFAT or FAT32 (MBR). Formatting erases everything on it.
    On a Mac: in Disk Utility, choose View > Show All Devices, choose the stick itself and press Erase.
    Set Format to ExFAT and Scheme to Master Boot Record. (The Mac steps have not been tried on a real Mac yet.)

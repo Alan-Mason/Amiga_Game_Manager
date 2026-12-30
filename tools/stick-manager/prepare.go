@@ -35,30 +35,27 @@ const (
 	startDisk   = "Amiga Game Manager.adf" // the last file of all: with it the stick counts as ready
 )
 
-// ownWorkbench: Workbench mode, which can be set for power-on, starts these files from the stick. Someone may have their own there. The start
-// disk and its .cfg are enough for Media Access, so then ours stay away. From 0.27, Amiga Game Manager leaves such files alone.
-var systemFiles = []string{"thea1200_system.hdf", "thea1200_system.uae"}
+// ownWorkbench: Workbench mode, which can be set for power-on, starts thea1200_system.* from the stick. Someone may have their own there: the
+// THEA1200 itself makes a .uae and a .vhd, others have an .hdf. The start disk and its .cfg are enough for Media Access, so then ours stay
+// away. From 0.27, Amiga Game Manager leaves such files alone, see own_workbench in launcher.c.
+var systemFiles = []string{"thea1200_system.hdf", "thea1200_system.uae"} // ours
 
 const leavesWorkbench = "0.27"
 
 func ownWorkbench(stick string) bool {
-	for _, n := range systemFiles {
-		p := filepath.Join(stick, n)
-		i, err := os.Lstat(p)
-		if err != nil {
-			continue
-		}
-		if n == systemFiles[0] { // the drive decides, if there is one. Every version of ours has 2 MB and this program, as is_ours in launcher.c checks
-			if i.Size() != 2<<20 {
-				return true
-			}
-			b, _ := os.ReadFile(p)
-			return !bytes.Contains(b, []byte("LauncherStart"))
-		}
-		b, _ := os.ReadFile(p)
-		return !bytes.Contains(b, []byte("Starts the game launcher"))
+	there := func(n string) bool { _, err := os.Lstat(filepath.Join(stick, n)); return err == nil }
+	says := func(n, text string) bool {
+		b, _ := os.ReadFile(filepath.Join(stick, n))
+		return bytes.Contains(b, []byte(text))
 	}
-	return false
+	hdf, uae := systemFiles[0], systemFiles[1]
+	if there("thea1200_system.vhd") {
+		return true
+	}
+	if i, err := os.Lstat(filepath.Join(stick, hdf)); err == nil { // every version of ours has 2 MB and this program on it
+		return i.Size() != 2<<20 || !says(hdf, "LauncherStart")
+	}
+	return there(uae) && !says(uae, "Starts the game launcher")
 }
 
 func hasPackage(stick string) bool {

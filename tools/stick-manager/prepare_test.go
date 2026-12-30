@@ -79,7 +79,7 @@ func TestPrepareKeepsPackage(t *testing.T) {
 }
 
 func TestPrepareBesideOwnWorkbench(t *testing.T) {
-	for _, name := range systemFiles {
+	for _, name := range []string{"thea1200_system.hdf", "thea1200_system.uae", "thea1200_system.vhd"} {
 		a, stick, _ := preparer(t)
 		put(t, filepath.Join(stick, name), "mine")
 		put(t, filepath.Join(stick, "READ ME.txt"), "my own text")
@@ -117,6 +117,19 @@ func TestPrepareBesideOldStarter(t *testing.T) {
 	put(t, filepath.Join(stick, "thea1200_system.hdf"), strings.Repeat("x", 2<<20))
 	if !ownWorkbench(stick) {
 		t.Error("a drive of the same size is taken for ours")
+	}
+}
+
+// someone unzipped ours over a Workbench that the THEA1200 made, and removed the rest again
+func TestPrepareBesideBoth(t *testing.T) {
+	a, stick, _ := preparer(t)
+	put(t, filepath.Join(stick, "thea1200_system.vhd"), "mine")
+	put(t, filepath.Join(stick, "thea1200_work.vhd"), "my work")
+	put(t, filepath.Join(stick, "thea1200_system.uae"), "; Starts the game launcher when")
+	_, err := a.prepareStick()
+	m := contents(t, stick)
+	if err != nil || m["thea1200_system.vhd"] != "mine" || m["thea1200_work.vhd"] != "my work" || m["thea1200_system.hdf"] != "" {
+		t.Error(err, m)
 	}
 }
 

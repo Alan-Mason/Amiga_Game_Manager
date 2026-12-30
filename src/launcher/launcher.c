@@ -793,7 +793,6 @@ static void draw(float pos, float top, int sel) {
     if (msg_until > SDL_GetTicks()) centred(0, view == LIST ? 22 : 24, view == LIST ? 638 : view == TILES ? 634 : 632, 0xffffd166, msg);
     hs = 18; hints(675, h, n); hs = 21;                      /* the same size for every game */
 }
-static int one_step(void);
 /* ---------- the menu and the help page ---------- */
 enum { M_BACK, M_RESUME, M_HELP, M_THEME, M_WORKBENCH, M_LEAVE, M_ALL };
 static int menuat;                                           /* page: 0 the games, 1 the menu, 2 help, 3 view and filter, 4 the themes */
@@ -866,12 +865,12 @@ static void draw_filter(void) {
 static void draw_help(void) {
     static const Hint choose[] = { { 0, "Arrows", "Choose a game" }, { "L / R", "Tab", "All, Favourites, WHDLoad or ADF" }, { 0, "Up / Down", "Next letter, in the carousel" }, { 0, "Left / Right", "Next letter, in the list" }, { 0, "A to Z", "Go to a letter" }, { "A", "Enter", "Play" }, { "B", "F7", "Saved games" },
         { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "View, and filter by kind or type" }, { 0, "F8", "Next view: carousel, tiles, list" }, { 0, "F3", "Which Amiga (floppy games only)" }, { 0, "F4", "Fast or normal speed for this game" }, { 0, "F5", "Change the theme" }, { "MENU", "Esc", "Menu" } };
-    static const Hint home = { "HOME", 0, "Pause and come back here" }, again = { "HOME", "F6", "Resume, once you are back here" }, disk = { "R", 0, "Next disk: press once, wait 3 seconds" }, disk2 = { "R", 0, "and then L: next disk, if asked for it" };
+    static const Hint home = { "HOME", 0, "Pause and come back here" }, again = { "HOME", "F6", "Resume, once you are back here" }, disk = { "HOME + R", 0, "Next disk, if the game asks for it" };
     static const char *const save[] = { "1.  In the game, press HOME.", "2.  Press B to see the four slots.", "3.  Choose an empty slot and press A." }, *const load[] = { "1.  Choose a game with this mark and press B.", "2.  Choose the slot and press A." },
         *const note[] = { "A paused game that is not in a slot is lost", "when you switch off or start another game." };
     int x = 40, y = 28, l = x + 36, m = 690; panel_box(x, y, W - 2 * x, 628);
     HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 14; i++) hint(px, l, y + 64 + i * 39, choose + i, 0xffe4e9f4);
-    HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); hint(px, m, y + 108, &again, 0xffe4e9f4); hint(px, m, y + 150, one_step() ? &disk : &disk2, 0xffe4e9f4);
+    HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); hint(px, m, y + 108, &again, 0xffe4e9f4); hint(px, m, y + 150, &disk, 0xffe4e9f4);
     HEAD(m, y + 208, "Saving a game"); for (int i = 0; i < 3; i++) text(px, W, H, 0, 22, m, y + 250 + i * 34, 0xffe4e9f4, save[i]);
     HEAD(m, y + 370, "Going back to a saved game"); for (int i = 0; i < 2; i++) text(px, W, H, 0, 22, m, y + 412 + i * 34, 0xffe4e9f4, load[i]);
     floppy(m + textw(0, 22, load[0]) + 26, y + 427, 11);
@@ -886,8 +885,7 @@ static void loading(const Game *g, int resume) {                       /* stays 
     if (resume) centred(0, 26, 556, 0xffffd166, "The game comes back where you left it.");
     else if (g->type == ADF) {
         centred(0, 26, 556, 0xffffd166, "Loading from floppy can take a minute, with a black screen at times. That is normal.");
-        if (g->ndisks > 1) centred(0, 24, 600, 0xffb9c4d8, one_step() ? "Asks for the next disk? Press R on the gamepad once, wait 3 seconds, then carry on."
-            : "Asks for the next disk? Press R and then L on the gamepad, wait 3 seconds, then carry on.");
+        if (g->ndisks > 1) centred(0, 24, 600, 0xffb9c4d8, "Asks for the next disk? Hold HOME and press R, let go of both and wait 3 seconds. Still asks? Do it again.");
     } else {
         centred(0, 26, 556, 0xffffd166, "The screen can go black for half a minute or more. That is normal.");
         centred(0, 24, 600, 0xffb9c4d8, "Please wait for the game to appear.");
@@ -1206,17 +1204,6 @@ static int from_zip(const char *zip, int want, char **out, long *len) {
 }
 static int is_zip(const char *p) { int n = strlen(p); return n > 4 && !strcasecmp(p + n - 4, ".zip"); }
 static int write_file(const char *p, const char *b, long n) { FILE *f = fopen(p, "wb"); if (!f) return 0; int ok = (long)fwrite(b, 1, n, f) == n; return !fclose(f) && ok; }
-/* The next disk goes into the first drive with R alone. HOME + R, as in the THEA1200 manual, is no use here: HOME already ends the game.
-   The emulator takes 2 seconds to change a disk. A second press in that time isn't carried out but does count, so the texts say to wait.
-   Some versions of the emulator may lack the one-step action; then R chooses the disk and L puts it in. */
-static int one_step(void) {
-    static int known = -1; if (known >= 0) return known;
-    if (getenv("CAR_EMU")) return known = !getenv("CAR_OLD");
-    long n = 0; char *b = readfile("/emulator/usr/bin/amiberry", 64 << 20, &n);
-    known = !b || memmem(b, n, "Insert next Disk Swapper slot in DF0:", 37); 
-    lg("disk change: %s%s", known ? "R" : "R, then L", !b ? " (emulator could not be read)" : known || memmem(b, n, "Next slot in Disk Swapper", 25) ? "" : " (not in this emulator)");
-    free(b); return known;
-}
 static char *saved_disk(const Game *g, int i) { char *n = fmt("Saved disks/%s/disk%d.adf", g->file, i + 1), *p = own_file(n, R_OK); free(n); return p; }
 static int prepare_adf(Game *g, char *cfg) {
     for (int i = 0; i < DISKS; i++) { char *p = fmt("%s/game/disk%d.adf", here, i + 1); unlink(p); free(p); }
@@ -1246,11 +1233,8 @@ static int prepare_adf(Game *g, char *cfg) {
     for (int i = 0; i < drives; i++) fprintf(f, "floppy%d=%s/game/disk%d.adf\nfloppy%dtype=0\n", i, here, i + 1, i);
     /* the sound of a drive stepping comes too fast at the higher speed and turns into a rattle, so only normal speed has it */
     if (speed_of(g) == FAST) for (int i = 0; i < 4; i++) fprintf(f, "floppy%dsound=0\n", i);
-    if (g->ndisks > 1) for (int i = 0; i < g->ndisks; i++) fprintf(f, "diskimage%d=%s/game/disk%d.adf\n", i, here, i + 1);
     fprintf(f, "show_leds=no\nuse_gui=no\njoyport0=%s\njoyport0mode=%s\njoyport1=joy0\njoyport1mode=djoy\n", SDL_NumJoysticks() < 2 ? "mouse0" : "joy1", SDL_NumJoysticks() < 2 ? "mousenowheel" : "djoy");
     fprintf(f, "amiberry.ignore_gui=no\namiberry.gfx_auto_crop=true\namiberry.gfx_correct_aspect=1\nsound_max_buff=1024\n");
-    if (g->ndisks > 1) fputs(one_step() ? "joyport1_amiberry_custom_none_rightshoulder=Insert next Disk Swapper slot in DF0:\n"
-        : "joyport1_amiberry_custom_none_rightshoulder=Next slot in Disk Swapper\njoyport1_amiberry_custom_none_leftshoulder=Insert disk in current Disk Swapper slot in DF0:\n", f);
     fclose(f); return 1;
 }
 static void keep_disks(Game *g) {                            /* a game that saved on its disk: keep that copy on the stick */
@@ -1457,16 +1441,11 @@ static void log_disks(void) {
     for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) for (unsigned i = 0; i < sizeof show / sizeof *show; i++) if (!strncmp(l, show[i], strlen(show[i]))) { lg("emulator: %.200s", l); break; }
     free(t);
 }
-/* What still has to be said when going on; all else is in restore.uae. The emulator starts counting at the first disk of its list again,
-   so the list has to start with the disk that is in the drive. Otherwise R puts in the wrong disk, or the same one, and nothing happens. */
-static char *resume_config(const Game *g, const char *cfg) {
+/* What still has to be said when going on; all else is in restore.uae, also the playlist and which of its disks is in the drive. */
+static char *resume_config(const char *cfg) {
     static const char *const keep[] = { "cpu_speed", "cpu_multiplier", "finegrain", "floppy_speed", "floppy0sound", "floppy1sound", "floppy2sound", "floppy3sound", "joyport", "amiberry.", "show_leds", "use_gui", "sound_" };
     char *p = fmt("%s/game/again.cfg", here), *t = readfile(cfg, 1 << 20, 0); FILE *f = fopen(p, "w");
     if (t && f) for (char *l = strtok(t, "\n"); l; l = strtok(0, "\n")) for (unsigned i = 0; i < sizeof keep / sizeof *keep; i++) if (!strncmp(l, keep[i], strlen(keep[i]))) { fprintf(f, "%s\n", l); break; }
-    if (f && g->type == ADF && g->ndisks > 1) {
-        int first = disk_in_drive(g->ndisks); lg("disk in the first drive: %d%s", first < 0 ? 1 : first + 1, first < 0 ? " (a guess)" : ""); if (first < 0) first = 0;
-        for (int i = 0; i < g->ndisks; i++) fprintf(f, "diskimage%d=%s/game/disk%d.adf\n", i, here, (first + i) % g->ndisks + 1);
-    }
     if (f) fclose(f);
     free(t); return p;
 }
@@ -1532,14 +1511,14 @@ static void play(Game *g, int resume) {
     { char *p = fmt("%s/game", here), *k = fmt("%s/package", p); mkdir(p, 0755); unlink(k); if (*whd && symlink(whd, k)) lg("no link to the package"); free(p); free(k); }
     lg("%s %s", resume ? "go on with" : "start", g->path); stick_open();
     if (!(adf ? prepare_adf(g, cfg) : prepare(g, cfg))) { free(cfg); return; }
-    char *again = resume ? resume_config(g, cfg) : 0; if (!resume) drop_snapshot();
+    char *again = resume ? resume_config(cfg) : 0; if (!resume) drop_snapshot();
     if (resume && !adf) { char *p = fmt("%s/game/boot/whdload.txt", here); write_file(p, "", 0); free(p); }      /* WHDLoad has this open in the snapshot */
     if (!glob("/sys/class/input/js0/device/event*/dev", 0, 0, &gl)) {
         FILE *f = fopen(gl.gl_pathv[0], "r"); if (f) { if (fscanf(f, "%d:%d", &major, &minor) == 2) snprintf(joy, sizeof joy, "d:%x", minor); fclose(f); }
         globfree(&gl);
     }
     video_close();
-    char *list = fmt("%s/game/game.m3u", here);              /* all disks, for the emulator's own disk change */
+    char *list = fmt("%s/game/game.m3u", here);              /* all disks: HOME + R puts the next one in the first drive, the emulator's own way (THEA1200 manual) */
     char *arg[] = { "/usr/bin/amiberry", "--playlist", list, "-bind-joysticks", joy, "-ssoe", "-G", "-controllerdb", "/usr/share/manhattan/data/gamecontrollerdb.txt",
         "-s", "amiberry.gfx_scale=dynamicfit", "-s", "amiberry.scaling_method=1", "-s", "amiberry.gfx_dynamic_safe_zone=0", "-s", "input.mouse_sensitivity=0",
         "-s", "amiberry.power_led_gpio=", "-s", "amiberry.disk_led_gpio=/sys/class/gpio_sw/PL7/data", "-s", "amiberry.hdd_led_gpio=/sys/class/gpio_sw/PL6/data",

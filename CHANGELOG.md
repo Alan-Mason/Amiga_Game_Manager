@@ -14,6 +14,7 @@ Amiga Game Manager 0.27, Companion 0.15
 
 ### Added
 
+- Settings for each game: hold A or Enter on a game ([#6](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/6)). Speed, Amiga model, 50 or 60 Hz and the picture, each kept in a small text file for the game in `AGM Data/Game settings`. Other settings of the emulator can be added to that file on a PC. A short press on A still plays the game, and it now starts when you let go.
 - Search for a game by name: press X or F2 ([#8](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/8)). Type on a keyboard, or choose letters on the screen with a gamepad.
 - A clear message instead of a DOS error when a WHDLoad file is only an installer and the game itself isn't in it, such as the packages on whdload.de ([#28](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/28)). Such a file no longer starts.
 - The Companion marks these files, leaves them out of **Tick all**, and can hide them.
@@ -23,7 +24,7 @@ Amiga Game Manager 0.27, Companion 0.15
 
 - The message that the screen can go black shows only with your first game ([#4](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/4)). After that, a loading screen shows the cover, the name and the buttons to use while you play.
 - The bottom row has only the buttons you need most, and shows them for the gamepad or the keyboard, whichever you used last.
-- The menu has everything else, in three groups: this game (speed, Amiga model), the list of games (layout, type of game) and Amiga Game Manager (theme, help, Workbench, leave). Speed and Amiga model no longer need a keyboard. The F keys still work, but F2 and X now open the search instead of the views and filters.
+- The menu has everything else, in three groups: this game (its settings), the list of games (layout, type of game) and Amiga Game Manager (theme, help, Workbench, leave). The F keys still work, but F2 and X now open the search instead of the views and filters.
 - `AGM Data/log.txt` shows which disks were in the drives when you paused a floppy game.
 
 ## [0.26.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26.1) · 29 December 2026

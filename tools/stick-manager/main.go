@@ -67,6 +67,7 @@ type App struct {
 	news      int      // goes up when there is something to tell about versions
 	updating  bool     // the program on the stick is being replaced
 	ejecting  bool     // the stick is being ejected
+	seen      string   // the stick that the list was last looked up for, or "" when it wasn't there
 	preparing bool     // a new stick is being prepared
 	home      string   // settings folder
 	key       string

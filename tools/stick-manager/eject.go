@@ -39,48 +39,47 @@ func (a *App) ejectStick() error {
 		a.mu.Unlock()
 		return err
 	}
-	a.afterWork(stick, func() { a.ejecting = false })
+	a.afterWork(stick, func() { a.ejecting, a.seen = false, "" })
 	return nil
 }
 
 // watchStick looks every two seconds if the chosen stick was put in or taken out.
 func (a *App) watchStick() {
 	a.mu.Lock()
-	seen := a.set.Stick
-	a.mu.Unlock()
-	if !isDir(seen) {
-		seen = ""
+	if a.seen = a.set.Stick; !isDir(a.seen) {
+		a.seen = ""
 	}
+	a.mu.Unlock()
 	for range time.Tick(2 * time.Second) {
-		seen = a.lookAtStick(seen)
+		a.lookAtStick()
 	}
 }
 
-// lookAtStick reads the stick again when it came or went since the last look. seen: its folder then, or "" when it wasn't there.
-func (a *App) lookAtStick(seen string) string {
+// lookAtStick reads the stick again when it came or went since the last look.
+func (a *App) lookAtStick() {
 	a.mu.Lock()
-	busy, stick, games, list := a.working() || a.progress.Running || a.progress.Quiet, a.set.Stick, a.games, a.list
+	busy, stick, seen, games, list := a.working() || a.progress.Running || a.progress.Quiet, a.set.Stick, a.seen, a.games, a.list
 	a.mu.Unlock()
 	if busy { // that work reads the stick itself; look again after it
-		return seen
+		return
 	}
 	now := stick
 	if stick == "" || !isDir(stick) {
 		now = ""
 	}
 	if now == seen {
-		return seen
+		return
 	}
 	games, there, bare := withStick(games, stick, a.names(stick))
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.working() || a.progress.Running || a.progress.Quiet || a.list != list || a.set.Stick != stick {
-		return seen // something else changed the list meanwhile: look again
+		return // something else changed the list meanwhile: look again
 	}
 	addDetails(games, a.index)
 	a.games, a.stick, a.noCover = games, there, bare
 	a.list++
-	return now
+	a.seen = now
 }
 
 // ejectWait: longer makes people wait for the answer that the stick is in use, shorter gives that answer too easily.

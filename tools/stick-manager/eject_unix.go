@@ -57,12 +57,10 @@ func eject(at string) error {
 		if said, err := tool("diskutil", "info", at); err != nil || !macStick(said) {
 			return bad{"This isn't a USB stick, so it can't be ejected here."}
 		}
-		return tryFor(ejectWait, func() error {
-			if said, err := tool("diskutil", "eject", at); err != nil {
-				return toolError(said, err)
-			}
-			return nil
-		})
+		if said, err := tool("diskutil", "eject", at); err != nil { // it waits a few seconds by itself for a stick in use
+			return toolError(said, err)
+		}
+		return nil
 	}
 	b, _ := os.ReadFile("/proc/self/mounts")
 	dev := deviceAt(string(b), at)

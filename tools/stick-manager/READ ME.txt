@@ -30,12 +30,18 @@ USE IT
      With "Get covers and descriptions too" ticked, a cover, date and description for those games follow.
   5. Get covers: adds a cover, date and description for every game on the stick that has none, also for games
      that you put there yourself. They come from the LaunchBox Games Database. It uses the same download.
-  6. Eject the stick before you take it out.
+  6. Remove games: open the tab "On your stick", tick the games and choose "Remove from stick". It shows a list and asks
+     first. There is no way to undo it.
+  7. Eject the stick before you take it out.
 
 GOOD TO KNOW
   - The list of games is remembered. When you start the program it shows at once, and your folders are checked for
     changes in the meantime.
   - Your game folders are only read. Copying never replaces or deletes anything on the stick.
+  - "Remove from stick" deletes the games you ticked from the stick only, with their covers and descriptions. The question
+    says which games are in none of your folders, because the stick may then have your only copy. Games you saved with
+    Amiga Game Manager stay, unless you tick the box to delete them too. What a WHDLoad game saved by itself always stays.
+    A floppy disk that another version on the stick needs stays as well.
   - When there is a newer Companion or a newer Amiga Game Manager, a line at the top says so. "Update stick" replaces
     only the program's own files in AGM Data, and READ ME.txt. Your games, covers, saves, favourites and settings stay.
     A newer Companion you install yourself, with the button "Download".

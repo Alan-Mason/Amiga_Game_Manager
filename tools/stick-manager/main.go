@@ -49,7 +49,9 @@ type App struct {
 	progress Progress
 	copy     CopyState
 	covers   CoverState
-	stick    []*Game // everything on the stick
+	remove   RemoveState
+	plan     *removal // what the page asked the user about
+	stick    []*Game  // everything on the stick
 	noCover  int
 	index    *coverIndex    // the games database, if it was fetched
 	counts   map[string]int // source folder -> games found
@@ -59,7 +61,7 @@ type App struct {
 	pages    int
 	lastPage time.Time
 	window   bool     // the page is in the program's own window, not in the browser
-	stay     int      // goes up when the window can't close, because games or covers are being copied
+	stay     int      // goes up when the window can't close, because something is being written to the stick
 	latest   *Release // the newest release, once it is known
 	checked  bool     // the last look for it worked
 	news     int      // goes up when there is something to tell about versions
@@ -211,7 +213,9 @@ func (a *App) state() map[string]any {
 }
 
 // working: something is being written to the stick. The caller holds the lock.
-func (a *App) working() bool { return a.copy.Running || a.covers.Running || a.updating }
+func (a *App) working() bool {
+	return a.copy.Running || a.covers.Running || a.remove.Running || a.updating
+}
 
 func (a *App) idle() error {
 	if a.working() {
@@ -225,6 +229,8 @@ func (a *App) api(name string, r *http.Request) (any, error) {
 		Path   string   `json:"path"`
 		IDs    []string `json:"ids"`
 		Covers bool     `json:"covers"`
+		Key    string   `json:"key"`
+		Saves  bool     `json:"saves"`
 	}
 	if r.Method == "POST" {
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
@@ -331,6 +337,10 @@ func (a *App) api(name string, r *http.Request) (any, error) {
 		return true, nil
 	case "POST copy":
 		return true, a.startCopy(in.IDs, in.Covers)
+	case "POST unstick": // what would go; nothing is removed yet
+		return a.askRemoval(in.IDs)
+	case "POST unstickNow":
+		return true, a.startRemoval(in.Key, in.Saves)
 	case "POST updates": // on or off
 		a.mu.Lock()
 		a.set.NoUpdates = in.Path != "on"
@@ -390,7 +400,7 @@ func (a *App) startCopy(ids []string, covers bool) error {
 	}
 	a.stopWork.Store(false)
 	a.endQuiet()
-	a.covers = CoverState{}
+	a.covers, a.remove = CoverState{}, RemoveState{}
 	a.copy = CopyState{Running: true, Files: len(jobs), Skipped: skipped, BytesAll: bytes, Problems: problems}
 	if a.set.NoCovers == covers {
 		a.set.NoCovers = !covers
@@ -467,7 +477,7 @@ func (a *App) startCovers() error {
 	}
 	a.stopWork.Store(false)
 	a.endQuiet()
-	a.covers = CoverState{Kind: "covers", Running: true}
+	a.covers, a.remove = CoverState{Kind: "covers", Running: true}, RemoveState{}
 	go a.getCovers(stick, todo)
 	return nil
 }
@@ -544,7 +554,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	last, quiet := "", 0
 	for {
 		a.mu.Lock()
-		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "list": a.list, "stay": a.stay, "news": a.news, "updating": a.updating})
+		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "remove": a.remove, "list": a.list, "stay": a.stay, "news": a.news, "updating": a.updating})
 		a.mu.Unlock()
 		quiet++
 		if string(b) != last || quiet > 30 {

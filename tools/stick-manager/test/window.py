@@ -102,6 +102,16 @@ try:
     wait("the copy is complete", lambda: copied() == 6_000_000_000, 120)
     time.sleep(2)
     picture("3-copied")
+    wait("the copied games are listed as on the stick", lambda: all(g.get("stick") == "yes" for g in ask("games")))
+    question = ask("unstick", {"ids": [g["id"] for g in ask("games")][:2]})
+    assert len(question["games"]) == 2 and copied() == 6_000_000_000, "asking must not remove anything"
+    ask("unstickNow", {"key": question["key"]})
+    wait("two games are removed from the stick", lambda: copied() == 2_000_000_000)
+    assert len(os.listdir(games)) == 3, "the games in the user's folder changed"
+    wait("the list shows it", lambda: sum(g.get("stick") == "yes" for g in ask("games")) == 1)
+    time.sleep(1)
+    picture("4-removed")
+    look("4-removed", "Games removed")
     assert p.poll() is None, "the program ended by itself"
     close()
     wait("closing the window ends the program", lambda: p.poll() is not None, 10)

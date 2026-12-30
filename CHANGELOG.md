@@ -4,6 +4,12 @@ What changed in each release, the newest first. The files are on the [releases p
 
 Amiga Game Manager, the program on the USB stick, and the Companion, the app for your computer, have their own version numbers.
 
+## Not released yet
+
+### Added
+
+- The Companion can remove games from the stick: tick them on the tab **On your stick** and choose **Remove from stick** ([#12](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/12)). It shows a list and asks first. Your own game folders are never changed, and your saved games stay unless you choose otherwise.
+
 ## [0.26.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26.1) · 29 December 2026
 
 Amiga Game Manager 0.26 (not changed), Companion 0.14

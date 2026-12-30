@@ -15,6 +15,10 @@ Amiga Game Manager, the program on the USB stick, and the Companion, the app for
 - The texts about changing disks say to press R once and wait 3 seconds. The emulator takes 2 seconds to change a disk, and a second press in that time puts the disks out of step.
 - `AGM Data/log.txt` shows which disk was in the first drive when you paused a floppy game.
 
+### Added
+
+- Search for a game by name: press X twice, or F9 ([#8](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/8)). Type on a keyboard, or choose letters on the screen with a gamepad.
+
 ## [0.26.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26.1) · 29 December 2026
 
 Amiga Game Manager 0.26 (not changed), Companion 0.14

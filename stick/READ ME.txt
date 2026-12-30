@@ -20,6 +20,7 @@ START IT
 KEYS
   Arrows              choose a game            A or Enter     play
   Y or F1             favourite, on and off    X or F2        view and filter, see below
+  X twice or F9       search by name, see below
   F8                  next view
   L / R or Tab        next tab at the top: All, Favourites, WHDLoad, ADF
   A to Z              jump to a letter         PgUp / PgDn    previous or next letter
@@ -33,6 +34,14 @@ KEYS
   F10                 help page with all buttons
   In a game, HOME or the game's own quit key should bring you back to the launcher.
   A WHDLoad game can show a black screen for half a minute or more while it loads. That is normal.
+
+SEARCHING FOR A GAME
+  Press X twice, or F9, or choose "Search for a game" in the menu (MENU or Esc). The games that fit show while you type.
+    Gamepad         Choose a letter with the arrows and press A. Y deletes the last one. X shows the games.
+    Keyboard        Type the name. Backspace deletes the last letter. Enter shows the games.
+  Any part of the name will do. Capitals, spaces and signs don't matter: rtype finds R-Type.
+  With more words, such as desert came, a game must have all of them, in any order. Names that start with your words come first.
+  What you searched for stays at the top of the screen. To see all games again, open the search and press B or Esc.
 
 VIEWS AND FILTERS
   X or F2 opens a page with three lists. Choose with the arrows, then press A or Enter. B or Esc closes it.

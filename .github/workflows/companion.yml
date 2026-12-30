@@ -56,7 +56,7 @@ jobs:
           codesign --verify --strict --verbose=2 "/Applications/Amiga Game Manager Companion.app"
           python3 test/window.py "/Applications/Amiga Game Manager Companion.app/Contents/MacOS/stick-manager" pictures
           # and the way people start it
-          open "/Applications/Amiga Game Manager Companion.app"; sleep 8; screencapture -x pictures/Darwin-4-opened-from-Applications.png
+          open "/Applications/Amiga Game Manager Companion.app"; sleep 8; screencapture -x pictures/Darwin-5-opened-from-Applications.png
           pgrep -f stick-manager
       - name: Windows
         if: runner.os == 'Windows'

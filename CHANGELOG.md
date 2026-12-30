@@ -24,6 +24,10 @@ Amiga Game Manager, the program on the USB stick, and the Companion, the app for
 - A clear message when a WHDLoad file is only an installer and the game itself isn't in it, such as the packages on whdload.de ([#28](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/28)). You can still start it by pressing again.
 - The Companion marks these files, leaves them out of **Tick all**, and can hide them.
 
+### Added
+
+- The Companion can remove games from the stick: tick them on the tab **On your stick** and choose **Remove from stick** ([#12](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/12)). It shows a list and asks first. Your own game folders are never changed, and your saved games stay unless you choose otherwise.
+
 ## [0.26.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26.1) · 29 December 2026
 
 Amiga Game Manager 0.26 (not changed), Companion 0.14

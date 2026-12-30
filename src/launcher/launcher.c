@@ -47,7 +47,7 @@ static const struct { const char *key, *label, *rom, *cfg; } machines[MACHINES] 
 enum { AUTO, NORMAL, FAST, SLOW };                         /* SLOW: 7 MHz, for WHDLoad games */
 
 /* The settings of a game, in the order of the page. The first two have their own places in Game; the others count from 0, which leaves it to AGM and the emulator. */
-enum { S_SPEED, S_MODEL, S_EXACT, S_BLITTER, S_PAD, S_FIRE, S_PORT, S_KB, S_KX, S_KY, S_KL, S_KR, S_TV, S_PICTURE, S_PIXELS, S_LINES, S_ALL };
+enum { S_SPEED, S_MODEL, S_EXACT, S_BLITTER, S_PAD, S_FIRE, S_PORT, S_TV, S_PICTURE, S_PIXELS, S_LINES, S_ALL };
 typedef struct {
     char *path, *file, *name, *cover, *nfo, *info, *about; /* file: name without .lha; info and about: from the .nfo */
     uint32_t *pic, *tile;                      /* CW x CH and TILEW x TILEH, made when near the selection */
@@ -384,12 +384,9 @@ static int speed_of(const Game *g) {
 /* ---------- the settings of one game: a text file for each game that has any, in AGM Data/Game settings on the stick ----------
    Lines that aren't ours go to the emulator as they are, after AGM's own, so that they win. ; or # starts a remark. */
 static const char *const none_on_off[] = { "", "on", "off", 0 }, *const pad_key[] = { "", "joystick", "cd32", 0 }, *const fire_key[] = { "", "hold", "always", 0 }, *const port_key[] = { "", "mouse", "gamepad", 0 },
-    *const tv_key[] = { "", "50", "60", 0 }, *const whole_key[] = { "", "whole", 0 }, *const pixel_key[] = { "", "sharp", 0 }, *const on_key[] = { "", "on", 0 },
-    /* what a button can be: the emulator's own names, but for jump */
-    *const button_key[] = { "", "jump", "Space", "Return", "ESC", "Tab", "Help", "P", "M", "Y", "N", "1", "2", "3", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "CTRL", "Left Alt", "Left Shift", "Left Amiga", "Del", "Cursor Up", "Cursor Down", "Cursor Left", "Cursor Right", 0 };
+    *const tv_key[] = { "", "50", "60", 0 }, *const whole_key[] = { "", "whole", 0 }, *const pixel_key[] = { "", "sharp", 0 }, *const on_key[] = { "", "on", 0 };
 static const struct { const char *key; const char *const *val; } setting[S_ALL] = { { "speed", 0 }, { "model", 0 }, { "exact timing", none_on_off }, { "fast blitter", none_on_off }, { "gamepad", pad_key }, { "autofire", fire_key }, { "second port", port_key },
-    { "button b", button_key }, { "button x", button_key }, { "button y", button_key }, { "button l", button_key }, { "button r", button_key }, { "tv", tv_key }, { "picture", whole_key }, { "pixels", pixel_key }, { "scanlines", on_key } };
-static const char *const button_of[] = { "b", "x", "y", "leftshoulder", "rightshoulder" };      /* from S_KB on, as the emulator calls them */
+    { "tv", tv_key }, { "picture", whole_key }, { "pixels", pixel_key }, { "scanlines", on_key } };
 static int setting_of(const char *key) { for (int i = 0; i < S_ALL; i++) if (!strcasecmp(key, setting[i].key)) return i; return -1; }
 static const char *const remark[] = { "; Settings for this game in Amiga Game Manager. To change them there, hold A or Enter on the game.", "; Below this line you can add settings for the emulator, such as ntsc=true" };
 static char *settings_file(const Game *g, int mode) {
@@ -408,7 +405,7 @@ static int next_setting(char **at, char *l, int room, char *key, char *val) {
     is_++; while (isspace((unsigned char)*is_)) is_++;
     l[k] = '='; memmove(l + k + 1, is_, strlen(is_) + 1);     /* "tv = 60" becomes "tv=60" */
     snprintf(key, 40, "%.*s", k, l); snprintf(val, 40, "%s", l + k + 1);
-    if (!strcasecmp(key, "shape")) { *l = 0; return 3; }     /* only in 0.27-test-4, and it did nothing: forget it */
+    if (!strcasecmp(key, "shape") || !strncasecmp(key, "button ", 7)) { *l = 0; return 3; }      /* only in test versions of 0.27, and they did nothing on the THEA1200: forget them */
     return setting_of(key) >= 0 ? 1 : 2;
 }
 static void load_settings(void) {
@@ -471,8 +468,6 @@ static void add_settings(FILE *f, const Game *g) {
     if (v[S_PAD]) fprintf(f, "joyport1mode=%s\n", v[S_PAD] == 1 ? "djoy" : "cd32joy");
     if (v[S_FIRE]) fprintf(f, "joyport1autofire=%s\n", v[S_FIRE] == 1 ? "normal" : "always");
     if (v[S_PORT]) fprintf(f, "joyport0=%s\njoyport0mode=%s\n", v[S_PORT] == 1 ? "mouse0" : "joy1", v[S_PORT] == 1 ? "mousenowheel" : "djoy");
-    /* the emulator takes these only after joyport1, which stands higher up */
-    for (int i = 0; i < 5; i++) if (v[S_KB + i]) fprintf(f, "joyport1_amiberry_custom_none_%s=%s\n", button_of[i], v[S_KB + i] == 1 ? "Joy2 Up" : button_key[v[S_KB + i]]);
     if (v[S_TV]) fprintf(f, "ntsc=%s\n", v[S_TV] == 2 ? "true" : "false");
     if (v[S_PICTURE]) fprintf(f, "amiberry.gfx_auto_crop=false\n");
     if (v[S_PIXELS]) fprintf(f, "amiberry.scaling_method=0\n");
@@ -1030,8 +1025,6 @@ static const struct { const char *label; const char *const *name; const char *ti
     { "Gamepad type", pad_name, "CD32 gamepad gives games that know it all the buttons. Joystick is for games that act up with it." },
     { "Autofire", fire_name, "Fires again and again. \"All the time\" starts once you have pressed fire in the game." },
     { "Second port", port_name, "Second gamepad is for two players, Mouse is for games that need one." },
-    { "B button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "X button", button_key, "Press left or right to give this button a key, or Up to jump with it." },
-    { "Y button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "L button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "R button", button_key, "Press left or right to give this button a key, or Up to jump with it." },
     { "TV standard", tv_name, "Try 60 Hz if the game is slow and leaves the bottom of the screen empty. The music gets faster too. Not every game follows this." },
     { "Picture", whole_name, "Choose Whole picture if part of the game is missing or the picture jumps." },
     { "Pixels", pixel_name, "Sharp shows the square pixels. Smooth softens them." },
@@ -1043,11 +1036,10 @@ static int set_changed(int i, const Game *g) { return i == S_SPEED ? g->speed : 
 static const char *set_value(int i, const Game *g) {
     int v = g->set[i]; if (i == S_SPEED) { int s = speed_of(g); return s == FAST ? "Fast" : s == SLOW ? "7 MHz, like an A500" : "Normal"; }
     if (i == S_MODEL) return machines[g->machine].label;
-    if (i < S_KB || i > S_KR) return set_text[i].name[v];
-    return !v ? "Automatic" : v == 1 ? "Up, to jump" : v == 4 ? "Esc" : v == 24 ? "Ctrl" : button_key[v];
+    return set_text[i].name[v];
 }
 static void open_settings(int from) { page = 6; inmenu = from; setat = settab = 0; msg_until = 0; }
-/* Changes go to the stick when the player stops for a moment, not at every step through a long row of keys. */
+/* Changes go to the stick when the player stops for a moment, not at every step. */
 static void keep_settings(void) { if (unsaved && !save_settings(unsaved)) tell("The settings could not be saved on the stick"); unsaved = 0; }
 static void change_setting(Game *g, int i, int back_) {
     if (i == S_SPEED) { static const int row[] = { FAST, NORMAL, SLOW }; int n = slow_can(g) ? 3 : 2, k = 0; while (row[k] != speed_of(g)) k++; int to = row[(k + (back_ ? n - 1 : 1)) % n]; g->speed = AUTO; if (speed_of(g) != to) g->speed = to; }

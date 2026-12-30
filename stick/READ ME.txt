@@ -123,8 +123,6 @@ SETTINGS FOR EACH GAME
       Gamepad type          joystick, or the CD32's gamepad for games that use all its buttons
       Autofire              fires again and again, while you hold fire or all the time
       Second port           mouse, or a second gamepad for two players
-      B, X, Y, L, R         give a button a key, such as Space, or Up to jump with it. Some games have their own option for this on their start screen (such as
-                            "blue/second button jumps"). Use one or the other: together they cancel each other out.
     SCREEN
       TV standard           50 Hz as in Europe, or 60 Hz as in America. 60 Hz makes the game and its music faster. Some games choose their own and don't follow this.
       Picture               without empty edges, or the whole picture if part of a game is missing

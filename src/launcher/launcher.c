@@ -785,6 +785,13 @@ static void floppy(int cx, int cy, int r) {                  /* the mark on a ga
         if (n[1] + n[2]) *p = mix(*p, mix(look == GREY && r < 12 ? 0xff0055aa : 0xff3fa7ff, 0xffffffff, n[2] * 256 / (n[1] + n[2])), (n[1] + n[2]) * 16);
     }
 }
+static void bars(int cx, int cy, int r) {                    /* the mark on the paused game */
+    for (int y = -r - 9; y <= r + 9; y++) for (int x = -r - 9; x <= r + 9; x++) {
+        float edge = r + 9 - SDL_sqrtf(x * x + y * y); if (edge <= 0 || cy + y < top_ || cy + y >= end_ || cx + x < 0 || cx + x >= W) continue;
+        uint32_t *p = &px[(cy + y) * W + cx + x]; if (!look || r > 11) *p = mix(*p, 0xff0b1020, edge > 1 ? 225 : edge * 225);
+        int a = x < 0 ? -x : x, gap = (r + 2) / 5, wide = (r * 2 + 2) / 5; if (a >= gap && a <= gap + wide && y >= -r * 3 / 4 && y <= r * 3 / 4) *p = look == GREY && r < 12 ? 0xff000000 : 0xffffffff;
+    }
+}
 /* Buttons as they look: round for the gamepad, in the colours of the THEA1200's own, square for the keyboard. With d = 0 only the width is measured. */
 static int hs = 21;                                          /* size of the words; the buttons follow */
 static int button(uint32_t *d, int x, int y, const char *name, int pad) {
@@ -826,8 +833,9 @@ static void draw_slots(const Game *g) {
     h[n++] = (Hint){ "B", "Esc", "Back" }; hints(look ? 672 : 660, h, n);
 }
 static void state_of(const Game *g, char *t, int room) {     /* "Amiga 500, Kickstart 1.3, 2 disks, fast, 1 saved" */
-    int saves = __builtin_popcount(g->saves); char d[20] = "", sv[20] = ""; if (g->ndisks > 1) snprintf(d, sizeof d, ", %d disks", g->ndisks);
+    int saves = __builtin_popcount(g->saves); char d[20] = "", sv[60] = ""; if (g->ndisks > 1) snprintf(d, sizeof d, ", %d disks", g->ndisks);
     if (saves) snprintf(sv, sizeof sv, ", %d saved", saves);
+    if (g == paused) snprintf(sv + strlen(sv), sizeof sv - strlen(sv), "%s", kept ? ", paused and saved" : ", paused, not saved yet");
     snprintf(t, room, "%s%s, %s%s%s", g->type == ADF ? machines[g->machine].label : "WHDLoad", d, speed_of(g) == FAST ? "fast" : speed_of(g) == SLOW ? "7 MHz" : "normal speed", g->set[S_TV] == 1 ? ", 50 Hz" : g->set[S_TV] == 2 ? ", 60 Hz" : "", sv);
 }
 static const char *tags_of(const Game *g) { const char *t = g->type == ADF ? strpbrk(g->file, "([") : 0; return t ? t : ""; }     /* collections have many versions of a game; this tells them apart */
@@ -845,10 +853,6 @@ static void draw_top(const Game *g, int sel) {               /* what is shown, a
     if (!g) return;
     char n[60], t[160]; snprintf(n, sizeof n, "%d of %d", sel + 1, ngames); text(px, W, H, 0, 26, W - 60 - textw(0, 26, n), look ? 24 : 40, 0xffb9c4d8, n);
     state_of(g, t, sizeof t); text(px, W, H, 0, 20, W - 60 - textw(0, 20, t), look ? 51 : panel ? 74 : 80, 0xffa9b5cb, t);
-}
-static void draw_paused_line(void) {                         /* the views have no room for the picture */
-    if (!paused) return;
-    char t[120]; snprintf(t, sizeof t, "%s: %.70s", kept ? "Paused, and saved" : "Paused, not saved yet", paused->name); text(px, W, H, 0, 20, 60, look ? 80 : 82, 0xffffd166, fit(0, 20, t, 560));
 }
 /* The panel at the right about the chosen game: its cover, up to two screenshots, and the text. A view that has it leaves the screen free from x = 800. */
 enum { SHOTW = 206, SHOTH = 155, BIGW = 392, BIGH = 294 };
@@ -897,11 +901,12 @@ static void draw_row(const Game *g, float pos) {             /* cards in a row: 
         float x = panel ? W / 2 + (d < 0 ? -1 : 1) * (near * 300 + (a > 1 ? (a - 1) * 215 : 0)) : 420 + (d < 0 ? -1 : 1) * (near * 258 + (a > 1 ? (a - 1) * 240 : 0)), y = panel ? 280 : 332, z = (1 - near * 0.4f) * (panel ? 0.88f : 1);
         if (x < -200 || x > (panel ? W + 200 : 1100)) continue;      /* the next but one goes behind the panel */
         shadow(x, y, z, 1 - near); blit(games[i]->pic, x, y, z, near * 70 + (a > 1 ? (a - 1) * 35 : 0));
+        if (games[i] == paused) bars(x, y - 194 * z, 26 * z);      /* also beside the chosen one, so that it can be found */
     }
     if (!panel) {
         if (g->fav) star(420 + 146, 332 - 194, 26);
         if (g->saves) floppy(420 - 146, 332 - 194, 26);
-        draw_paused_line(); draw_details(g); const char *n = fit(1, 38, g->name, 716); text(px, W, H, 1, 38, 420 - textw(1, 38, n) / 2, 570, 0xffffffff, n); return;
+        draw_details(g); const char *n = fit(1, 38, g->name, 716); text(px, W, H, 1, 38, 420 - textw(1, 38, n) / 2, 570, 0xffffffff, n); return;
     }
     char v[64]; snprintf(v, sizeof v, "%.60s", tags_of(g)); text(px, W, H, 0, 18, W - 60 - textw(0, 18, v), look ? 74 : 100, 0xffa3b0c8, v);
     if (g->fav) star(W / 2 + 128, 112, 26);
@@ -928,8 +933,9 @@ static void draw_tiles(const Game *g, float top, int sel) {
         else for (int j = 0; j < TILEH; j++) for (int k = 0, Y = y - TILEH / 2 + j; k < TILEW && Y >= top_ && Y < end_; k++) { uint32_t *p = &px[Y * W + (int)x - TILEW / 2 + k]; *p = mix(*p, 0xff20283a, cover(k, j, TILEW, TILEH, 10)); }
         if (t->fav) star(x + TILEW / 2 - 16, y - TILEH / 2 + 16, 13);
         if (t->saves) floppy(x - TILEW / 2 + 16, y - TILEH / 2 + 16, 13);
+        if (t == paused) bars(x, y - TILEH / 2 + 16, 13);
     }
-    top_ = 0; end_ = H; draw_paused_line(); draw_details(g);
+    top_ = 0; end_ = H; draw_details(g);
     const char *v = fit(1, 30, g->name, 716); text(px, W, H, 1, 30, 420 - textw(1, 30, v) / 2, 598, 0xffffffff, v);
 }
 static void draw_list(const Game *g, int sel) {
@@ -939,18 +945,19 @@ static void draw_list(const Game *g, int sel) {
         const Game *t = games[i]; int y = LISTTOP + (i - first) * LINEH, on = i == sel; const char *k = t->type == ADF ? "ADF" : "WHDLoad"; char types[200] = "";
         if (on) box(px, W, x - 4, y, w + 8, LINEH, 10, PICK);
         for (int b = 0; b < nkinds; b++) if (t->kinds >> b & 1 && strlen(types) + strlen(kinds[b]) < sizeof types - 3) { if (*types) strcat(types, ", "); strcat(types, kinds[b]); }
-        text(px, W, H, on, 23, x + 34, y + 6, on ? 0xffffffff : 0xffe4e9f4, fit(on, 23, t->name, 340));
+        text(px, W, H, on, 23, x + 34, y + 6, on ? 0xffffffff : 0xffe4e9f4, fit(on, 23, t->name, t == paused ? 300 : 340));
         text(px, W, H, 0, 18, x + 420, y + 10, on ? 0xffffe6d8 : 0xffa9b5cb, fit(0, 18, types, 196));
         int pw = textw(1, 15, k) + 20; uint32_t c = t->type == ADF ? 0xffc2410c : 0xff0055aa;      /* white on the chosen line, which is as orange as ADF */
         box(px, W, x + w - 8 - pw, y + 8, pw, 23, 11, on ? 0xffffffff : c); text(px, W, H, 1, 15, x + w + 2 - pw, y + 10, on ? c : 0xffffffff, k);
         if (t->fav) star(x + 17, y + LINEH / 2, 9);
         if (t->saves) floppy(x + 396, y + LINEH / 2, 10);
+        if (t == paused) bars(x + 358, y + LINEH / 2, 10);
     }
     if (ngames > LINES) {                                    /* where this is in the whole list */
         int all_ = LINES * LINEH, h = all_ * LINES / ngames; if (h < 24) h = 24;
         box(px, W, x + w + 17, LISTTOP, 6, all_, 3, 0xff2a3550); box(px, W, x + w + 17, LISTTOP + (all_ - h) * first / (ngames - LINES), 6, h, 3, PICK);
     }
-    draw_paused_line(); draw_details(g);
+    draw_details(g);
 }
 static void draw(float pos, float top, int sel) {
     const Game *g = ngames ? games[sel] : 0; memcpy(px, back, W * H * 4); draw_top(g, sel);
@@ -966,7 +973,7 @@ static void draw(float pos, float top, int sel) {
     if (panel) { if (msg_until > SDL_GetTicks()) centred(0, 24, look ? 672 : 660, 0xffffd166, msg); return; }
     if (page) return;                                        /* that has its own row */
     Hint h[7]; int n = 0;                                    /* only what is needed often: the rest is in the menu and on the help page */
-    if (paused) h[n++] = (Hint){ "HOME", "F6", "Resume" };
+    char go[80]; if (paused) { snprintf(go, sizeof go, "Resume %.60s", paused->name); snprintf(go, sizeof go, "%s", fit(0, hs, go, 230)); h[n++] = (Hint){ "HOME", "F6", go }; }      /* by name, because its mark can be off the screen */
     if (g) { h[n++] = (Hint){ "A", "Enter", "Play" }; h[n++] = (Hint){ "Hold A", "Hold Enter", "Settings" }; h[n++] = (Hint){ "B", "F7", "Saved games" }; h[n++] = (Hint){ "Y", "F1", "Favourite" }; }
     h[n++] = (Hint){ "X", "F2", "Search" }; h[n++] = (Hint){ "MENU", "Esc", "Menu" };
     if (msg_until > SDL_GetTicks()) centred(0, 22, 638, 0xffffd166, msg);
@@ -1186,7 +1193,7 @@ static void draw_help(void) {
         *const note[] = { "A paused game that is not in a slot is lost", "when you switch off or start another game." };
     int x = 40, y = 28, l = x + 36, m = 690; panel_box(x, y, W - 2 * x, 628); both = 1;
     HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 13; i++) hint(px, l, y + 64 + i * 42, choose + i, 0xffe4e9f4);
-    HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); hint(px, m, y + 108, &again, 0xffe4e9f4); hint(px, m, y + 150, &disk, 0xffe4e9f4);
+    HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); bars(m + hint(px, m, y + 108, &again, 0xffe4e9f4) + 26, y + 123, 11); hint(px, m, y + 150, &disk, 0xffe4e9f4);
     HEAD(m, y + 208, "Saving a game"); for (int i = 0; i < 3; i++) text(px, W, H, 0, 22, m, y + 250 + i * 34, 0xffe4e9f4, save[i]);
     HEAD(m, y + 370, "Going back to a saved game"); for (int i = 0; i < 2; i++) text(px, W, H, 0, 22, m, y + 412 + i * 34, 0xffe4e9f4, load[i]);
     floppy(m + textw(0, 22, load[0]) + 26, y + 427, 11);

@@ -28,9 +28,7 @@ KEYS
   L / R or Tab        next tab at the top: All, Favourites, WHDLoad, ADF
   A to Z              jump to a letter         PgUp / PgDn    previous or next letter
                       On the gamepad: Up / Down in the carousel, Left / Right in the list
-  Hold A or Enter     settings for this game, see below
-  F3                  ADF games: which Amiga and Kickstart to use
-  F4                  fast or normal speed for this game
+  Hold A or Enter     settings for this game: speed, Amiga model and more, see below. F3 opens them too.
   F5                  themes
   B or F7             saved games
   HOME or F6          resume the paused game
@@ -98,7 +96,7 @@ ADF GAMES
     Amiga 500, Kickstart 1.2         if the name has [KS1.2]
     Amiga 500 Plus, Kickstart 2.04   if the name has [KS2.0] or [KS2.04], or the disk has the newer format
     Amiga 1200, Kickstart 3.1        if the name has (AGA)
-  Does a game not start? Hold A or Enter on it and try another "Amiga model", or press F3. WHDLoad games choose their own Kickstart.
+  Does a game not start? Hold A or Enter on it and try another "Amiga model". WHDLoad games choose their own Kickstart.
   A game that saves on its disk never changes your .adf file. The saved copy is in AGM Data/Saved disks.
   Delete that copy to go back to the original disk.
   Favourites, the layout and the theme are in AGM Data/my games.txt.
@@ -106,7 +104,7 @@ ADF GAMES
 SPEED
   Games start in fast mode: WHDLoad games get all the speed the THEA1200 has, floppy games get faster drives.
   In fast mode the drives are silent. For the sound of a real drive, use normal speed.
-  Does a game stutter, run too fast or not load? Choose it and press F4, or change "Speed" in its settings, for normal speed. That is remembered.
+  Does a game stutter, run too fast or not load? Hold A or Enter on it and set "Speed" to normal. That is remembered.
   To give every game normal speed, add this line to AGM Data/my games.txt:   normal *
   Games that the WHDLoad package lists with a speed of their own keep it.
 

@@ -1071,12 +1071,12 @@ static void draw_search(void) {
 }
 static void draw_help(void) {
     static const Hint choose[] = { { 0, "Arrows", "Choose a game" }, { "L / R", "Tab", "All, Favourites, WHDLoad or ADF" }, { 0, "Up / Down", "Next letter, in the carousel" }, { 0, "Left / Right", "Next letter, in the list" }, { 0, "A to Z", "Go to a letter" }, { "A", "Enter", "Play" }, { "B", "F7", "Saved games" },
-        { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "Search by name" }, { 0, "F8", "Next layout: carousel, tiles, list" }, { "Hold A", "Enter", "Settings for this game" }, { 0, "F3 / F4", "Its Amiga model / speed" }, { 0, "F5", "Change the theme" }, { "MENU", "Esc", "Menu" } };
+        { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "Search by name" }, { 0, "F8", "Next layout: carousel, tiles, list" }, { "Hold A", "F3", "Settings for this game" }, { 0, "F5", "Change the theme" }, { "MENU", "Esc", "Menu" } };
     static const Hint home = { "HOME", 0, "Pause and come back here" }, again = { "HOME", "F6", "Resume, once you are back here" }, disk = { "HOME + R", 0, "Next disk, if the game asks for it" };
     static const char *const save[] = { "1.  In the game, press HOME.", "2.  Press B to see the four slots.", "3.  Choose an empty slot and press A." }, *const load[] = { "1.  Choose a game with this mark and press B.", "2.  Choose the slot and press A." },
         *const note[] = { "A paused game that is not in a slot is lost", "when you switch off or start another game." };
     int x = 40, y = 28, l = x + 36, m = 690; panel_box(x, y, W - 2 * x, 628); both = 1;
-    HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 14; i++) hint(px, l, y + 64 + i * 39, choose + i, 0xffe4e9f4);
+    HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 13; i++) hint(px, l, y + 64 + i * 42, choose + i, 0xffe4e9f4);
     HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); hint(px, m, y + 108, &again, 0xffe4e9f4); hint(px, m, y + 150, &disk, 0xffe4e9f4);
     HEAD(m, y + 208, "Saving a game"); for (int i = 0; i < 3; i++) text(px, W, H, 0, 22, m, y + 250 + i * 34, 0xffe4e9f4, save[i]);
     HEAD(m, y + 370, "Going back to a saved game"); for (int i = 0; i < 2; i++) text(px, W, H, 0, 22, m, y + 412 + i * 34, 0xffe4e9f4, load[i]);
@@ -1824,7 +1824,7 @@ int main(int argc, char **argv) {
     int sel = 0, held = 0, quit = 0, dirty = 1, rest = 0; float pos = 0, top = 0; uint32_t next = 0, calm = 0, last = SDL_GetTicks();
     const char *keys = getenv("CAR_KEYS"); uint32_t keyat = SDL_GetTicks() + 500;
     while (!quit) {
-        int act = 0; SDL_Event e;                            /* l r U D: move, u d: letter, [ ]: tab, p: play, f: favourite, t: types of games, /: search, w: next view, m: which Amiga, s: speed, b: themes, v: saved games, o: settings of the game, c: back, h: go on with the paused game, ?: help, q: menu */
+        int act = 0; SDL_Event e;                            /* l r U D: move, u d: letter, [ ]: tab, p: play, f: favourite, t: types of games, /: search, w: next view, b: themes, v: saved games, o: settings of the game, c: back, h: go on with the paused game, ?: help, q: menu */
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) quit = 1;
             { int k = e.type == SDL_KEYDOWN ? 1 : e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_JOYBUTTONDOWN || (e.type == SDL_CONTROLLERAXISMOTION && abs(e.caxis.value) > 16000) || (e.type == SDL_JOYAXISMOTION && abs(e.jaxis.value) > 16000) ? 0 : bykeys;
@@ -1846,7 +1846,7 @@ int main(int argc, char **argv) {
                 else if (e.key.repeat) ;
                 else if (k == SDLK_PAGEUP) act = 'u'; else if (k == SDLK_PAGEDOWN) act = 'd'; else if (k == SDLK_F8) act = 'w'; else if (k == SDLK_F9) act = '/'; else if (k == SDLK_F10 || k == SDLK_HELP) act = '?'; else if (k == SDLK_F7) act = 'v';
                 else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) act = 'p'; else if (k == SDLK_ESCAPE) act = 'q';
-                else if (k == SDLK_F1) act = 'f'; else if (k == SDLK_F2) act = '/'; else if (k == SDLK_TAB) act = e.key.keysym.mod & KMOD_SHIFT ? '[' : ']'; else if (k == SDLK_F3) act = 'm'; else if (k == SDLK_F4) act = 's'; else if (k == SDLK_F5) act = 'b'; else if (k == SDLK_F6 || k == SDLK_HOME) act = 'h';
+                else if (k == SDLK_F1) act = 'f'; else if (k == SDLK_F2) act = '/'; else if (k == SDLK_TAB) act = e.key.keysym.mod & KMOD_SHIFT ? '[' : ']'; else if (k == SDLK_F3) act = 'o'; else if (k == SDLK_F5) act = 'b'; else if (k == SDLK_F6 || k == SDLK_HOME) act = 'h';
                 else if (k >= 'a' && k <= 'z' && !panel && !page) { for (int i = 0; i < ngames; i++) if (letter(i) == toupper(k)) { sel = i; break; } dirty = 1; }
             }
             if (e.type == SDL_CONTROLLERBUTTONDOWN) switch (e.cbutton.button) {
@@ -1906,9 +1906,8 @@ int main(int argc, char **argv) {
             if (!page) { msg_until = 0; pos = sel; top = first_tile(sel); rest = 0; }
             act = ' ';
         } else if (page == 6 && act && act != 'h') {         /* the settings of the game */
-            if (act == 'c' || act == 'q' || !cur) { page = inmenu; msg_until = 0; }
+            if (act == 'c' || act == 'q' || act == 'o' || !cur) { page = inmenu; msg_until = 0; }
             else if (act == 'U' || act == 'D') { msg_until = 0; do setat = (setat + (act == 'U' ? S_ALL - 1 : 1)) % S_ALL; while (!set_shows(setat, cur)); }
-            else if (act == 's' || (act == 'm' && cur->type == ADF)) change_setting(cur, setat = act == 's' ? S_SPEED : S_MODEL, 0);
             else if (act == 'p' || ((act == 'l' || act == 'r') && setat != S_BACK)) change_setting(cur, setat, act == 'l');
             act = ' ';
         } else if (page && act && act != 'h') {                     /* the menu or the help page is open */
@@ -1920,7 +1919,8 @@ int main(int argc, char **argv) {
             else if (act == '/') open_search();
             else if (act == 'U') menuat = (menuat + n - 1) % n;
             else if (act == 'D') menuat = (menuat + 1) % n;
-            act = act == 'm' || act == 's' || act == 'w' ? act : ' ';      /* F3, F4 and F8 work in the menu too */
+            else if (act == 'o' && cur) open_settings(1);
+            act = act == 'w' ? act : ' ';                    /* F8 works in the menu too */
             if (go && menu_changes(on)) { act = 'w'; back_ = go < 0; }
             else if (pick == M_RESUME) act = 'h';
             else if (pick == M_SETTINGS) open_settings(1);
@@ -1993,8 +1993,6 @@ int main(int argc, char **argv) {
             if (!save_choice("|favourite|", g->fav ? "favourite" : 0, g->file)) tell("The favourites could not be saved on the stick");
             if (filter == FAVOURITES) { int s = sel; set_filter(FAVOURITES, 0); sel = s < ngames ? s : ngames ? ngames - 1 : 0; pos = sel; }
         }
-        if (act == 's' && ngames) change_setting(games[sel], S_SPEED, 0);
-        if (act == 'm' && ngames && games[sel]->type == ADF) change_setting(games[sel], S_MODEL, 0);
         if (act == 'p' && ngames) {
             if (only_installer(games[sel])) { lg("only an installer: %s", games[sel]->path); tell("This can't start: the file is only an installer, without the game in it"); msg_until += 3600000; stays = 1; }
             else if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");

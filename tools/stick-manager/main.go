@@ -150,7 +150,7 @@ func (a *App) scanFor(quiet bool) {
 	}()
 }
 
-// withStick looks at the stick afresh: marks what is on it, adds games that are only there, and counts those without a cover or details.
+// withStick looks at the stick afresh: marks what is on it, adds games that are only there, and counts those without a cover, details or screenshots.
 func withStick(games []*Game, stick string, names map[string]string) (all, there []*Game, bare int) {
 	for _, g := range games {
 		if g.Source >= 0 {
@@ -473,7 +473,7 @@ func (a *App) startCovers() error {
 	}
 	todo := wantCovers(stick, a.stick)
 	if len(todo) == 0 {
-		return bad{"Every game on the stick already has a cover and details."}
+		return bad{"Every game on the stick already has a cover, details and screenshots."}
 	}
 	a.stopWork.Store(false)
 	a.endQuiet()

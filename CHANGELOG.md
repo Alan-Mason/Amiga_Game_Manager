@@ -17,12 +17,14 @@ Amiga Game Manager 0.27, Companion 0.15
 - Settings for each game: hold A or Enter on a game ([#6](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/6)). Speed, Amiga model, 50 or 60 Hz and the picture, each kept in a small text file for the game in `AGM Data/Game settings`. Other settings of the emulator can be added to that file on a PC. A short press on A still plays the game, and it now starts when you let go.
 - Search for a game by name: press X or F2 ([#8](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/8)). Type on a keyboard, or choose letters on the screen with a gamepad. You can start a game right from the list of results.
 - A clear message instead of a DOS error when a WHDLoad file is only an installer and the game itself isn't in it, such as the packages on whdload.de ([#28](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/28)). Such a file no longer starts.
+- Screenshots of the games as well as covers ([#38](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/38)). The list and the tiles have a panel with the cover, up to two screenshots and the description of the chosen game. The Companion fetches the screenshots together with the covers, also for games that are already on the stick: choose **Get covers**.
 - The Companion marks these files, leaves them out of **Tick all**, and can hide them.
 - The Companion can remove games from the stick: tick them on the tab **On your stick** and choose **Remove from stick** ([#12](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/12)). It shows a list and asks first. Your own game folders are never changed, and your saved games stay unless you choose otherwise.
 
 ### Changed
 
 - The message that the screen can go black shows only with your first game ([#4](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/4)). After that, a loading screen shows the cover, the name, the file and the buttons to use while you play.
+- The tiles show 15 games at a time instead of 24, to make room for the panel.
 - The bottom row has only the buttons you need most, and shows them for the gamepad or the keyboard, whichever you used last.
 - The menu has everything else, in three groups: this game (its settings), the list of games (layout, type of game) and Amiga Game Manager (theme, help, Workbench, leave). The F keys still work, but F2 and X now open the search instead of the views and filters.
 - `AGM Data/log.txt` shows which disks were in the drives when you paused a floppy game.

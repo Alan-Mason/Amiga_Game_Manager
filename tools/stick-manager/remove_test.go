@@ -60,6 +60,8 @@ func TestRemove(t *testing.T) {
 	put(t, stick+"/AGM Data/Saved games/Zool_v1.0/1.uss", "x")
 	put(t, stick+"/AGM Data/Saved disks/Mine/disk1.adf", "x")
 	put(t, stick+"/AGM Data/Saved games/Alien_v1.0/1.uss", "x")
+	put(t, stick+"/Covers/Zool_v1.0.screenshot1.jpg", "x")
+	put(t, stick+"/Covers/Zool_v1.0.screenshot2.jpg", "x")
 	put(t, stick+"/AGM Data/my games.txt", "favourite Zool_v1.0")
 	before, mine := allFiles(t, stick), allFiles(t, src)
 
@@ -96,7 +98,7 @@ func TestRemove(t *testing.T) {
 		}
 	}
 	p, s, gone := run(false, "Zool_v1.0")
-	same("both copies and the cover, not the saves", gone, "WHDLoad/Zool_v1.0.lha", "Demos/Zool_v1.0.lha", "Covers/Zool_v1.0.jpg", "Covers/zool_v1.0.NFO")
+	same("both copies and the cover, not the saves", gone, "WHDLoad/Zool_v1.0.lha", "Demos/Zool_v1.0.lha", "Covers/Zool_v1.0.jpg", "Covers/zool_v1.0.NFO", "Covers/Zool_v1.0.screenshot1.jpg", "Covers/Zool_v1.0.screenshot2.jpg")
 	if !p.Games[0].Saves || p.Games[0].Only || s.Problems != nil || s.Bytes != 8 {
 		t.Fatalf("%+v %+v", p.Games[0], s)
 	}
@@ -124,7 +126,7 @@ func TestRemove(t *testing.T) {
 			}
 		}
 	}
-	if len(before)-len(allFiles(t, stick)) != 10 {
+	if len(before)-len(allFiles(t, stick)) != 12 {
 		t.Fatal(allFiles(t, stick))
 	}
 

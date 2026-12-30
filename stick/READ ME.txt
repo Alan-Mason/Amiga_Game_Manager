@@ -54,7 +54,7 @@ SEARCHING FOR A GAME
 THE MENU
   Press MENU or Esc. Up and Down choose a line. B or Esc goes back.
     Settings for this game   the same page as holding A, see below
-    Layout          Change it with Left and Right. Carousel (large cards in a row), Tiles (24 covers at a time) or List (names, with the cover beside them)
+    Layout          Change it with Left and Right. Carousel (large cards in a row), Tiles (15 covers at a time) or List (names). Tiles and List show the cover, screenshots and description beside them
     Type of game    A or Enter opens the list. Puzzle, Shooter, Platform and so on, with the number of games. A game can have more than one type.
   The tabs at the top (L and R) and the type work together: ADF and Puzzle gives the puzzle games on floppy. "All types" takes the type filter off.
   The layout is remembered. The tab and the type start at All again each time.
@@ -124,13 +124,15 @@ SETTINGS FOR EACH GAME
   If you know the emulator (Amiberry), you can add its settings to that file on a PC, one on each line, such as:   ntsc=true
   They win over the launcher's own, and a wrong one can stop the game from starting. Delete the line, or the file, to undo it.
 
-COVERS, DATES AND DESCRIPTIONS
-  Amiga Game Manager Companion, the program for Windows, Mac and Linux, fetches a cover, release date and short
-  description for each game from the LaunchBox Games Database (gamesdb.launchbox-app.com) and puts them in the folder Covers.
+COVERS, SCREENSHOTS, DATES AND DESCRIPTIONS
+  Amiga Game Manager Companion, the program for Windows, Mac and Linux, fetches a cover, up to two screenshots, the release
+  date and a short description for each game from the LaunchBox Games Database (gamesdb.launchbox-app.com) and puts them in the folder Covers.
   Without it: put the stick in a Windows PC and double-click "Get covers and details.bat" at the top of the stick.
+  That gets no screenshots.
 
   To use your own instead, for a game called Lemmings_v1.0.lha:
   Lemmings_v1.0.jpg (or .png) is the cover. Put it next to the game or in Covers.
+  Lemmings_v1.0.screenshot1.jpg and Lemmings_v1.0.screenshot2.jpg (or .png) are screenshots, in the same places.
   Lemmings_v1.0.nfo is a text file: line 1 shows under the name, the rest is the description.
   For the type filter, end line 1 with the type, for example:   1991  ·  Psygnosis  ·  Puzzle
   For an ADF game, leave the disk number out: Turrican.jpg for Turrican (Disk 1 of 2).adf.

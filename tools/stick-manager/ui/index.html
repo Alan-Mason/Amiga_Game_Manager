@@ -194,7 +194,7 @@ aside button{white-space:normal;text-align:left}
 
 <aside id="info" aria-label="About the game"></aside>
 
-<footer><div id="sum"></div><span class="grow"></span><button id="none" class="link">Untick all</button><label class="check" id="too"><input type="checkbox" id="getCovers"><span>Get covers and descriptions too<small id="firstTime"></small></span></label><button id="copy" class="main">Copy to stick</button><button id="remove" class="danger" hidden>Remove from stick…</button></footer>
+<footer><div id="sum"></div><span class="grow"></span><button id="none" class="link">Untick all</button><label class="check" id="too"><input type="checkbox" id="getCovers"><span>Get covers, screenshots and descriptions too<small id="firstTime"></small></span></label><button id="copy" class="main">Copy to stick</button><button id="remove" class="danger" hidden>Remove from stick…</button></footer>
 
 <dialog id="chooser"><h1 id="chTitle"></h1>
   <form class="go" id="chGo"><input type="text" id="chPath" aria-label="Folder path" placeholder="Pick below, or paste a path"><button>Open</button></form>
@@ -478,7 +478,7 @@ function top_() {
   $("rescan").hidden = !state.sources.length; $("rescan").disabled = scan.running; looking();
   const s = state.stick;
   $("stick").replaceChildren(s.path ? pathRow("stick", s.path, !s.ok ? "not connected" : scan.running ? "looking…" : many(s.games, "game"), s.ok ? "ok" : "bad") : el("div", "No stick chosen yet.", "none"));
-  $("onstick").textContent = !s.ok ? "" : [size(s.free) + " free", s.launcher ? `Amiga Game Manager ${s.version ? s.version + " " : ""}is on it` : "Amiga Game Manager is not on it, but you can still copy games", scan.running || !s.games ? "" : s.noCover ? `${s.noCover.toLocaleString()} without a cover or details` : "all with a cover and details"].filter(Boolean).join(" · ");
+  $("onstick").textContent = !s.ok ? "" : [size(s.free) + " free", s.launcher ? `Amiga Game Manager ${s.version ? s.version + " " : ""}is on it` : "Amiga Game Manager is not on it, but you can still copy games", scan.running || !s.games ? "" : s.noCover ? `${s.noCover.toLocaleString()} without a cover, details or screenshots` : "all with a cover, details and screenshots"].filter(Boolean).join(" · ");
   $("covers").hidden = !s.ok || !s.games; $("covers").disabled = scan.running || !s.noCover;
 }
 function looking() { // the folder that is being read now
@@ -565,12 +565,12 @@ function covering(c, copied) { // copied: the copy that it follows
   if (closed || !c.running && !c.finished) return;
   if (!$("copying").open) $("copying").showModal();
   const no = [...(copied ? copied.problems || [] : []), ...(c.missing || [])], lost = (c.missing || []).length, mb = c.step.startsWith("Downloading the games");
-  $("cpTitle").textContent = c.running ? (c.kind === "details" ? "Getting game types and pictures" : "Getting covers and details") : c.error ? copied ? "Games copied, but not all covers" : "That didn't work" : c.stopped ? copied ? "Games copied, covers stopped" : "Stopped" : c.kind === "details" ? "Game types and descriptions added" : copied ? copied.problems ? "Copied, but some files were left out" : "Games and covers copied" : "Covers and details added";
+  $("cpTitle").textContent = c.running ? (c.kind === "details" ? "Getting game types and pictures" : "Getting covers and screenshots") : c.error ? copied ? "Games copied, but not all covers" : "That didn't work" : c.stopped ? copied ? "Games copied, covers stopped" : "Stopped" : c.kind === "details" ? "Game types and descriptions added" : copied ? copied.problems ? "Copied, but some files were left out" : "Games and covers copied" : "Covers, screenshots and details added";
   if (c.running && !c.all) $("cpBar").removeAttribute("value"); else { $("cpBar").max = c.all || 1; $("cpBar").value = c.all ? c.done : 1; }
   $("cpStop").hidden = !c.running; $("cpClose").hidden = c.running;
   $("cpText").textContent = c.running ? c.step + (c.all ? `: ${mb ? size(c.done) + " of " + size(c.all) : c.done.toLocaleString() + " of " + c.all.toLocaleString()}` : "") + "."
     : c.kind === "details" ? c.error ? c.error + "." : c.stopped ? "Nothing was changed." : `Found ${many(c.notes, "game")} of your ${games.length.toLocaleString()}. Click a game to see its picture and description.`
-    : (copied ? `${many(copied.done, "file")} copied${copied.skipped ? `, ${copied.skipped.toLocaleString()} already there` : ""}. ` : "") + `${c.error ? c.error + ". " : ""}Added ${many(c.pictures, "cover")} and details for ${many(c.notes, "game")}.` + (lost ? ` Nothing or only part was found for ${lost.toLocaleString()}, listed here and in Covers/Not found.txt.` : c.stopped || c.error ? " Get covers again to carry on." : " Eject the stick before you take it out.");
+    : (copied ? `${many(copied.done, "file")} copied${copied.skipped ? `, ${copied.skipped.toLocaleString()} already there` : ""}. ` : "") + `${c.error ? c.error + ". " : ""}Added ${many(c.pictures, "cover")}, screenshots for ${many(c.shots, "game")} and details for ${many(c.notes, "game")}.` + (lost ? ` Nothing or only part was found for ${lost.toLocaleString()}, listed here and in Covers/Not found.txt.` : c.stopped || c.error ? " Get covers again to carry on." : " Eject the stick before you take it out.");
   $("problems").hidden = !no.length; if (!c.running) $("problems").replaceChildren(...no.map(p => el("li", p)));
 }
 
@@ -581,7 +581,7 @@ $("remove").onclick = guard(async () => {
   try { asked = await api("unstick", { ids: [...leaving] }); } finally { summary(); }
   const l = asked.games, only = l.filter(g => g.only).length, saves = l.filter(g => g.saves).length, one = l.length === 1;
   $("rmTitle").textContent = `Remove ${many(l.length, "game")} from your stick?`; $("rmGo").textContent = `Remove ${many(l.length, "game")}`;
-  $("rmText").textContent = `This deletes ${one ? "this game" : "these games"} from ${state.stick.path}, with ${one ? "its cover and description" : "their covers and descriptions"}. It frees ${size(asked.bytes)}. The games in your own folders stay as they are.`;
+  $("rmText").textContent = `This deletes ${one ? "this game" : "these games"} from ${state.stick.path}, with ${one ? "its cover, screenshots and description" : "their covers, screenshots and descriptions"}. It frees ${size(asked.bytes)}. The games in your own folders stay as they are.`;
   $("rmOnly").hidden = !only; $("rmOnly").textContent = (one ? "This game is" : only === l.length ? "All of them are" : `${only.toLocaleString()} of them ${only === 1 ? "is" : "are"}`) + " in none of your folders, so the stick may have your only copy.";
   $("rmList").replaceChildren(...l.map(g => { const r = el("li", g.name); r.append(el("small", g.file + (g.only ? " · not in your folders" : "") + (g.saves ? " · has saved games" : ""))); return r; }));
   $("rmKept").hidden = !asked.kept; $("rmKept").textContent = `${many(asked.kept, "disk")} will stay, because another version on the stick needs ${asked.kept === 1 ? "it" : "them"}.`;

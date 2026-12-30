@@ -1,6 +1,6 @@
 # Amiga Game Manager Companion
 
-Choose Amiga games from the folders on your computer and copy them to the USB stick for [Amiga Game Manager](../../README.md) on the THEA1200, with their covers and descriptions. For Windows, Mac and Linux.
+Choose Amiga games from the folders on your computer and copy them to the USB stick for [Amiga Game Manager](../../README.md) on the THEA1200, with their covers, screenshots and descriptions. For Windows, Mac and Linux.
 
 You don't need it to play: you can also copy games to the stick by hand.
 
@@ -22,7 +22,7 @@ You don't need it to play: you can also copy games to the stick by hand.
 - Shows what is on the stick already, how much space is free and which games have no cover.
 - Remembers your folders and games, so the list is there when you start it again.
 - **Careful with your files:** your game folders are only read, and copying never replaces or deletes anything on the stick. Only **Update stick** replaces files (the program's own), and only **Remove from stick** deletes games. Both ask first.
-- From version 0.15: removes games from the stick, with their covers and descriptions. It shows a list and asks first, and says which games are in none of your folders. Your saved games stay, unless you choose otherwise.
+- From version 0.15: removes games from the stick, with their covers, screenshots and descriptions. It shows a list and asks first, and says which games are in none of your folders. Your saved games stay, unless you choose otherwise.
 - From version 0.15: marks WHDLoad files that are only an installer, without the game in it, and leaves them out of **Tick all**.
 - From version 0.14: says when there is a newer Companion, with a button to download it, and when the stick has an older Amiga Game Manager. **Update stick** then puts the new one on it and keeps your games, covers, saves, favourites and settings.
 
@@ -72,7 +72,7 @@ One Go program. It serves its page (`ui/index.html`) to this computer only, on a
 
 - `names.go`: what file names mean. `diskPart` and `pretty` follow `disk_part` and `pretty` in the launcher, so change them together.
 - `scan.go`: finds the games and groups their disks as the launcher does (`add_disk`, `complete_sets`).
-- `covers.go`: covers and details from the LaunchBox Games Database. `Get covers and details.cs` on the stick has the same matching, so change them together.
+- `covers.go`: covers, screenshots and details from the LaunchBox Games Database. `Get covers and details.cs` on the stick has the same matching, so change them together.
 - `details.go`: types, pictures and descriptions for the list, and the list remembered from last time.
 - `window_*.go`: the program's own window, with the web view that the system has: WebView2, WKWebView or WebKitGTK. No C compiler is needed, thanks to [go-webview2](https://github.com/wailsapp/go-webview2) and [purego](https://github.com/ebitengine/purego). Without a web view, the page opens in the browser.
 - `browse_*.go`: the folder window of Windows, macOS and Linux, else one in the page.

@@ -9,7 +9,7 @@ There are two programs here:
 | Program | Runs on | What it does |
 | --- | --- | --- |
 | **Amiga Game Manager** | THEA1200, from a USB stick | Shows your games and plays them. This page is about it. |
-| **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows, Mac and Linux | Optional. Finds the games on your computer, copies them to the stick and fetches covers and descriptions. |
+| **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows, Mac and Linux | Optional. Finds the games on your computer, copies them to the stick and fetches covers, screenshots and descriptions. |
 
 ## Download
 
@@ -49,7 +49,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 - Tabs for all games, favourites, WHDLoad and ADF.
 - A filter by type of game, such as puzzle, shooter or platform.
 - Favourites, and jumping from letter to letter.
-- Covers, release dates, makers and descriptions.
+- Covers, screenshots, release dates, makers and descriptions.
 
 **The rest**
 - Works with THEGamepad or a keyboard. The buttons on screen have the gamepad's colours.
@@ -64,11 +64,11 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![The four save slots of a game, three with a picture and one empty](docs/saves.jpg)
 
-**Tiles:** 24 covers at a time. A star marks a favourite, and a blue floppy marks a saved game.
+**Tiles:** 15 covers at a time, with the cover, screenshots and description of the chosen game beside them. A star marks a favourite, and a blue floppy marks a saved game.
 
 ![Games as tiles](docs/tiles.jpg)
 
-**List:** names and types, with the cover and description beside them.
+**List:** names and types, with the cover, screenshots and description beside them.
 
 ![Games as a list](docs/list.jpg)
 

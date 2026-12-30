@@ -34,7 +34,7 @@
 enum { W = 1280, H = 720, CW = 330, CH = 430, MAXG = 8000, KEEP = 9, DISKS = 20, AX = 12, AW = CW - 2 * AX, AH = 352, ROUND = 18, SLOTS = 4, TW = 140, TH = 105 };   /* a card is CW x CH; the cover on it is AW x AH, at AX, AX */
 enum { ALL, FAVOURITES, WHDLOAD, ADF, FILTERS };
 enum { ROW, TILES, LIST, VIEWS };                            /* the ways to look at the games */
-enum { COLS = 8, TILEW = 128, TILEH = 147, PITCHX = 147, PITCHY = 164, TILETOP = 116, TILEROWS = 3, LINES = 13, LINEH = 39, LISTTOP = 120 };
+enum { COLS = 5, TILEW = 128, TILEH = 147, PITCHX = 147, PITCHY = 164, TILETOP = 116, TILEROWS = 3, LINES = 13, LINEH = 39, LISTTOP = 120 };
 #define PICK pick_of[look]                                    /* the colour of whatever is chosen, on every page */
 enum { ANY = -1, UNKNOWN = -2, KINDS = 64 };                 /* the filter for the type of game: these, or a place in kinds */
 /* the Amigas a floppy game can run on. Kickstarts without a path come from THEA1200/Kickstarts on the stick. */
@@ -49,6 +49,7 @@ enum { AUTO, NORMAL, FAST };
 typedef struct {
     char *path, *file, *name, *cover, *nfo, *info, *about; /* file: name without .lha; info and about: from the .nfo */
     uint32_t *pic, *tile;                      /* CW x CH and TILEW x TILEH, made when near the selection */
+    char *shot[2];                             /* pictures of the game itself, or 0 */
     uint64_t kinds;                            /* types of game, like Puzzle: one bit for each place in kinds */
     int saves;                                 /* one bit for each filled place */
     char *key; int hit;                        /* for the search: the name in plain letters, and how well it fits (0 best, -1 not at all) */
@@ -259,7 +260,8 @@ static void complete_sets(int from) {
     nall = n;
 }
 static void scan(const char *dir, const Names *covers, int depth, int zips) {     /* zips: a .zip here holds a floppy */
-    static const char *const pics[] = { ".jpg", ".png", ".jpeg", 0 }, *const nfo[] = { ".nfo", 0 };
+    static const char *const pics[] = { ".jpg", ".png", ".jpeg", 0 }, *const nfo[] = { ".nfo", 0 },
+        *const shots[2][4] = { { ".screenshot1.jpg", ".screenshot1.png", ".screenshot1.jpeg", 0 }, { ".screenshot2.jpg", ".screenshot2.png", ".screenshot2.jpeg", 0 } };
     Names l = names(dir); int from = nall;
     for (int k = 0; k < l.n && nall < MAXG; k++) {
         const char *f = l.name[k]; char *p = fmt("%s/%s", dir, f); struct stat st; int n = strlen(f);
@@ -280,6 +282,7 @@ static void scan(const char *dir, const Names *covers, int depth, int zips) {   
         g->seen = 1;
         if (!(g->cover = beside(&l, g->file, pics)) && !(g->cover = beside(covers, g->file, pics))) g->cover = beside(covers, g->name, pics);
         if (!(g->nfo = beside(&l, g->file, nfo))) g->nfo = beside(covers, g->file, nfo);
+        for (int i = 0, n = 0; i < 2; i++) { char *p = beside(&l, g->file, shots[i]); if (!p) p = beside(covers, g->file, shots[i]); if (p) g->shot[n++] = p; }
         if (g->nfo) details = 1;                                 /* read when the game comes near */
     }
     names_free(&l);
@@ -851,20 +854,50 @@ static void draw_row(const Game *g, float pos) {             /* cards in a row: 
 static int first_tile(int sel) {                             /* the top row of tiles that keeps the chosen one in the middle */
     int rows = (ngames + COLS - 1) / COLS, t = sel / COLS - 1; if (t > rows - TILEROWS) t = rows - TILEROWS; return t < 0 ? 0 : t;
 }
+/* The panel at the right about the chosen game: its cover, up to two screenshots, and the text. A view that has it leaves the screen free from x = 800. */
+enum { SHOTW = 206, SHOTH = 155 };
+static struct { const Game *g; int n; uint32_t pic[2][SHOTW * SHOTH]; } shots;      /* only those of the chosen game are kept; n: how many are ready */
+static int load_shot(Game *g) {                              /* one at a time. 0: there is nothing left to do */
+    if (shots.g != g) { shots.g = g; shots.n = 0; }
+    if (shots.n == 2 || !g->shot[shots.n]) return 0;
+    static int told_; uint32_t t = SDL_GetTicks(), *d = shots.pic[shots.n]; int w, h, n; uint8_t *im = 0; char **f = &g->shot[shots.n];
+    if (stbi_info(*f, &w, &h, &n) && (long)w * h < 12000000) im = stbi_load(*f, &w, &h, &n, 3);
+    if (!im) { lg("not a picture: %s", *f); free(*f); f[0] = shots.n ? 0 : g->shot[1]; g->shot[1] = 0; return 1; }
+    int tw = SHOTW, th = SHOTH; if (w * 10 < h * 11) tw = (long)w * th / h; else if (w * 10 > h * 18) th = (long)h * tw / w;      /* the Amiga's own shapes fill a 4:3 screen, others keep theirs */
+    if (tw < 1) tw = 1;
+    if (th < 1) th = 1;
+    for (int i = 0; i < SHOTW * SHOTH; i++) d[i] = 0xff000000;
+    shrink(im, w, h, d + (SHOTH - th) / 2 * SHOTW + (SHOTW - tw) / 2, SHOTW, tw, th); stbi_image_free(im); shots.n++;
+    if (told_ < 5) { told_++; lg("a screenshot of %d x %d took %u ms", w, h, SDL_GetTicks() - t); }
+    return 1;
+}
+static void draw_details(const Game *g) {
+    int c = 1022, y = 124, left = c - 196, two = !!g->shot[1]; box(px, W, c - 210, LISTTOP - 8, 420, LINES * LINEH + 16, 14, 0xff10172a);
+    float z = g->shot[0] ? 0.54f : 0.7f; int w = CW * z, h = CH * z, x = g->shot[0] ? left + w / 2 : c;
+    shadow(x, y + h / 2, z, 0); if (g->pic) blit(g->pic, x, y + h / 2, z, 0); else box(px, W, x - w / 2, y, w, h, ROUND * z, 0xff20283a);
+    for (int i = 0; i < 2 && g->shot[i]; i++) {
+        int sy = two ? y + i * (SHOTH + 8) : y + (h - SHOTH) / 2, sx = c + 196 - SHOTW;
+        if (shots.g == g && i < shots.n) blit_of(shots.pic[i], SHOTW, SHOTH, 8, sx + SHOTW / 2, sy + SHOTH / 2, 1, 0); else box(px, W, sx, sy, SHOTW, SHOTH, 8, 0xff20283a);
+    }
+    if (two) { if (g->info) para(17, x, y + h + 10, 22, 3, w, 0xffffd166, g->info); y += 2 * SHOTH + 22; } else y += h + 14;
+    const char *v = fit(0, 18, tags_of(g), 384);
+    if (*v) { text(px, W, H, 0, 18, c - textw(0, 18, v) / 2, y, 0xffa3b0c8, v); y += 24; }
+    if (!two && g->info && *g->info) { para(20, c, y, 25, 2, 384, 0xffffd166, g->info); y += textw(0, 20, g->info) > 384 ? 54 : 29; }
+    if (g->about) para(19, c, y, 24, (630 - y) / 24, 384, 0xffd5dcea, g->about);
+}
 static void draw_tiles(const Game *g, float top, int sel) {
     top_ = TILETOP - 12; end_ = TILETOP + TILEROWS * PITCHY - 6;
     for (int last = 0; last < 2; last++) for (int i = (int)top * COLS; i < ngames && i < ((int)top + TILEROWS + 1) * COLS; i++) {
         if ((i == sel) != last) continue;                    /* the chosen one on top */
-        const Game *t = games[i]; float x = 60 + (W - 120 - PITCHX * (COLS - 1) - TILEW) / 2 + i % COLS * PITCHX + TILEW / 2, y = TILETOP + (i / COLS - top) * PITCHY + TILEH / 2, z = last ? 1.1f : 1;
+        const Game *t = games[i]; float x = 62 + i % COLS * PITCHX + TILEW / 2, y = TILETOP + (i / COLS - top) * PITCHY + TILEH / 2, z = last ? 1.1f : 1;
         shadow_of(TILEW * z, TILEH * z, 10, x, y, last);
         if (t->tile) blit_of(t->tile, TILEW, TILEH, 10, x, y, z, last ? 0 : 40);
         else for (int j = 0; j < TILEH; j++) for (int k = 0, Y = y - TILEH / 2 + j; k < TILEW && Y >= top_ && Y < end_; k++) { uint32_t *p = &px[Y * W + (int)x - TILEW / 2 + k]; *p = mix(*p, 0xff20283a, cover(k, j, TILEW, TILEH, 10)); }
         if (t->fav) star(x + TILEW / 2 - 16, y - TILEH / 2 + 16, 13);
         if (t->saves) floppy(x - TILEW / 2 + 16, y - TILEH / 2 + 16, 13);
     }
-    top_ = 0; end_ = H; draw_paused_line();
-    centred(1, 30, 598, 0xffffffff, g->name); if (msg_until > SDL_GetTicks() && !page) return;
-    const char *v = tags_of(g); char t[400]; snprintf(t, sizeof t, "%.250s%s%.120s", g->info ? g->info : "", g->info && *g->info && *v ? "     " : "", v); centred(0, 20, 637, 0xffffd166, fit(0, 20, t, W - 120));
+    top_ = 0; end_ = H; draw_paused_line(); draw_details(g);
+    const char *v = fit(1, 30, g->name, 716); text(px, W, H, 1, 30, 420 - textw(1, 30, v) / 2, 598, 0xffffffff, v);
 }
 static void draw_list(const Game *g, int sel) {
     int first = sel - LINES / 2, x = 60, w = 720; if (first > ngames - LINES) first = ngames - LINES; if (first < 0) first = 0;
@@ -884,12 +917,7 @@ static void draw_list(const Game *g, int sel) {
         int all_ = LINES * LINEH, h = all_ * LINES / ngames; if (h < 24) h = 24;
         box(px, W, x + w + 17, LISTTOP, 6, all_, 3, 0xff2a3550); box(px, W, x + w + 17, LISTTOP + (all_ - h) * first / (ngames - LINES), 6, h, 3, PICK);
     }
-    draw_paused_line(); int c = 1022, y = 124; float z = 0.7f; box(px, W, c - 210, LISTTOP - 8, 420, LINES * LINEH + 16, 14, 0xff10172a);
-    shadow(c, y + CH * z / 2, z, 0); if (g->pic) blit(g->pic, c, y + CH * z / 2, z, 0); else box(px, W, c - CW * z / 2, y, CW * z, CH * z, ROUND * z, 0xff20283a);
-    y += CH * z + 14; const char *v = fit(0, 18, tags_of(g), 384);
-    if (*v) { text(px, W, H, 0, 18, c - textw(0, 18, v) / 2, y, 0xffa3b0c8, v); y += 24; }
-    if (g->info && *g->info) { para(20, c, y, 25, 2, 384, 0xffffd166, g->info); y += textw(0, 20, g->info) > 384 ? 54 : 29; }
-    if (g->about) para(19, c, y, 24, (630 - y) / 24, 384, 0xffd5dcea, g->about);
+    draw_paused_line(); draw_details(g);
 }
 static void draw(float pos, float top, int sel) {
     int details_ = details; if (panel) details = 1;         /* the row of saved games needs the smaller cards */
@@ -910,7 +938,7 @@ static void draw(float pos, float top, int sel) {
     if (paused) h[n++] = (Hint){ "HOME", "F6", "Resume" };
     if (g) { h[n++] = (Hint){ "A", "Enter", "Play" }; h[n++] = (Hint){ "Hold A", "Hold Enter", "Settings" }; h[n++] = (Hint){ "B", "F7", "Saved games" }; h[n++] = (Hint){ "Y", "F1", "Favourite" }; }
     h[n++] = (Hint){ "X", "F2", "Search" }; h[n++] = (Hint){ "MENU", "Esc", "Menu" };
-    if (msg_until > SDL_GetTicks()) centred(0, view == LIST ? 22 : 24, view == LIST ? 638 : view == TILES ? 634 : 632, 0xffffd166, msg);
+    if (msg_until > SDL_GetTicks()) centred(0, view == ROW ? 24 : 22, view == ROW ? 632 : 638, 0xffffd166, msg);
     hints(673, h, n);
 }
 /* ---------- the menu and the help page ---------- */
@@ -2033,8 +2061,9 @@ int main(int argc, char **argv) {
         Game *want = 0; int cards = view == ROW || panel, high = first_tile(sel) * COLS; if (ngames && games[sel]->nfo && !games[sel]->info) { read_note(games[sel]); dirty = 1; }
         if (page == 5) cards = 0;                              /* nothing of the games shows behind the search */
         for (int k = 0; cards && k < 6 && !want; k++) for (int s = -1; s <= 1; s += 2) { int i = sel + s * k; if (i >= 0 && i < ngames && !games[i]->pic) { want = games[i]; break; } }
-        if (view == LIST && ngames && !panel && page != 5 && rest > 8 && !games[sel]->pic) want = games[sel];
+        if (view != ROW && ngames && !panel && page != 5 && rest > 8 && !games[sel]->pic) want = games[sel];
         if (want) { picture(want); dirty = 1; }
+        else if (view != ROW && ngames && !panel && page != 5 && rest > 8 && load_shot(games[sel])) { want = games[sel]; dirty = 1; }
         else if (view == TILES && !panel && page != 5 && ngames) {
             if (!games[sel]->tile) want = games[sel];
             for (int i = high; i < high + TILEROWS * COLS && i < ngames && !want; i++) if (!games[i]->tile) want = games[i];

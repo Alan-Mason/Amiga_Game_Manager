@@ -38,7 +38,7 @@ type leaving struct {
 	Only  bool   `json:"only"`  // in none of the user's folders
 	Saves bool   `json:"saves"` // Amiga Game Manager has saved games for it
 
-	files, extras []stickFile // extras: the cover and description
+	files, extras []stickFile // extras: the cover, screenshots and description
 	saves         []string    // folders
 }
 
@@ -123,6 +123,12 @@ func planRemoval(chosen []*Game, stick string, names map[string]string) (*remova
 		}
 		return m[strings.ToLower(name)]
 	}
+	ends := []string{".nfo"}
+	for _, s := range append([]string{""}, shotEnds...) {
+		for _, e := range pictureEnds {
+			ends = append(ends, s+e)
+		}
+	}
 	planned, kept := map[string]bool{}, map[string]bool{}
 	same := map[string]*leaving{} // the same game twice on the stick is one game for the user
 	for _, g := range off {
@@ -167,7 +173,7 @@ func planRemoval(chosen []*Game, stick string, names map[string]string) (*remova
 			if pictured[strings.ToLower(g.File)] {
 				break
 			}
-			for _, end := range []string{".jpg", ".png", ".jpeg", ".nfo"} {
+			for _, end := range ends {
 				for _, e := range named(dir, g.File+end) {
 					if path := filepath.Join(dir, e.Name()); !planned[path] {
 						planned[path] = true

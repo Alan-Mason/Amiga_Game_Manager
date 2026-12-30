@@ -27,8 +27,9 @@ USE IT
      picture to see it larger. "Get game types and pictures" fetches the
      LaunchBox Games Database for that, about 110 MB. Pictures are fetched when you click a game, and kept.
   4. Copy to stick. WHDLoad games go in the folder WHDLoad, floppy games in ADF, with all their disks.
-     With "Get covers and descriptions too" ticked, a cover, date and description for those games follow.
-  5. Get covers: adds a cover, date and description for every game on the stick that has none, also for games
+     With "Get covers, screenshots and descriptions too" ticked, a cover, up to two screenshots, a date and a
+     description for those games follow.
+  5. Get covers: adds a cover, screenshots, date and description for every game on the stick without them, also for games
      that you put there yourself. They come from the LaunchBox Games Database. It uses the same download.
   6. Remove games: open the tab "On your stick", tick the games and choose "Remove from stick". It shows a list and asks
      first. There is no way to undo it.
@@ -38,7 +39,7 @@ GOOD TO KNOW
   - The list of games is remembered. When you start the program it shows at once, and your folders are checked for
     changes in the meantime.
   - Your game folders are only read. Copying never replaces or deletes anything on the stick.
-  - "Remove from stick" deletes the games you ticked from the stick only, with their covers and descriptions. The question
+  - "Remove from stick" deletes the games you ticked from the stick only, with their covers, screenshots and descriptions. The question
     says which games are in none of your folders, because the stick may then have your only copy. Games you saved with
     Amiga Game Manager stay, unless you tick the box to delete them too. What a WHDLoad game saved by itself always stays.
     A floppy disk that another version on the stick needs stays as well.

@@ -17,7 +17,7 @@ Amiga Game Manager, the program on the USB stick, and the Companion, the app for
 
 ### Added
 
-- Search for a game by name: press X twice, or F9 ([#8](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/8)). Type on a keyboard, or choose letters on the screen with a gamepad.
+- Search for a game by name: press X or F2 ([#8](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/8)). The page for the view and filter is now in the menu, as **View and type of game**. Type on a keyboard, or choose letters on the screen with a gamepad.
 
 ### Added
 

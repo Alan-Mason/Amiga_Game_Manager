@@ -38,6 +38,7 @@ KEYS
   The bottom row shows the buttons you need most, for the gamepad or the keyboard, whichever you used last.
   In a game, HOME or the game's own quit key should bring you back to the launcher.
   A WHDLoad game can show a black screen for half a minute or more while it loads. That is normal.
+  The launcher says so with your first game only. To see that message again, delete the line   black-screen-told *   from AGM Data/my games.txt.
 
 SEARCHING FOR A GAME
   Press X or F2. The games that fit show while you type.

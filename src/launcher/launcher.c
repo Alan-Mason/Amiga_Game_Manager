@@ -330,11 +330,13 @@ static char *own_file(const char *name, int mode) {          /* in the folder AG
     for (int u = 0; u < 4; u++) { char *d = fmt("%s/usb%d/AGM Data", mnt, u); int ok = !access(d, mode); char *p = ok ? fmt("%s/%s", d, name) : 0; free(d); if (p) return p; }
     return 0;
 }
+static int told;                                             /* that the screen can go black: 0 not yet, 1 with the game that starts now, 2 before */
 static void load_choices(void) {
     char *p = own_file("my games.txt", R_OK), *t = p ? readfile(p, 1 << 20, 0) : 0; free(p); if (!t) return;
     for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) {
         char *n = strchr(l, ' '); if (!n) continue;
         *n++ = 0;
+        if (!strcmp(n, "*") && !strcmp(l, "black-screen-told")) told = 2;
         if (!strcmp(n, "*")) for (int i = 0; i < THEMES; i++) if (!strcmp(l, themes[i])) theme = i;
         if (!strcmp(n, "*")) for (int i = 0; i < LOOKS; i++) if (!strcmp(l, looks[i])) look = i;
         if (!strcmp(n, "*")) for (int i = 0; i < VIEWS; i++) if (!strcmp(l, views[i])) view = i;
@@ -969,18 +971,16 @@ static void draw_help(void) {
     static const Hint keys[] = { { "B", "Esc", "Back" } }; hints(674, keys, 1); text(px, W, H, 0, 20, x + 6, 676, 0xffa9b5cb, "Amiga Game Manager " VERSION);
 }
 static void loading(const Game *g, int resume) {                       /* stays up for two seconds, before the emulator takes the screen */
-    memcpy(px, back, W * H * 4);
-    if (g->pic) { shadow(W / 2, 270, 0.88f, 1); blit(g->pic, W / 2, 270, 0.88f, 0); }
-    char *t = fmt(resume ? "Resuming %s" : "Loading %s", g->name); centred(1, 42, 484, 0xffffffff, t); free(t);
-    if (resume) centred(0, 26, 556, 0xffffd166, "The game comes back where you left it.");
-    else if (g->type == ADF) {
-        centred(0, 26, 556, 0xffffd166, "Loading from floppy can take a minute, with a black screen at times. That is normal.");
-        if (g->ndisks > 1) centred(0, 24, 600, 0xffb9c4d8, "Asks for the next disk? Hold HOME and press R, let go of both and wait 3 seconds. Still asks? Do it again.");
-    } else {
-        centred(0, 26, 556, 0xffffd166, "The screen can go black for half a minute or more. That is normal.");
-        centred(0, 24, 600, 0xffb9c4d8, "Please wait for the game to appear.");
+    static const Hint keys[] = { { "HOME", 0, "Pause the game and come back here" }, { "HOME + R", 0, "Next disk: hold HOME, press R, let go of both and wait 3 seconds" } };
+    int warn = !told && !resume; memcpy(px, back, W * H * 4);
+    if (g->pic) { shadow(W / 2, 254, 1, 1); blit(g->pic, W / 2, 254, 1, 0); }
+    centred(0, 24, 484, 0xffffd166, resume ? "Resuming" : "Loading"); centred(1, 42, 514, 0xffffffff, g->name);
+    if (resume) centred(0, 24, 578, 0xffb9c4d8, "The game comes back where you left it.");
+    if (warn) {                                              /* only with the first game ever, and longer */
+        centred(1, 28, 580, 0xffffd166, "The screen can go black for half a minute or more while a game loads. That is normal.");
+        centred(0, 22, 622, 0xffb9c4d8, "Please wait for the game to appear. This message is only shown once.");
     }
-    centred(0, 24, 640, 0xffb9c4d8, "In the game, HOME on the gamepad pauses it and brings you back here.");
+    hints(warn ? 668 : 640, keys, g->type == ADF && g->ndisks > 1 ? 2 : 1);
 }
 /* ---------- the backgrounds, drawn once. F5 opens the list of themes. All are made here from sums, with no artwork or logos of others ---------- */
 enum { LW = W / 4, LH = H / 4 };                             /* some are drawn in big pixels, four screen pixels wide */
@@ -1243,7 +1243,8 @@ static int prepare(Game *g, char *cfg) {
     char name[80], *o = name;
     for (const char *c = g->name; *c && o < name + 60; ) { int u = utf(&c); if (u >= 32 && u < 127 && u != '*' && u != '"') *o++ = u; }
     *o = 0;
-    fprintf(f, "Echo \"*E[0 p*E[H*E[J*N*N*N*N   *E[1mLoading %s*E[0m*N*N   The screen can go black for half a minute or more.*N   That is normal. Please wait for the game to appear.\"\n", name);
+    fprintf(f, "Echo \"*E[0 p*E[H*E[J*N*N*N*N   *E[1mLoading %s*E[0m%s\"\n", name,
+            told == 1 ? "*N*N   The screen can go black for half a minute or more.*N   That is normal. Please wait for the game to appear." : "");
     fprintf(f, "FAILAT 999\nDH3:C/Assign C: DH3:C ADD\nDH3:C/Assign LIBS: DH3:Libs ADD\nCD \"Games:%s\"\n"
                "WHDLoad >DH0:whdload.txt SLAVE=\"Games:%s\" PRELOAD NOREQ NOWRITECACHE SPLASHDELAY=0", sub, slave);
     fprintf(f, " SAVEPATH=Saves:Savegames/ SAVEDIR=\"%s\"", sub);
@@ -1861,7 +1862,10 @@ int main(int argc, char **argv) {
         }
         if (start) {
             panel = 0; pos = sel; if (!games[sel]->pic) picture(games[sel]);
-            loading(games[sel], start == 2); show(); SDL_Delay(start == 2 ? 1000 : 2000); play(games[sel], start == 2); held = 0; calm = SDL_GetTicks() + 1000; last = now = SDL_GetTicks(); dirty = 1;
+            loading(games[sel], start == 2); show(); SDL_Delay(start == 2 ? 1000 : told ? 2000 : 6000);
+            if (!told && start == 1) { told = 1; if (!save_choice("|black-screen-told|", "black-screen-told", "*")) lg("the stick can't remember that the black screen message was shown"); }
+            play(games[sel], start == 2); if (told) told = 2;
+            held = 0; calm = SDL_GetTicks() + 1000; last = now = SDL_GetTicks(); dirty = 1;
             if (paused) tell("Paused. Press HOME to resume, or B to save it");
         }
         /* pictures: make one per frame, nearest first; forget the far ones. Reading waits while the list runs. */

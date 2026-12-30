@@ -1451,6 +1451,12 @@ static int disk_in_drive(int ndisks) {
     for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) if (!strncmp(l, "floppy0=", 8)) { char *d = strrchr(l, '/'); if (!d || sscanf(d, "/disk%d.adf", &n) != 1) n = 0; }
     free(t); return n >= 1 && n <= ndisks ? n - 1 : -1;
 }
+/* What the emulator says about disks and the gamepad, for finding out why a disk doesn't change (#27). */
+static void log_disks(void) {
+    static const char *const show[] = { "floppy", "nr_floppies", "diskimage", "amiberry.playlist", "joyport1" }; char *p = snap_file(1), *t = readfile(p, 1 << 20, 0); free(p); if (!t) return;
+    for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) for (unsigned i = 0; i < sizeof show / sizeof *show; i++) if (!strncmp(l, show[i], strlen(show[i]))) { lg("emulator: %.200s", l); break; }
+    free(t);
+}
 /* What still has to be said when going on; all else is in restore.uae. The emulator starts counting at the first disk of its list again,
    so the list has to start with the disk that is in the drive. Otherwise R puts in the wrong disk, or the same one, and nothing happens. */
 static char *resume_config(const Game *g, const char *cfg) {
@@ -1555,7 +1561,7 @@ static void play(Game *g, int resume) {
     int again_ = !done && !(st & 127) && pid > 0 && snapshot_there();
     if (again_) { char *p = snap_file(0); thumb(p, pausedpic); free(p); paused = g; kept = 0; } else drop_snapshot();
     lg("snapshot: %s", again_ ? "yes" : "no"); free(again);
-    if (again_ && adf && g->ndisks > 1) lg("left with disk %d in the first drive (0: not known)", disk_in_drive(g->ndisks) + 1);
+    if (again_ && adf && g->ndisks > 1) { lg("left with disk %d in the first drive (0: not known)", disk_in_drive(g->ndisks) + 1); log_disks(); }
     if (adf) keep_disks(g);
     char *said = adf ? 0 : game_output(); if (said) lg("WHDLoad said: %s", said);
     if (said && *said) tell("WHDLoad: %.150s", said);

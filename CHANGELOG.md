@@ -4,17 +4,6 @@ What changed in each release, the newest first. The files are on the [releases p
 
 Amiga Game Manager, the program on the USB stick, and the Companion, the app for your computer, have their own version numbers.
 
-## Not released yet
-
-### Fixed
-
-- In a floppy game that you went on with after a pause, or loaded from a slot, R could put in the wrong disk or do nothing ([#27](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/27)).
-
-### Changed
-
-- The texts about changing disks say to press R once and wait 3 seconds. The emulator takes 2 seconds to change a disk, and a second press in that time puts the disks out of step.
-- `AGM Data/log.txt` shows which disk was in the first drive when you paused a floppy game.
-
 ## [0.26.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26.1) · 29 December 2026
 
 Amiga Game Manager 0.26 (not changed), Companion 0.14

@@ -71,6 +71,17 @@ def wait(what, f, seconds=40):
     sys.exit(f"FAILED: {what}")
 
 
+def copied():
+    """The size of the games on the stick. One can be removed between finding it and asking for its size."""
+    size = 0
+    for e in os.scandir(os.path.join(stick, "WHDLoad")):
+        try:
+            size += e.stat().st_size if e.name.endswith(".lha") else 0
+        except FileNotFoundError:
+            pass
+    return size
+
+
 p = subprocess.Popen([program], stdout=subprocess.PIPE, text=True, env={**os.environ, "STICKMANAGER_HOME": home, "STICKMANAGER_SHOWURL": "1"})
 try:
     host, key = p.stdout.readline().strip().removeprefix("http://").split("/?k=")
@@ -96,12 +107,21 @@ try:
     time.sleep(1)
     picture("2-closed-during-copy")
     look("2-closed-during-copy", "still being copied")
-    copied = lambda: sum(e.stat().st_size for e in os.scandir(os.path.join(stick, "WHDLoad")) if e.name.endswith(".lha"))
     print("copied when the window was closed:", copied(), "of 6000000000")
     assert p.poll() is None, "the program ended during a copy"
     wait("the copy is complete", lambda: copied() == 6_000_000_000, 120)
     time.sleep(2)
     picture("3-copied")
+    wait("the copied games are listed as on the stick", lambda: all(g.get("stick") == "yes" for g in ask("games")))
+    question = ask("unstick", {"ids": [g["id"] for g in ask("games")][:2]})
+    assert len(question["games"]) == 2 and copied() == 6_000_000_000, "asking must not remove anything"
+    ask("unstickNow", {"key": question["key"]})
+    wait("two games are removed from the stick", lambda: copied() == 2_000_000_000)
+    assert len(os.listdir(games)) == 3, "the games in the user's folder changed"
+    wait("the list shows it", lambda: sum(g.get("stick") == "yes" for g in ask("games")) == 1)
+    time.sleep(1)
+    picture("4-removed")
+    look("4-removed", "WHDLoad games 2")  # the message from 2 still covers the window about removing
     assert p.poll() is None, "the program ended by itself"
     close()
     wait("closing the window ends the program", lambda: p.poll() is not None, 10)

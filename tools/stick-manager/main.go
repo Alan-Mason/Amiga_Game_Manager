@@ -42,31 +42,36 @@ type Settings struct {
 }
 
 type App struct {
-	mu       sync.Mutex
-	set      Settings
-	games    []*Game
-	list     int // goes up with every new list of games
-	progress Progress
-	copy     CopyState
-	covers   CoverState
-	stick    []*Game // everything on the stick
-	noCover  int
-	index    *coverIndex    // the games database, if it was fetched
-	counts   map[string]int // source folder -> games found
-	browsing atomic.Bool
-	stopScan *atomic.Bool
-	stopWork atomic.Bool
-	pages    int
-	lastPage time.Time
-	window   bool     // the page is in the program's own window, not in the browser
-	stay     int      // goes up when the window can't close, because games or covers are being copied
-	latest   *Release // the newest release, once it is known
-	checked  bool     // the last look for it worked
-	news     int      // goes up when there is something to tell about versions
-	updating bool     // the program on the stick is being replaced
-	home     string   // settings folder
-	key      string
-	host     string
+	mu        sync.Mutex
+	set       Settings
+	games     []*Game
+	list      int // goes up with every new list of games
+	progress  Progress
+	copy      CopyState
+	covers    CoverState
+	remove    RemoveState
+	plan      *removal // what the page asked the user about
+	stick     []*Game  // everything on the stick
+	noCover   int
+	index     *coverIndex    // the games database, if it was fetched
+	counts    map[string]int // source folder -> games found
+	browsing  atomic.Bool
+	stopScan  *atomic.Bool
+	stopWork  atomic.Bool
+	pages     int
+	lastPage  time.Time
+	window    bool     // the page is in the program's own window, not in the browser
+	stay      int      // goes up when the window can't close, because something is being written to the stick
+	latest    *Release // the newest release, once it is known
+	checked   bool     // the last look for it worked
+	news      int      // goes up when there is something to tell about versions
+	updating  bool     // the program on the stick is being replaced
+	ejecting  bool     // the stick is being ejected
+	seen      string   // stickNow when the list was last looked up
+	preparing bool     // a new stick is being prepared
+	home      string   // settings folder
+	key       string
+	host      string
 }
 
 func (a *App) save() { // with the lock held
@@ -148,7 +153,7 @@ func (a *App) scanFor(quiet bool) {
 	}()
 }
 
-// withStick looks at the stick afresh: marks what is on it, adds games that are only there, and counts those without a cover or details.
+// withStick looks at the stick afresh: marks what is on it, adds games that are only there, and counts those without a cover, details or screenshots.
 func withStick(games []*Game, stick string, names map[string]string) (all, there []*Game, bare int) {
 	for _, g := range games {
 		if g.Source >= 0 {
@@ -160,8 +165,10 @@ func withStick(games []*Game, stick string, names map[string]string) (all, there
 		var on map[string]int64
 		on, there = readStick(stick, names)
 		markStick(all, on)
-		all = append(all, onlyOnStick(all, there)...)
+		all = append(all, onlyOnStick(all, there, names)...)
 		bare = len(wantCovers(stick, there))
+	} else {
+		markStick(all, nil) // it was taken out
 	}
 	sortGames(all)
 	return
@@ -206,12 +213,14 @@ func (a *App) state() map[string]any {
 	} else {
 		there, bare = 0, 0
 	}
-	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "files": on, "games": there, "noCover": bare,
+	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "canEject": ok && stickDrive(set.Stick) != "", "canPrepare": ok && canPrepare(set.Stick), "empty": ok && emptyStick(set.Stick), "ownWorkbench": ok && ownWorkbench(set.Stick), "package": ok && hasPackage(set.Stick), "files": on, "games": there, "noCover": bare,
 		"launcher": ok && hasLauncher(set.Stick), "version": has, "old": has != "" && updates["stick"] != "" && newer(updates["stick"].(string), has)}, "updates": updates, "selected": set.Selected, "details": known, "getCovers": !set.NoCovers, "maxGames": maxGames, "pages": pages}
 }
 
 // working: something is being written to the stick. The caller holds the lock.
-func (a *App) working() bool { return a.copy.Running || a.covers.Running || a.updating }
+func (a *App) working() bool {
+	return a.copy.Running || a.covers.Running || a.remove.Running || a.updating || a.ejecting || a.preparing
+}
 
 func (a *App) idle() error {
 	if a.working() {
@@ -225,6 +234,8 @@ func (a *App) api(name string, r *http.Request) (any, error) {
 		Path   string   `json:"path"`
 		IDs    []string `json:"ids"`
 		Covers bool     `json:"covers"`
+		Key    string   `json:"key"`
+		Saves  bool     `json:"saves"`
 	}
 	if r.Method == "POST" {
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
@@ -331,6 +342,10 @@ func (a *App) api(name string, r *http.Request) (any, error) {
 		return true, nil
 	case "POST copy":
 		return true, a.startCopy(in.IDs, in.Covers)
+	case "POST unstick": // what would go; nothing is removed yet
+		return a.askRemoval(in.IDs)
+	case "POST unstickNow":
+		return true, a.startRemoval(in.Key, in.Saves)
 	case "POST updates": // on or off
 		a.mu.Lock()
 		a.set.NoUpdates = in.Path != "on"
@@ -343,6 +358,10 @@ func (a *App) api(name string, r *http.Request) (any, error) {
 		return true, a.openRelease(in.Path)
 	case "POST update":
 		return a.updateStick()
+	case "POST prepare":
+		return a.prepareStick()
+	case "POST eject":
+		return true, a.ejectStick()
 	case "POST stop":
 		a.stopWork.Store(true)
 		return true, nil
@@ -390,7 +409,7 @@ func (a *App) startCopy(ids []string, covers bool) error {
 	}
 	a.stopWork.Store(false)
 	a.endQuiet()
-	a.covers = CoverState{}
+	a.covers, a.remove = CoverState{}, RemoveState{}
 	a.copy = CopyState{Running: true, Files: len(jobs), Skipped: skipped, BytesAll: bytes, Problems: problems}
 	if a.set.NoCovers == covers {
 		a.set.NoCovers = !covers
@@ -463,11 +482,11 @@ func (a *App) startCovers() error {
 	}
 	todo := wantCovers(stick, a.stick)
 	if len(todo) == 0 {
-		return bad{"Every game on the stick already has a cover and details."}
+		return bad{"Every game on the stick already has a cover, details and screenshots."}
 	}
 	a.stopWork.Store(false)
 	a.endQuiet()
-	a.covers = CoverState{Kind: "covers", Running: true}
+	a.covers, a.remove = CoverState{Kind: "covers", Running: true}, RemoveState{}
 	go a.getCovers(stick, todo)
 	return nil
 }
@@ -544,7 +563,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	last, quiet := "", 0
 	for {
 		a.mu.Lock()
-		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "list": a.list, "stay": a.stay, "news": a.news, "updating": a.updating})
+		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "remove": a.remove, "list": a.list, "stay": a.stay, "news": a.news, "updating": a.updating, "ejecting": a.ejecting, "preparing": a.preparing})
 		a.mu.Unlock()
 		quiet++
 		if string(b) != last || quiet > 30 {
@@ -657,6 +676,7 @@ func main() {
 		a.mu.Unlock()
 		a.scanFor(a.restore())
 	}()
+	go a.watchStick()
 	go func() { // the program ends a minute after its page in the browser is closed
 		for range time.Tick(5 * time.Second) {
 			a.mu.Lock()

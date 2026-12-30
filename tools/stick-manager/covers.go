@@ -33,6 +33,12 @@ var (
 )
 
 const coverW, coverH = 500, 650
+const shotW, shotH = 640, 512
+
+var (
+	pictureEnds = []string{".jpg", ".png", ".jpeg"}
+	shotEnds    = []string{".screenshot1", ".screenshot2"} // after the name of the game's file, and before the ending of a picture
+)
 
 type CoverState struct {
 	Kind     string   `json:"kind"`  // covers, or details: only the database
@@ -45,6 +51,7 @@ type CoverState struct {
 	Done     int64    `json:"done"`
 	All      int64    `json:"all"`
 	Pictures int      `json:"pictures"`
+	Shots    int      `json:"shots"` // games that got screenshots
 	Notes    int      `json:"notes"`
 	Missing  []string `json:"missing,omitempty"`
 }
@@ -347,6 +354,19 @@ func (e *entry) pictureOf(kinds []string) string { // the first kind is the best
 	return best
 }
 
+// screenshots: up to two of the game itself, or else its title
+func (e *entry) screenshots() (l []string) {
+	for _, p := range e.pics {
+		if p[0] == pictureKinds[4] && pictureName.MatchString(p[2]) && !slices.Contains(l, p[2]) && len(l) < len(shotEnds) {
+			l = append(l, p[2])
+		}
+	}
+	if p := e.pictureOf(pictureKinds[3:4]); len(l) == 0 && p != "" {
+		l = []string{p}
+	}
+	return
+}
+
 func (e *entry) when() string {
 	d, err := time.Parse("2006-01-02", e.date[:min(10, len(e.date))])
 	if err != nil || e.year != "" && e.year != strconv.Itoa(d.Year()) {
@@ -561,11 +581,11 @@ func fileNames(dir string) map[string]bool {
 }
 
 type want struct {
-	file       string
-	pic, notes bool // still needed
+	file              string
+	pic, notes, shots bool // still needed
 }
 
-// wantCovers: the games on the stick without a cover or details. The launcher looks in Covers and next to the game.
+// wantCovers: the games on the stick without a cover, details or screenshots. The launcher looks in Covers and next to the game.
 func wantCovers(stick string, games []*Game) (l []want) {
 	covers := fileNames(filepath.Join(stick, "Covers"))
 	near := map[string]map[string]bool{}
@@ -580,11 +600,23 @@ func wantCovers(stick string, games []*Game) (l []want) {
 			near[g.Dir] = fileNames(g.Dir)
 		}
 		has := func(e string) bool { return covers[f+e] || near[g.Dir][f+e] }
-		if w := (want{g.File, !has(".jpg") && !has(".png") && !has(".jpeg"), !has(".nfo")}); w.pic || w.notes {
+		hasPicture := func(s string) bool {
+			return slices.ContainsFunc(pictureEnds, func(e string) bool { return has(s + e) })
+		}
+		// many games have only one screenshot, so the first one counts for both
+		if w := (want{g.File, !hasPicture(""), !has(".nfo"), !hasPicture(shotEnds[0])}); w.pic || w.notes || w.shots {
 			l = append(l, w)
 		}
 	}
 	return
+}
+
+// pictureJob: pictures to fetch once, for one game or for several versions of it
+type pictureJob struct {
+	pics, ends []string // each picture, and what follows the game's name in its file
+	to         []string
+	w, h       int
+	shots      bool
 }
 
 func addFile(path string, b []byte) error {
@@ -621,8 +653,8 @@ func runCovers(stick, home string, todo []want, names map[string]string, loaded 
 		return
 	}
 	var missing []string
-	jobs := map[string][]string{} // picture -> files that get it
-	var order []string
+	covering, showing := map[string]*pictureJob{}, map[string]*pictureJob{} // by the first picture
+	var order, later []*pictureJob
 	step("Writing dates and descriptions", len(todo))
 	for _, w := range todo {
 		if stop() {
@@ -643,6 +675,18 @@ func runCovers(stick, home string, todo []want, names map[string]string, loaded 
 			}
 			tell(func(c *CoverState) { c.Notes++ })
 		}
+		if l := e.screenshots(); w.shots && len(l) > 0 {
+			j := showing[l[0]]
+			if j == nil {
+				j = &pictureJob{w: shotW, h: shotH, shots: true}
+				for i := len(l) - 1; i >= 0; i-- { // the first one last: when it's there, the game has them all
+					j.pics, j.ends = append(j.pics, l[i]), append(j.ends, shotEnds[i]+".jpg")
+				}
+				showing[l[0]] = j
+				later = append(later, j)
+			}
+			j.to = append(j.to, to)
+		}
 		if !w.pic {
 			continue
 		}
@@ -651,12 +695,16 @@ func runCovers(stick, home string, todo []want, names map[string]string, loaded 
 			missing = append(missing, w.file+"   (details found, but no picture)")
 			continue
 		}
-		if jobs[p] == nil {
-			order = append(order, p)
+		j := covering[p]
+		if j == nil {
+			j = &pictureJob{pics: []string{p}, ends: []string{".jpg"}, w: coverW, h: coverH}
+			covering[p] = j
+			order = append(order, j)
 		}
-		jobs[p] = append(jobs[p], to)
+		j.to = append(j.to, to)
 	}
-	step("Downloading covers", len(order))
+	order = append(order, later...) // the covers first
+	step("Downloading covers and screenshots", len(order))
 	var lock sync.Mutex
 	var wg sync.WaitGroup
 	next, row := 0, 0
@@ -671,24 +719,37 @@ func runCovers(stick, home string, todo []want, names map[string]string, loaded 
 					lock.Unlock()
 					return
 				}
-				p := order[next]
+				j := order[next]
 				next++
 				lock.Unlock()
-				b, err := fetchPicture(p, coverW, coverH)
-				if err != nil && !stop() {
-					time.Sleep(time.Second)
-					b, err = fetchPicture(p, coverW, coverH)
+				var got [][]byte
+				var err error
+				for _, p := range j.pics {
+					b, e := fetchPicture(p, j.w, j.h)
+					if e != nil && !stop() {
+						time.Sleep(time.Second)
+						b, e = fetchPicture(p, j.w, j.h)
+					}
+					if err = e; e != nil {
+						break
+					}
+					got = append(got, b)
 				}
 				lock.Lock()
 				added := 0
-				for _, to := range jobs[p] {
-					if err == nil {
-						if err = addFile(to+".jpg", b); err == nil {
-							added++
-							continue
-						}
+				for _, to := range j.to {
+					for i := 0; i < len(got) && err == nil; i++ {
+						err = addFile(to+j.ends[i], got[i])
 					}
-					missing = append(missing, filepath.Base(to)+"   (the picture could not be downloaded or saved; try again)")
+					if err == nil {
+						added++
+						continue
+					}
+					what := "picture"
+					if j.shots {
+						what = "screenshots"
+					}
+					missing = append(missing, filepath.Base(to)+"   (the "+what+" could not be downloaded or saved; try again)")
 				}
 				if err != nil {
 					row++
@@ -697,7 +758,14 @@ func runCovers(stick, home string, todo []want, names map[string]string, loaded 
 					row = 0
 				}
 				lock.Unlock()
-				tell(func(c *CoverState) { c.Done++; c.Pictures += added })
+				tell(func(c *CoverState) {
+					c.Done++
+					if j.shots {
+						c.Shots += added
+					} else {
+						c.Pictures += added
+					}
+				})
 			}
 		}()
 	}

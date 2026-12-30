@@ -1,7 +1,6 @@
 package main
 
 import (
-	"archive/zip"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,6 +14,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -31,6 +31,31 @@ var ( // variables for the tests
 
 const stickZip = "amiga-game-manager.zip"
 
+var testZip []byte // only in a build for testing, see testzip.go
+
+func testRelease() (*Release, error) {
+	s := sha256.Sum256(testZip)
+	r := &Release{sum: hex.EncodeToString(s[:])}
+	files, _, err := unpack(testZip, r.sum)
+	for _, f := range files {
+		if f.name == "AGM Data/launcher" {
+			r.stick = programVersion(f.body)
+		}
+	}
+	if err == nil && r.stick == "" {
+		err = errors.New("the test version has no number")
+	}
+	return r, err
+}
+
+// zip gets the files for the stick.
+func (r *Release) zip() ([]byte, error) {
+	if testZip != nil {
+		return testZip, nil
+	}
+	return getAll(releasePage+"download/"+r.tag+"/"+stickZip, 64<<20)
+}
+
 type Release struct {
 	tag       string
 	companion string // empty if the release doesn't say
@@ -44,7 +69,7 @@ var (
 	inProgram  = regexp.MustCompile(`\x00Amiga Game Manager (\d+(?:\.\d+)+[\w.-]*)\x00`)
 )
 
-// newer: is version a newer than b? A test version, such as 0.26-test, comes before the version it is for.
+// newer: is version a newer than b? A test version, such as 0.26-test, comes before the version it is for. 0.26-test-5 is newer than 0.26-test-4.
 func newer(a, b string) bool {
 	split := func(s string) (n []int, test bool) {
 		s, _, test = strings.Cut(s, "-")
@@ -67,6 +92,10 @@ func newer(a, b string) bool {
 		if p != q {
 			return p > q
 		}
+	}
+	if xt && yt {
+		last := func(s string) int { n, _ := strconv.Atoi(s[strings.LastIndex(s, "-")+1:]); return n }
+		return last(a) > last(b)
 	}
 	return yt && !xt
 }
@@ -93,6 +122,9 @@ func getAll(url string, limit int64) ([]byte, error) {
 }
 
 func latestRelease() (*Release, error) {
+	if testZip != nil {
+		return testRelease()
+	}
 	b, err := getAll(releaseAPI, 1<<20)
 	if err != nil {
 		return nil, err
@@ -216,13 +248,16 @@ func (a *App) updateStick() (string, error) {
 	a.mu.Unlock()
 	defer func() { a.mu.Lock(); a.updating = false; a.news++; a.mu.Unlock() }()
 
-	b, err := getAll(releasePage+"download/"+r.tag+"/"+stickZip, 64<<20)
+	b, err := r.zip()
 	if err != nil {
 		return "", bad{"The new version could not be downloaded, so nothing was changed: " + err.Error()}
 	}
 	files, err := readUpdate(b, r)
 	if err != nil {
 		return "", bad{"The download isn't right, so nothing was changed: " + err.Error()}
+	}
+	if b, err := os.ReadFile(filepath.Join(stick, readMe)); err == nil && !bytes.Contains(bytes.ToUpper(b), []byte("AMIGA GAME MANAGER")) {
+		files = slices.DeleteFunc(files, func(f newFile) bool { return f.name == readMe }) // it's someone's own
 	}
 	if started, err := putUpdate(stick, files); err != nil {
 		s := "Nothing was changed. The new version "
@@ -242,34 +277,17 @@ type newFile struct {
 // readUpdate checks the zip and takes from it what an update replaces: the files in AGM Data, and READ ME.txt. The rest of
 // the zip is for a new stick. What the user made (saves, favourites, settings, WHDLoad) isn't in the zip, so it stays.
 func readUpdate(b []byte, r *Release) ([]newFile, error) {
-	if s := sha256.Sum256(b); !strings.EqualFold(hex.EncodeToString(s[:]), r.sum) {
-		return nil, errors.New("its checksum is different")
-	}
-	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	all, _, err := unpack(b, r.sum)
 	if err != nil {
 		return nil, err
 	}
 	var files, last []newFile
-	for _, f := range z.File {
-		inside := strings.HasPrefix(f.Name, "AGM Data/")
-		if f.FileInfo().IsDir() || !inside && f.Name != "READ ME.txt" {
+	for _, n := range all {
+		if !strings.HasPrefix(n.name, "AGM Data/") && n.name != "READ ME.txt" {
 			continue
 		}
-		if !filepath.IsLocal(filepath.FromSlash(f.Name)) || strings.Contains(f.Name, `\`) {
-			return nil, errors.New("a strange file name: " + f.Name)
-		}
-		in, err := f.Open()
-		if err != nil {
-			return nil, err
-		}
-		body, err := io.ReadAll(io.LimitReader(in, 64<<20)) // also compares the zip's own checksum
-		in.Close()
-		if err != nil {
-			return nil, err
-		}
-		n := newFile{f.Name, body}
-		if f.Name == "AGM Data/launcher" { // the last one: until it is replaced, the stick counts as not updated
-			if v := programVersion(body); v != r.stick {
+		if n.name == "AGM Data/launcher" { // the last one: until it is replaced, the stick counts as not updated
+			if v := programVersion(n.body); v != r.stick {
 				return nil, fmt.Errorf("it has version %q, not %s", v, r.stick)
 			}
 			last = append(last, n)

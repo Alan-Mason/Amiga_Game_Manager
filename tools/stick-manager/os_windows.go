@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"syscall"
 	"unsafe"
 )
@@ -45,6 +46,17 @@ func listDrives() (l []Drive) {
 	return l
 }
 
+// diskID is the serial number that a disk got when it was formatted.
+func diskID(path string) string {
+	p, err := syscall.UTF16PtrFromString(filepath.VolumeName(path) + `\`)
+	if err != nil {
+		return ""
+	}
+	var serial uint32
+	volume.Call(uintptr(unsafe.Pointer(p)), 0, 0, uintptr(unsafe.Pointer(&serial)), 0, 0, 0, 0)
+	return strconv.FormatUint(uint64(serial), 16)
+}
+
 func freeBytes(path string) (int64, bool) {
 	p, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
@@ -70,4 +82,15 @@ func sayError(s string) {
 	t, _ := syscall.UTF16PtrFromString(s)
 	c, _ := syscall.UTF16PtrFromString("Amiga Game Manager Companion")
 	msgBox.Call(0, uintptr(unsafe.Pointer(t)), uintptr(unsafe.Pointer(c)), 0x10)
+}
+
+// stickFormat gives how the stick is formatted, such as exFAT, or "" when that isn't known.
+func stickFormat(at string) string {
+	p, err := syscall.UTF16PtrFromString(filepath.VolumeName(at) + `\`)
+	if err != nil {
+		return ""
+	}
+	var format [261]uint16
+	volume.Call(uintptr(unsafe.Pointer(p)), 0, 0, 0, 0, 0, uintptr(unsafe.Pointer(&format[0])), 261)
+	return syscall.UTF16ToString(format[:])
 }

@@ -2,14 +2,14 @@
 
 Play your own WHDLoad games (`.lha`) and floppy disk games (`.adf`) from a USB stick on the THEA1200, with covers, favourites and saved games. No Workbench needed, and nothing is installed on the THEA1200 itself.
 
-![Amiga Game Manager with a favourite, saved game in the middle, its cover, date and description, and the buttons at the bottom](docs/screen.jpg)
+![Amiga Game Manager with a game in the middle, its screenshots and description on the right, and the buttons at the bottom](docs/screen.jpg)
 
 There are two programs here:
 
 | Program | Runs on | What it does |
 | --- | --- | --- |
 | **Amiga Game Manager** | THEA1200, from a USB stick | Shows your games and plays them. This page is about it. |
-| **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows, Mac and Linux | Optional. Finds the games on your computer, copies them to the stick and fetches covers and descriptions. |
+| **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows, Mac and Linux | Optional. Prepares a new stick, finds the games on your computer, copies them to the stick and fetches covers, screenshots and descriptions. |
 
 ## Download
 
@@ -17,7 +17,7 @@ There are two programs here:
 | --- | --- | --- |
 | **1. Needed** | **[Amiga Game Manager (.zip)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/amiga-game-manager.zip)** | Unzip it onto your USB stick |
 | **2. Needed** | **[THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/)** | From Retro Games. Unzip it onto the same stick |
-| Optional | **[Companion for Windows (.exe)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe)** | Copies games to the stick and gets covers |
+| Optional | **[Companion for Windows (.exe)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe)** | Prepares the stick, copies games to it and gets covers |
 | Optional | **[Companion for Mac (.dmg)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg)** | The same for a Mac. [Mac testers wanted](tools/stick-manager/README.md#mac-testers-wanted) |
 | Optional | **[Companion for Linux (.tar.gz)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Linux.tar.gz)** | The same for a 64-bit PC or ARM computer with Linux. [How to install it](tools/stick-manager/README.md#install-it) |
 
@@ -25,16 +25,16 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 **Questions, news and tips:** join the [Amiga Game Manager group on Facebook](https://www.facebook.com/groups/amigagamemanager/).
 
-> **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested. Not confirmed on a THEA1200 yet: changing disks with R.
+> **Test version.** Playing, pausing, saving, changing disks and the settings for each game work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested.
 
 ## Features
 
 **Games**
 - Plays WHDLoad games straight from their `.lha` files, without unpacking them.
 - Plays floppy games from `.adf` files, or `.zip` files with the `.adf` inside.
-- Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with one button.
+- Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with HOME + R.
 - Picks the Amiga and Kickstart for each floppy game: A500, A500 Plus or A1200. You can choose another one.
-- Fast or normal speed for each game. Fast mode also makes the floppy drives quicker and silent.
+- Settings for each game: speed, Amiga model, autofire, gamepad type, 50 or 60 Hz, scanlines and more. Fast mode also makes the floppy drives quicker and silent.
 - Never changes your `.adf` files. If a game saves on its disk, the saved copy is kept separately.
 - Can use a newer WHDLoad than the one in Retro Games' package.
 
@@ -42,13 +42,15 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 - Press HOME to pause any game and go back to your games, and HOME again to carry on.
 - Four save slots for every game, WHDLoad or floppy, each with a small picture of where you were.
 - A blue floppy mark shows which games have a save.
+- A pause mark shows which game is paused, and the bottom row names it: HOME or F6 resumes it.
 
 **Finding a game**
-- Three views: carousel, tiles and list.
+- Search by any part of the name, with a keyboard or with letters on the screen.
+- Three layouts: carousel, tiles and list.
 - Tabs for all games, favourites, WHDLoad and ADF.
 - A filter by type of game, such as puzzle, shooter or platform.
 - Favourites, and jumping from letter to letter.
-- Covers, release dates, makers and descriptions.
+- Covers, screenshots, release dates, makers and descriptions.
 
 **The rest**
 - Works with THEGamepad or a keyboard. The buttons on screen have the gamepad's colours.
@@ -63,17 +65,25 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![The four save slots of a game, three with a picture and one empty](docs/saves.jpg)
 
-**Tiles:** 24 covers at a time. A star marks a favourite, and a blue floppy marks a saved game.
+**Tiles:** 15 covers at a time, with the cover, screenshots and description of the chosen game beside them. A star marks a favourite, a blue floppy a saved game, and two white bars the paused game.
 
 ![Games as tiles](docs/tiles.jpg)
 
-**List:** names and types, with the cover and description beside them.
+**List:** names and types, with the cover, screenshots and description beside them.
 
 ![Games as a list](docs/list.jpg)
 
-**View and filter:** press X or F2.
+**Search:** press X or F2, and the games that fit show while you type.
 
-![The page with the views, tabs and types of game](docs/filter.jpg)
+![Searching for TU, with the letters on the screen and the four games that fit](docs/search.jpg)
+
+**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model and more), the controls (autofire, gamepad type, second gamepad or mouse) and the screen (50 or 60 Hz, whole picture, pixels, scanlines).
+
+![The settings of one game, with the pages Game, Controls and Screen](docs/settings.jpg)
+
+**Layout, type of game and theme:** press MENU or Esc.
+
+![The menu, with the settings for this game, the list of games and the program](docs/menu.jpg)
 
 **Themes:** press F5, or use the menu, to choose one of eight from a list. Each one shows as you move over it. These are blue, grey and demo:
 
@@ -83,13 +93,13 @@ And these are dusk, grid, copper bars, plasma and floppy disks:
 
 ![The five themes with their own background](docs/backgrounds.jpg)
 
-*Made with versions 0.23 and 0.25 on a PC, with example games and saves. The covers and game pictures belong to their owners and are only here to show how the program looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
+*Made with version 0.27 on a PC, with example games and saves. The covers and game pictures belong to their owners and are only here to show how the program looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
 
 ## Install it
 
 **New here? Follow the [first installation guide](INSTALL.md).** It goes from an empty USB stick to your first game, step by step.
 
-In short: put Retro Games' [THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/), the [Amiga Game Manager zip](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/amiga-game-manager.zip) and your own games on a USB stick. Then open **Media Access** on the THEA1200 and choose **Amiga Game Manager**.
+In short: put Retro Games' [THEA1200 WHDLoad package](https://retrogames.biz/support/thea1200/whdload/), the [Amiga Game Manager zip](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/amiga-game-manager.zip) and your own games on a USB stick. The [Companion](tools/stick-manager/README.md) can do all of that for you. Then open **Media Access** on the THEA1200 and choose **Amiga Game Manager**.
 
 To use a newer WHDLoad, see [step 6 of the guide](INSTALL.md#6-add-a-newer-whdload-optional).
 
@@ -140,7 +150,7 @@ build/build.sh              # makes releases/amiga-game-manager-<VERSION>.zip
 1. The THEA1200 starts a tiny Amiga disk, which copies the launcher to `/tmp` and asks Linux to run it.
 2. `run.sh` pauses the THEA1200's menu, waits for the emulator to end, and shows the launcher.
 3. For a WHDLoad game, the launcher writes an emulator configuration and a boot script. For a floppy game, it copies the disks to memory, so your `.adf` files never change; if the game saves on its disk, the saved copy goes to `AGM Data/Saved disks`. Then it starts the emulator.
-4. For a floppy game it picks the Kickstart from the tags in the name (`[KS1.2]`, `[KS2.0]`, `(AGA)`) or the disk's format; F3 overrides it. Games run fast by default (`cpu_speed=max` for WHDLoad, `floppy_speed=800` for floppies); F4 switches a game to normal speed.
+4. For a floppy game it picks the Kickstart from the tags in the name (`[KS1.2]`, `[KS2.0]`, `(AGA)`) or the disk's format; the game's settings override it. Games run fast by default (`cpu_speed=max` for WHDLoad, `floppy_speed=800` for floppies); the game's settings can switch it to normal speed.
 5. HOME leaves a game and makes the emulator write a snapshot (`-ssoe`). `-restore` resumes it, and saving copies it to `AGM Data/Saved games`.
 6. For the THEA1200's own Workbench, the launcher uses bind mounts to show the THEA1200 the stick without the launcher's `thea1200_system.*` starter. The THEA1200 then puts its Workbench in `AGM Data/Workbench`. The THEA1200 may show that folder without the mounts inside it, so it also gets real copies of the files that the launcher needs to start. The mounts are gone after a power-off.
 7. A WHDLoad program in `AGM Data/WHDLoad` on the stick is used instead of the 19.1 in Retro Games' package. It is not included here, because its licence doesn't say that it may be passed on.

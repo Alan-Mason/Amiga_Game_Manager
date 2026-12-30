@@ -16,3 +16,16 @@ tmpfs /run/media tmpfs rw 0 0
 		t.Errorf("%+v", l)
 	}
 }
+
+func TestFormats(t *testing.T) {
+	m := "/dev/sdb1 /run/media/me/AMIGA\\040STICK exfat rw 0 0\n/dev/sdc1 /media/me/A1200 ntfs3 rw 0 0\n"
+	if f := formatAt(m, "/run/media/me/AMIGA STICK"); f != "exfat" {
+		t.Error(f)
+	}
+	if f := formatAt(m, "/media/me/A1200"); f != "ntfs3" {
+		t.Error(f)
+	}
+	if f := macFormat("   Volume Name:               AMIGA\n   File System Personality:   MS-DOS FAT32\n   Type (Bundle):  msdos\n"); f != "MS-DOS FAT32" {
+		t.Error(f)
+	}
+}

@@ -44,7 +44,7 @@ static const struct { const char *key, *label, *rom, *cfg; } machines[MACHINES] 
     { "a500plus", "Amiga 500 Plus, Kickstart 2.04", "kick37175.A500", "chipset=ecs\nchipmem_size=2\nbogomem_size=0\ncpu_model=68000\n" },
     { "a1200", "Amiga 1200, Kickstart 3.1", "/usr/share/amiberry/kickstarts/kick40068.A1200", "chipset=aga\nchipmem_size=4\nbogomem_size=0\ncpu_model=68020\n" },
     { "a500old", "Amiga 500, Kickstart 1.2", "kick33180.A500", "chipset=ecs_agnus\nchipmem_size=1\nbogomem_size=2\ncpu_model=68000\n" } };
-enum { AUTO, NORMAL, FAST };
+enum { AUTO, NORMAL, FAST, SLOW };                         /* SLOW: 7 MHz, for WHDLoad games */
 
 /* The settings of a game, in the order of the page. The first two have their own places in Game; the others count from 0, which leaves it to AGM and the emulator. */
 enum { S_SPEED, S_MODEL, S_EXACT, S_BLITTER, S_PAD, S_FIRE, S_PORT, S_KB, S_KX, S_KY, S_KL, S_KR, S_TV, S_PICTURE, S_SHAPE, S_PIXELS, S_LINES, S_ALL };
@@ -370,7 +370,11 @@ static int save_choice(const char *drop, const char *add, const char *file) {   
     free(t); free(tmp); free(p); return ok;
 }
 /* Fast: a WHDLoad game gets all the speed the THEA1200 has, a floppy game gets faster drives. The WHDLoad package's list knows which games need a certain speed. */
+static int slow_can(const Game *g) {                         /* 7 MHz means a 68000, which no AGA game runs on */
+    return g->type == WHDLOAD && !strstr(g->file, "AGA") && !strstr(g->file, "CD32") && !is(hw(find_db(g->file), "CHIPSET"), "AGA");
+}
 static int speed_of(const Game *g) {
+    if (g->speed == SLOW) return slow_can(g) ? SLOW : NORMAL;
     if (g->speed || usual) return g->speed ? g->speed : usual;
     Db *b = g->type == WHDLOAD ? find_db(g->file) : 0; char *clock = hw(b, "CLOCK"); int slow = (clock && strcasecmp(clock, "MAX")) || is(hw(b, "CPU_EXACT"), "TRUE");
     free(clock); return slow ? NORMAL : FAST;
@@ -413,7 +417,7 @@ static void load_settings(void) {
             Game *g = all[i]; if (!t && !(t = readfile(p, 1 << 16, 0))) break;
             char *at = t; for (int k; (k = next_setting(&at, l, sizeof l, key, val)); ) if (k == 1) {
                 int which = setting_of(key);
-                if (which == S_SPEED) g->speed = !strcasecmp(val, "normal") ? NORMAL : !strcasecmp(val, "fast") ? FAST : AUTO;
+                if (which == S_SPEED) g->speed = !strcasecmp(val, "normal") ? NORMAL : !strcasecmp(val, "fast") ? FAST : atoi(val) == 7 ? SLOW : AUTO;
                 else if (which == S_MODEL) { for (int m = 0; m < MACHINES; m++) if (!strcasecmp(val, machines[m].key)) { g->machine = m; g->sure = g->mine = 1; } }
                 else { if (which == S_TV) val[2] = 0; g->set[which] = 0; for (int v = 1; setting[which].val[v]; v++) if (!strcasecmp(val, setting[which].val[v])) g->set[which] = v; }      /* "60 Hz" will do too */
             }
@@ -435,7 +439,7 @@ static int save_settings(Game *g) {
         FILE *f = fopen(tmp, "wb"); ok = f != 0;
         if (f) {
             fprintf(f, "%s\r\n", remark[0]);
-            if (g->speed) fprintf(f, "speed=%s\r\n", g->speed == FAST ? "fast" : "normal");
+            if (g->speed) fprintf(f, "speed=%s\r\n", g->speed == FAST ? "fast" : g->speed == SLOW ? "7 MHz" : "normal");
             if (g->mine) fprintf(f, "model=%s\r\n", machines[g->machine].key);
             for (int i = 0; i < S_ALL; i++) if (g->set[i]) fprintf(f, "%s=%s\r\n", setting[i].key, setting[i].val[g->set[i]]);
             fprintf(f, "\r\n%s\r\n", remark[1]); at = t;
@@ -822,7 +826,7 @@ static void draw_slots(const Game *g) {
 static void state_of(const Game *g, char *t, int room) {     /* "Amiga 500, Kickstart 1.3, 2 disks, fast, 1 saved" */
     int saves = __builtin_popcount(g->saves); char d[20] = "", sv[20] = ""; if (g->ndisks > 1) snprintf(d, sizeof d, ", %d disks", g->ndisks);
     if (saves) snprintf(sv, sizeof sv, ", %d saved", saves);
-    snprintf(t, room, "%s%s, %s%s%s", g->type == ADF ? machines[g->machine].label : "WHDLoad", d, speed_of(g) == FAST ? "fast" : "normal speed", g->set[S_TV] == 1 ? ", 50 Hz" : g->set[S_TV] == 2 ? ", 60 Hz" : "", sv);
+    snprintf(t, room, "%s%s, %s%s%s", g->type == ADF ? machines[g->machine].label : "WHDLoad", d, speed_of(g) == FAST ? "fast" : speed_of(g) == SLOW ? "7 MHz" : "normal speed", g->set[S_TV] == 1 ? ", 50 Hz" : g->set[S_TV] == 2 ? ", 60 Hz" : "", sv);
 }
 static const char *tags_of(const Game *g) { const char *t = g->type == ADF ? strpbrk(g->file, "([") : 0; return t ? t : ""; }     /* collections have many versions of a game; this tells them apart */
 static const char *kind_name(int k) { return k == ANY ? "All types" : k == UNKNOWN ? "Type not known" : kinds[k]; }
@@ -976,7 +980,7 @@ static const struct { const char *label; const char *const *name; const char *ti
     { "Exact timing", on_off_name, "For demos and games that flicker or go wrong. It needs much more power, so a game can get too slow." },
     { "Faster graphics chip", on_off_name, "Can make a slow game quicker. Choose Off if the picture gets spoiled." },
     { "Gamepad type", pad_name, "CD32 gamepad gives games that know it all the buttons. Joystick is for games that act up with it." },
-    { "Autofire", fire_name, "Fires again and again, for games that make you hammer the button." },
+    { "Autofire", fire_name, "Fires again and again. \"All the time\" starts once you have pressed fire in the game." },
     { "Second port", port_name, "Second gamepad is for two players, Mouse is for games that need one." },
     { "B button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "X button", button_key, "Press left or right to give this button a key, or Up to jump with it." },
     { "Y button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "L button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "R button", button_key, "Press left or right to give this button a key, or Up to jump with it." },
@@ -990,7 +994,7 @@ static int set_shows(int i, const Game *g) { return i != S_MODEL || g->type == A
 static int set_count(int i) { int n = 0; while (setting[i].val[n]) n++; return n; }
 static int set_changed(int i, const Game *g) { return i == S_SPEED ? g->speed : i == S_MODEL ? g->mine : g->set[i]; }
 static const char *set_value(int i, const Game *g) {
-    int v = g->set[i]; if (i == S_SPEED) return speed_of(g) == FAST ? "Fast" : "Normal";
+    int v = g->set[i]; if (i == S_SPEED) { int s = speed_of(g); return s == FAST ? "Fast" : s == SLOW ? "7 MHz, like an A500" : "Normal"; }
     if (i == S_MODEL) return machines[g->machine].label;
     if (i < S_KB || i > S_KR) return set_text[i].name[v];
     return !v ? "Automatic" : v == 1 ? "Up, to jump" : v == 4 ? "Esc" : v == 24 ? "Ctrl" : button_key[v];
@@ -999,7 +1003,7 @@ static void open_settings(int from) { page = 6; inmenu = from; setat = settab = 
 /* Changes go to the stick when the player stops for a moment, not at every step through a long row of keys. */
 static void keep_settings(void) { if (unsaved && !save_settings(unsaved)) tell("The settings could not be saved on the stick"); unsaved = 0; }
 static void change_setting(Game *g, int i, int back_) {
-    if (i == S_SPEED) { int to = speed_of(g) == FAST ? NORMAL : FAST; g->speed = AUTO; if (speed_of(g) != to) g->speed = to; }
+    if (i == S_SPEED) { static const int row[] = { FAST, NORMAL, SLOW }; int n = slow_can(g) ? 3 : 2, k = 0; while (row[k] != speed_of(g)) k++; int to = row[(k + (back_ ? n - 1 : 1)) % n]; g->speed = AUTO; if (speed_of(g) != to) g->speed = to; }
     else if (i == S_MODEL) { g->machine = (g->machine + (back_ ? MACHINES - 1 : 1)) % MACHINES; g->sure = g->mine = 1; }
     else { int n = set_count(i); g->set[i] = (g->set[i] + (back_ ? n - 1 : 1)) % n; }
     unsaved = g; unsavedat = SDL_GetTicks();
@@ -1025,7 +1029,7 @@ static void draw_settings(const Game *g) {
         text(px, W, H, me, 24, x + 36, at + 5, 0xffffffff, set_text[i].label); text(px, W, H, me, 24, x + w - 36 - textw(me, 24, v), at + 5, me ? 0xffffffff : set_changed(i, g) ? 0xffffd166 : 0xffa9b5cb, v); at += 43;
     }
     for (int k = 0; k < w - 72; k++) px[(y + h - 96) * W + x + 36 + k] = 0xff33405e;
-    const char *tip = setat ? set_text[setat].tip : g->type == ADF ? "Fast makes the disk drives quicker and silent. Try Normal if the game doesn't load." : "Fast gives the game all the speed the THEA1200 has. Try Normal if it stutters or runs too fast.";
+    const char *tip = setat ? set_text[setat].tip : g->type == ADF ? "Fast makes the disk drives quicker and silent. Try Normal if the game doesn't load." : speed_of(g) == SLOW ? "For old games that go wrong on a faster Amiga. If a game doesn't start, choose another speed." : "Fast gives the game all the speed the THEA1200 has. Try Normal if it stutters or runs too fast.";
     para(21, W / 2, y + h - 82, 30, 2, w - 72, 0xffd5dcea, tip);
     Hint keys[5]; int m = 0; keys[m++] = (Hint){ 0, "Up / Down", "Choose" }; keys[m++] = (Hint){ 0, "Left / Right", "Change" }; keys[m++] = (Hint){ "L / R", "Tab", "Next page" };
     if (has_settings(g)) keys[m++] = (Hint){ "Y", "F1", "Back to normal" };
@@ -1407,7 +1411,10 @@ static void newer_whdload(void) {
     else if (b) { if (copy_file(from, to) && !chmod(to, 0755)) lg("WHDLoad %.*s from AGM Data/WHDLoad", (int)strcspn(v + 14, "\r\n"), v + 14); else { unlink(to); lg("the newer WHDLoad could not be copied"); } }
     free(b); free(from); free(to);
 }
+#define ROM7 "kick40063.A600"                               /* Kickstart 3.1 for a 68000: WHDLoad needs 2.0 or newer */
 static int prepare(Game *g, char *cfg) {
+    int slow = speed_of(g) == SLOW;
+    if (slow) { char *rom = fmt("%s/game/package/Kickstarts/" ROM7, here); int no = access(rom, R_OK); free(rom); if (no) { tell("7 MHz needs %s in THEA1200/Kickstarts on the stick", ROM7); return 0; } }
     char *p, *slave, *sub, *base; Db *b = find_db(g->file); FILE *f;
     char *want = b ? tagval(b->entry, b->end, "slave_default") : 0, *data = 0;
     slave = find_slave(g->path, want); if (!slave) { tell("There is no WHDLoad .slave file in %.80s.lha", g->file); return 0; }
@@ -1438,9 +1445,11 @@ static int prepare(Game *g, char *cfg) {
 
     if (!(f = fopen(cfg, "w"))) { tell("No room in memory to prepare the game"); return 0; }
     char *clock = hw(b, "CLOCK"), *z3 = hw(b, "Z3_RAM"); int fast = speed_of(g) == FAST;
-    fprintf(f, "kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068.A1200\nchipset=aga\nchipmem_size=4\nbogomem_size=0\nfastmem_size=8\n"
+    if (slow) fprintf(f, "kickstart_rom_file=%s/game/package/Kickstarts/" ROM7 "\nchipset=ecs\nchipmem_size=4\nbogomem_size=0\nfastmem_size=8\n"
+               "z3mem_size=0\ncpu_model=68000\ncpu_24bit_addressing=true\ncpu_speed=real\n", here);
+    else fprintf(f, "kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068.A1200\nchipset=aga\nchipmem_size=4\nbogomem_size=0\nfastmem_size=8\n"
                "z3mem_size=%d\ncpu_model=68020\ncpu_24bit_addressing=%s\ncpu_speed=%s\n", z3 ? atoi(z3) : 0, z3 ? "false" : "true", fast ? "max" : "real");
-    if (clock && !fast) fprintf(f, "finegrain_cpu_speed=512\ncpu_multiplier=%d\n", 8);
+    if (clock && !fast && !slow) fprintf(f, "finegrain_cpu_speed=512\ncpu_multiplier=%d\n", 8);
     if (is(hw(b, "CPU_EXACT"), "TRUE")) fprintf(f, "cpu_cycle_exact=true\ncpu_memory_cycle_exact=true\nblitter_cycle_exact=true\n");
     fprintf(f, "ntsc=%s\nimmediate_blits=%s\n", is(hw(b, "NTSC"), "TRUE") ? "true" : "false", is(hw(b, "BLITTER"), "IMMEDIATE") ? "true" : "false");
     int mouse = is(hw(b, "PORT0"), "MOUSE"), cd32 = is(hw(b, "PORT1"), "CD32");
@@ -1830,7 +1839,7 @@ static void play(Game *g, int resume) {
     char *arg[] = { "/usr/bin/amiberry", "--playlist", list, "-bind-joysticks", joy, "-ssoe", "-G", "-controllerdb", "/usr/share/manhattan/data/gamecontrollerdb.txt",
         "-s", "amiberry.gfx_scale=dynamicfit", "-s", g->set[S_PIXELS] ? "amiberry.scaling_method=0" : "amiberry.scaling_method=1", "-s", "amiberry.gfx_dynamic_safe_zone=0", "-s", "input.mouse_sensitivity=0",
         "-s", "amiberry.power_led_gpio=", "-s", "amiberry.disk_led_gpio=/sys/class/gpio_sw/PL7/data", "-s", "amiberry.hdd_led_gpio=/sys/class/gpio_sw/PL6/data",
-        "-s", "amiberry.ignore_gui=yes", "--model", adf && g->machine != A1200 ? "A500R130" : "A1200R310", "--config-overlay", cfg,
+        "-s", "amiberry.ignore_gui=yes", "--model", (adf ? g->machine != A1200 : speed_of(g) == SLOW) ? "A500R130" : "A1200R310", "--config-overlay", cfg,
         "-s", "amiberry.allow_escape_quit_reset=yes", "-s", "amiberry.quit_key_hold_time=0", "-s", "amiberry.joyport_allow_quit=yes", 0 };
     char *test[] = { "", resume ? "-restore" : "--config", resume ? again : cfg, "-G", 0 }, **use = arg;
     if (resume) {                                            /* amiberry -restore, no disks and no model: the snapshot knows them */

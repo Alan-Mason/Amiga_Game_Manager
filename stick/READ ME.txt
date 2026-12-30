@@ -107,6 +107,7 @@ SPEED
   Games start in fast mode: WHDLoad games get all the speed the THEA1200 has, floppy games get faster drives.
   In fast mode the drives are silent. For the sound of a real drive, use normal speed.
   Does a game stutter, run too fast or not load? Hold A or Enter on it and set "Speed" to normal. That is remembered.
+  WHDLoad games can also run at 7 MHz, like an A500, for old games that go wrong on a faster Amiga. Not for AGA games.
   To give every game normal speed, add this line to AGM Data/my games.txt:   normal *
   Games that the WHDLoad package lists with a speed of their own keep it.
 
@@ -114,7 +115,7 @@ SETTINGS FOR EACH GAME
   Hold A or Enter on a game for a second, or press F3. A short press on A or Enter still plays it.
   L and R, or Tab, change the page. Up and Down choose a line, Left and Right change it. Y or F1, pressed twice, takes back every change.
     GAME
-      Speed                 fast or normal, see above
+      Speed                 fast or normal, or 7 MHz for WHDLoad games, see above
       Amiga model           ADF games only: which Amiga and Kickstart
       Exact timing          for demos and games that flicker or go wrong. It needs much more power, so a game can get too slow.
       Faster graphics chip  can make a slow game quicker, or spoil its picture

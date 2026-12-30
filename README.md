@@ -34,7 +34,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 - Plays floppy games from `.adf` files, or `.zip` files with the `.adf` inside.
 - Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with HOME + R.
 - Picks the Amiga and Kickstart for each floppy game: A500, A500 Plus or A1200. You can choose another one.
-- Settings for each game: speed, Amiga model, TV standard and picture. Fast mode also makes the floppy drives quicker and silent.
+- Settings for each game: speed, Amiga model, autofire, buttons, 50 or 60 Hz, scanlines and more. Fast mode also makes the floppy drives quicker and silent.
 - Never changes your `.adf` files. If a game saves on its disk, the saved copy is kept separately.
 - Can use a newer WHDLoad than the one in Retro Games' package.
 
@@ -76,7 +76,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![Searching for TU, with the letters on the screen and the four games that fit](docs/search.jpg)
 
-**Settings for one game:** hold A or Enter on it. Speed, Amiga model, 50 or 60 Hz, and the whole picture or without its empty edges.
+**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model and more), the controls (autofire, gamepad type, keys on buttons) and the screen (50 or 60 Hz, shape, pixels, scanlines).
 
 **Layout, type of game and theme:** press MENU or Esc.
 
@@ -147,7 +147,7 @@ build/build.sh              # makes releases/amiga-game-manager-<VERSION>.zip
 1. The THEA1200 starts a tiny Amiga disk, which copies the launcher to `/tmp` and asks Linux to run it.
 2. `run.sh` pauses the THEA1200's menu, waits for the emulator to end, and shows the launcher.
 3. For a WHDLoad game, the launcher writes an emulator configuration and a boot script. For a floppy game, it copies the disks to memory, so your `.adf` files never change; if the game saves on its disk, the saved copy goes to `AGM Data/Saved disks`. Then it starts the emulator.
-4. For a floppy game it picks the Kickstart from the tags in the name (`[KS1.2]`, `[KS2.0]`, `(AGA)`) or the disk's format; F3 overrides it. Games run fast by default (`cpu_speed=max` for WHDLoad, `floppy_speed=800` for floppies); F4 switches a game to normal speed.
+4. For a floppy game it picks the Kickstart from the tags in the name (`[KS1.2]`, `[KS2.0]`, `(AGA)`) or the disk's format; the game's settings override it. Games run fast by default (`cpu_speed=max` for WHDLoad, `floppy_speed=800` for floppies); the game's settings can switch it to normal speed.
 5. HOME leaves a game and makes the emulator write a snapshot (`-ssoe`). `-restore` resumes it, and saving copies it to `AGM Data/Saved games`.
 6. For the THEA1200's own Workbench, the launcher uses bind mounts to show the THEA1200 the stick without the launcher's `thea1200_system.*` starter. The THEA1200 then puts its Workbench in `AGM Data/Workbench`. The THEA1200 may show that folder without the mounts inside it, so it also gets real copies of the files that the launcher needs to start. The mounts are gone after a power-off.
 7. A WHDLoad program in `AGM Data/WHDLoad` on the stick is used instead of the 19.1 in Retro Games' package. It is not included here, because its licence doesn't say that it may be passed on.

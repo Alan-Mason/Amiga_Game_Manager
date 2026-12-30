@@ -1,4 +1,6 @@
-"""Tries "Eject stick" with a stick made for it: python3 test/eject.py PROGRAM
+"""Tries "Eject stick" with a stick made for it: python3 test/eject.py PROGRAM [TESTPROGRAM]
+TESTPROGRAM carries the zip for the stick (see testzip.go). It tries "Prepare this stick" on Mac and Linux without asking GitHub
+for the newest version, because GitHub limits how often the shared machines may ask.
 Mac: a disk image. Linux: a disk of the kernel's scsi_debug module (needs root and udisks2). Windows: a virtual disk, which
 counts as a fixed disk there, so the program must refuse it, and eject_windows_test.go tries the steps before the eject itself."""
 import json, os, platform, subprocess, sys, tempfile, time, urllib.error, urllib.request
@@ -43,8 +45,17 @@ for d in (games, os.path.join(stick, "WHDLoad")):
         f.write(b"game" * 1000)
 with open(os.path.join(home, "settings.json"), "w") as f:
     json.dump({"sources": [games], "stick": stick, "noUpdates": True}, f)
-p = subprocess.Popen([program], stdout=subprocess.PIPE, text=True, env={**os.environ, "STICKMANAGER_HOME": home, "STICKMANAGER_NOPAGE": "1"})
-host, key = p.stdout.readline().strip().removeprefix("http://").split("/?k=")
+
+
+def start(which):
+    global p, host, key
+    p = subprocess.Popen([which], stdout=subprocess.PIPE, text=True, env={**os.environ, "STICKMANAGER_HOME": home, "STICKMANAGER_NOPAGE": "1"})
+    host, key = p.stdout.readline().strip().removeprefix("http://").split("/?k=")
+    for _ in range(60):
+        if on_stick() == ["yes"]:
+            break
+        time.sleep(0.5)
+    assert on_stick() == ["yes"], ask("games")
 
 
 def ask(path, data=None):
@@ -59,22 +70,22 @@ def on_stick():
     return [g.get("stick", "") for g in ask("games") or []]
 
 
+p = None
 try:
-    for _ in range(60):
-        if on_stick() == ["yes"]:
-            break
-        time.sleep(0.5)
-    assert on_stick() == ["yes"], ask("games")
+    start(program if system == "Windows" else os.path.abspath(sys.argv[2]))
     if system == "Windows":  # here only the parts that need no stick
         assert not ask("state")["stick"]["canPrepare"] and "isn't a USB stick" in ask("prepare", {})["error"]
         run("go", "test", "-count=1", "-v", "-run", "Prepare|Format", ".", env={**os.environ, "STICKMANAGER_TESTDRIVE": stick})
-    else:  # with the real downloads
+    else:  # with the real package of Retro Games
         assert ask("state")["stick"]["canPrepare"], ask("state")
         answer = ask("prepare", {})
         now = ask("state")["stick"]
         print("prepared:", answer, now, sorted(os.listdir(stick)))
         assert now["version"] == answer and now["launcher"] and now["package"] and not now["canPrepare"]
         assert os.path.getsize(os.path.join(stick, "WHDLoad", "Zool_v1.0.lha")) == 4000
+        p.kill()
+        p.wait()
+        start(program)
     can = ask("state")["stick"]["canEject"]
     if system == "Windows":
         answer = ask("eject", {})
@@ -96,4 +107,5 @@ try:
         assert "isn't there" in ask("eject", {})["error"]
     print("ok: eject")
 finally:
-    p.kill()
+    if p:
+        p.kill()

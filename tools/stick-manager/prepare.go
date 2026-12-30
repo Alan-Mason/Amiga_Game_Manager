@@ -144,7 +144,7 @@ func (a *App) prepareStick() (string, error) {
 			return "", bad{"Retro Games' WHDLoad package isn't complete, so nothing was changed."}
 		}
 	}
-	b, err := getAll(releasePage+"download/"+r.tag+"/"+stickZip, 64<<20)
+	b, err := r.zip()
 	if err != nil {
 		return "", bad{"Amiga Game Manager could not be downloaded, so nothing was changed: " + err.Error()}
 	}
@@ -156,7 +156,8 @@ func (a *App) prepareStick() (string, error) {
 		return "", bad{"The download of Amiga Game Manager isn't complete, so nothing was changed."}
 	}
 	own := ownWorkbench(stick)
-	if own && newer(leavesWorkbench, r.stick) {
+	number, _, _ := strings.Cut(r.stick, "-") // 0.27-test has it too
+	if own && newer(leavesWorkbench, number) {
 		return "", bad{"This stick has its own Workbench, which needs Amiga Game Manager " + leavesWorkbench + " or later. Nothing was changed."}
 	}
 	for _, f := range ours {

@@ -130,6 +130,26 @@ func TestReleasedStarters(t *testing.T) { // STICKMANAGER_STARTERS: a folder wit
 	}
 }
 
+func TestPrepareWithTestZip(t *testing.T) {
+	a, stick, _ := preparer(t)
+	s := &site{}
+	s.pack("Amiga Game Manager.adf", "disk", "thea1200_system.hdf", "ours", "AGM Data/launcher", program("0.27-test-4"))
+	testZip = s.zip
+	defer func() { testZip = nil }()
+	put(t, filepath.Join(stick, "thea1200_system.hdf"), "mine")
+	v, err := a.prepareStick()
+	if err != nil || v != "0.27-test-4" || stickVersion(stick) != v || contents(t, stick)["thea1200_system.hdf"] != "mine" {
+		t.Error(v, err)
+	}
+	put(t, filepath.Join(stick, "AGM Data", "launcher"), program("0.26"))
+	if a.checkUpdates(); a.updates()["stick"] != v {
+		t.Error("not offered:", a.updates())
+	}
+	if n, err := a.updateStick(); err != nil || n != v || stickVersion(stick) != v {
+		t.Error(n, err)
+	}
+}
+
 func TestPrepareRefuses(t *testing.T) {
 	for name, c := range map[string]struct {
 		do   func(a *App, stick string)

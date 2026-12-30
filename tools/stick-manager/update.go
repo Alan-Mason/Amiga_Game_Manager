@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +30,31 @@ var ( // variables for the tests
 )
 
 const stickZip = "amiga-game-manager.zip"
+
+var testZip []byte // only in a build for testing, see testzip.go
+
+func testRelease() (*Release, error) {
+	s := sha256.Sum256(testZip)
+	r := &Release{sum: hex.EncodeToString(s[:])}
+	files, _, err := unpack(testZip, r.sum)
+	for _, f := range files {
+		if f.name == "AGM Data/launcher" {
+			r.stick = programVersion(f.body)
+		}
+	}
+	if err == nil && r.stick == "" {
+		err = errors.New("the test version has no number")
+	}
+	return r, err
+}
+
+// zip gets the files for the stick.
+func (r *Release) zip() ([]byte, error) {
+	if testZip != nil {
+		return testZip, nil
+	}
+	return getAll(releasePage+"download/"+r.tag+"/"+stickZip, 64<<20)
+}
 
 type Release struct {
 	tag       string
@@ -91,6 +118,9 @@ func getAll(url string, limit int64) ([]byte, error) {
 }
 
 func latestRelease() (*Release, error) {
+	if testZip != nil {
+		return testRelease()
+	}
 	b, err := getAll(releaseAPI, 1<<20)
 	if err != nil {
 		return nil, err
@@ -214,7 +244,7 @@ func (a *App) updateStick() (string, error) {
 	a.mu.Unlock()
 	defer func() { a.mu.Lock(); a.updating = false; a.news++; a.mu.Unlock() }()
 
-	b, err := getAll(releasePage+"download/"+r.tag+"/"+stickZip, 64<<20)
+	b, err := r.zip()
 	if err != nil {
 		return "", bad{"The new version could not be downloaded, so nothing was changed: " + err.Error()}
 	}

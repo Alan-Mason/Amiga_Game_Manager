@@ -28,12 +28,13 @@ KEYS
   L / R or Tab        next tab at the top: All, Favourites, WHDLoad, ADF
   A to Z              jump to a letter         PgUp / PgDn    previous or next letter
                       On the gamepad: Up / Down in the carousel, Left / Right in the list
+  Hold A or Enter     settings for this game, see below
   F3                  ADF games: which Amiga and Kickstart to use
   F4                  fast or normal speed for this game
   F5                  themes
   B or F7             saved games
   HOME or F6          resume the paused game
-  Esc or MENU         menu: speed, Amiga model, layout, type of game, theme, help, Workbench, leave
+  Esc or MENU         menu: settings for this game, layout, type of game, theme, help, Workbench, leave
   F10                 help page with all buttons
   The bottom row shows the buttons you need most, for the gamepad or the keyboard, whichever you used last.
   In a game, HOME or the game's own quit key should bring you back to the launcher.
@@ -50,8 +51,7 @@ SEARCHING FOR A GAME
 
 THE MENU
   Press MENU or Esc. Up and Down choose a line. B or Esc goes back.
-    Speed           fast or normal, for the chosen game. Change it with Left and Right.
-    Amiga model     for an ADF game: which Amiga and Kickstart. Change it with Left and Right.
+    Settings for this game   the same page as holding A, see below
     Layout          Change it with Left and Right. Carousel (large cards in a row), Tiles (24 covers at a time) or List (names, with the cover beside them)
     Type of game    A or Enter opens the list. Puzzle, Shooter, Platform and so on, with the number of games. A game can have more than one type.
   The tabs at the top (L and R) and the type work together: ADF and Puzzle gives the puzzle games on floppy. "All types" takes the type filter off.
@@ -98,17 +98,29 @@ ADF GAMES
     Amiga 500, Kickstart 1.2         if the name has [KS1.2]
     Amiga 500 Plus, Kickstart 2.04   if the name has [KS2.0] or [KS2.04], or the disk has the newer format
     Amiga 1200, Kickstart 3.1        if the name has (AGA)
-  Does a game not start? Try another one with F3 or "Amiga model" in the menu. WHDLoad games choose their own Kickstart.
+  Does a game not start? Hold A or Enter on it and try another "Amiga model", or press F3. WHDLoad games choose their own Kickstart.
   A game that saves on its disk never changes your .adf file. The saved copy is in AGM Data/Saved disks.
   Delete that copy to go back to the original disk.
-  Favourites, the layout, the theme and the F3 and F4 choices are in AGM Data/my games.txt.
+  Favourites, the layout and the theme are in AGM Data/my games.txt.
 
 SPEED
   Games start in fast mode: WHDLoad games get all the speed the THEA1200 has, floppy games get faster drives.
   In fast mode the drives are silent. For the sound of a real drive, use normal speed.
-  Does a game stutter, run too fast or not load? Choose it and press F4, or use "Speed" in the menu, for normal speed. That is remembered.
+  Does a game stutter, run too fast or not load? Choose it and press F4, or change "Speed" in its settings, for normal speed. That is remembered.
   To give every game normal speed, add this line to AGM Data/my games.txt:   normal *
   Games that the WHDLoad package lists with a speed of their own keep it.
+
+SETTINGS FOR EACH GAME
+  Hold A or Enter on a game for a second and let go. A short press still plays it. Up and Down choose a line, Left and Right change it.
+    Speed           fast or normal, see above
+    Amiga model     ADF games only: which Amiga and Kickstart
+    TV standard     50 Hz as in Europe, or 60 Hz as in America. Some games choose their own and don't follow this.
+    Picture         Automatic cuts off empty edges. Whole picture shows everything, if part of a game is missing.
+    Back to normal  takes back all of these
+  The changes count from the next time you start the game, not for a paused or saved one.
+  Each game that you change gets a text file in AGM Data/Game settings, with the same name as the game file.
+  If you know the emulator (Amiberry), you can add its settings to that file on a PC, one on each line, such as:   ntsc=true
+  They win over the launcher's own, and a wrong one can stop the game from starting. Delete the line, or the file, to undo it.
 
 COVERS, DATES AND DESCRIPTIONS
   Amiga Game Manager Companion, the program for Windows, Mac and Linux, fetches a cover, release date and short

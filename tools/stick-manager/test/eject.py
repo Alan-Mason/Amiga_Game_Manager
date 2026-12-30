@@ -112,8 +112,14 @@ try:
                 if on_stick() == ["yes"]:
                     break
                 time.sleep(0.5)
-            assert on_stick() == ["yes"], "the stick is back, but the program didn't notice"
-            assert ask("eject", {}) is True
+            assert on_stick() == ["yes"], ("the stick is back, but the program didn't notice", ask("state")["stick"], os.listdir(stick))
+            for _ in range(5):  # a Mac looks through a new disk itself first
+                answer = ask("eject", {})
+                print("again:", answer)
+                if answer is True or "still in use" not in answer["error"]:
+                    break
+                time.sleep(2)
+            assert answer is True
             print("ok: put in again")
     print("ok: eject")
 finally:

@@ -46,13 +46,20 @@ func (a *App) ejectStick() error {
 // watchStick looks every two seconds if the chosen stick was put in or taken out.
 func (a *App) watchStick() {
 	a.mu.Lock()
-	if a.seen = a.set.Stick; !isDir(a.seen) {
-		a.seen = ""
-	}
+	a.seen = stickNow(a.set.Stick)
 	a.mu.Unlock()
 	for range time.Tick(2 * time.Second) {
 		a.lookAtStick()
 	}
+}
+
+// stickNow says which disk is at the stick's folder now, or "" when there is none. The folder alone isn't enough: while a
+// Mac or Linux gets a stick ready, its folder is there already, but still empty and on the computer's own disk.
+func stickNow(stick string) string {
+	if stick == "" || !isDir(stick) {
+		return ""
+	}
+	return stick + " " + diskID(stick)
 }
 
 // lookAtStick reads the stick again when it came or went since the last look.
@@ -63,10 +70,7 @@ func (a *App) lookAtStick() {
 	if busy { // that work reads the stick itself; look again after it
 		return
 	}
-	now := stick
-	if stick == "" || !isDir(stick) {
-		now = ""
-	}
+	now := stickNow(stick)
 	if now == seen {
 		return
 	}

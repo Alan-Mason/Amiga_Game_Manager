@@ -47,21 +47,22 @@ func TestStickComesAndGoes(t *testing.T) {
 	a := newApp(t.TempDir())
 	a.set.Stick = stick
 	a.games = []*Game{{ID: "1", Type: "whd", Name: "Zool", Disks: []Disk{{Path: "/games/Zool.lha", Size: 5}}}}
+	id := stickNow(stick)
 	look := func(want, mark string, list int) {
 		t.Helper()
 		if a.lookAtStick(); a.seen != want || a.games[0].Stick != mark || a.list != list {
 			t.Errorf("%q, not %q; %q, not %q; list %d, not %d", a.seen, want, a.games[0].Stick, mark, a.list, list)
 		}
 	}
-	look(stick, "yes", 1) // put in
-	look(stick, "yes", 1)
+	look(id, "yes", 1) // put in
+	look(id, "yes", 1)
 	os.Rename(stick, away)
 	a.copy.Running = true
-	look(stick, "yes", 1) // not during a copy
+	look(id, "yes", 1) // not during a copy
 	a.copy.Running = false
 	look("", "", 2) // taken out
 	os.Rename(away, stick)
-	look(stick, "yes", 3) // back
+	look(id, "yes", 3) // back
 }
 
 func TestTryFor(t *testing.T) {

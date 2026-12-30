@@ -160,7 +160,7 @@ func withStick(games []*Game, stick string, names map[string]string) (all, there
 		var on map[string]int64
 		on, there = readStick(stick, names)
 		markStick(all, on)
-		all = append(all, onlyOnStick(all, there)...)
+		all = append(all, onlyOnStick(all, there, names)...)
 		bare = len(wantCovers(stick, there))
 	}
 	sortGames(all)

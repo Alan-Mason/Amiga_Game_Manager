@@ -1166,37 +1166,54 @@ static void show(void) {
 
 /* ---------- starting a game ---------- */
 static unsigned le(const uint8_t *p, int n) { unsigned v = 0; while (n--) v = v << 8 | p[n]; return v; }
+/* Reads the header of the next file in an .lha, from place at on. Gives its name with its folder, or 0 at the end. */
+static char *lha_next(FILE *f, long *at) {
+    uint8_t h[4096]; char name[600] = "", dir[600] = ""; if (*at < 0) return 0; fseek(f, *at, SEEK_SET);
+    int got = fread(h, 1, sizeof h, f); if (got < 24 || !h[0]) return 0;
+    if (h[2] != '-' || h[6] != '-') { lg("lha: strange header at %ld", *at); return 0; }
+    long packed = le(h + 7, 4), size; int lev = h[20], ext = 0;
+    if (lev == 2) { size = le(h, 2) + packed; ext = 24; }
+    else {
+        size = h[0] + 2 + packed; int n = h[21]; if (22 + n < got) snprintf(name, sizeof name, "%.*s", n, (char *)h + 22);
+        if (lev == 1) ext = h[0];
+    }
+    while (ext && ext + 5 < got) {
+        int n = le(h + ext, 2); if (n < 3 || ext + n > got) break;
+        char *d = h[ext + 2] == 1 ? name : h[ext + 2] == 2 ? dir : 0;
+        if (d) { snprintf(d, 600, "%.*s", n - 3, (char *)h + ext + 3); for (char *c = d; *c; c++) if (*(uint8_t *)c == 0xff) *c = '/'; }
+        ext += n;
+    }
+    for (char *c = name; *c; c++) if (*c == '\\') *c = '/';          /* old archives keep the folder in the name */
+    int dl = strlen(dir); *at = size < 22 ? -1 : *at + size;
+    return fmt("%s%s%s", dir, dl && dir[dl - 1] != '/' ? "/" : "", name);
+}
 /* Finds the .slave files in an .lha by reading only its headers. Prefers the one called want. */
 static char *find_slave(const char *lha, const char *want) {
-    FILE *f = fopen(lha, "rb"); char *best = 0; if (!f) return 0;
-    for (long at = 0; ; ) {
-        uint8_t h[4096]; char name[600] = "", dir[600] = ""; fseek(f, at, SEEK_SET);
-        int got = fread(h, 1, sizeof h, f); if (got < 24 || !h[0]) break;
-        if (h[2] != '-' || h[6] != '-') { lg("lha: strange header at %ld", at); break; }
-        long packed = le(h + 7, 4), size; int lev = h[20], ext = 0;
-        if (lev == 2) { size = le(h, 2) + packed; ext = 24; }
-        else {
-            size = h[0] + 2 + packed; int n = h[21]; if (22 + n < got) snprintf(name, sizeof name, "%.*s", n, (char *)h + 22);
-            if (lev == 1) ext = h[0];
-        }
-        while (ext && ext + 5 < got) {
-            int n = le(h + ext, 2); if (n < 3 || ext + n > got) break;
-            char *d = h[ext + 2] == 1 ? name : h[ext + 2] == 2 ? dir : 0;
-            if (d) { snprintf(d, 600, "%.*s", n - 3, (char *)h + ext + 3); for (char *c = d; *c; c++) if (*(uint8_t *)c == 0xff) *c = '/'; }
-            ext += n;
-        }
-        for (char *c = name; *c; c++) if (*c == '\\') *c = '/';      /* old archives keep the folder in the name */
-        int dl = strlen(dir), nl = strlen(name);
-        if (nl > 6 && !strcasecmp(name + nl - 6, ".slave")) {
-            char *full = fmt("%s%s%s", dir, dl && dir[dl - 1] != '/' ? "/" : "", name), *base = strrchr(full, '/'); base = base ? base + 1 : full;
-            int hit = want && !strcasecmp(base, want);
-            if (!best || hit) { free(best); best = full; } else free(full);
-            if (hit) break;
-        }
-        if (size < 22) break;
-        at += size;
+    FILE *f = fopen(lha, "rb"); char *best = 0, *full; if (!f) return 0;
+    for (long at = 0; (full = lha_next(f, &at)); ) {
+        int nl = strlen(full); char *base = strrchr(full, '/'); base = base ? base + 1 : full;
+        if (nl <= 6 || strcasecmp(full + nl - 6, ".slave")) { free(full); continue; }
+        int hit = want && !strcasecmp(base, want);
+        if (!best || hit) { free(best); best = full; } else free(full);
+        if (hit) break;
     }
     fclose(f); return best;
+}
+/* WHDLoad's own site has packages that only install a game from its disks. They have the slave, but not the game, so WHDLoad can't start them.
+   Such a file has an installer beside its slave, and no folder data or first disk there. The Companion has the same rule (lha.go). */
+static int only_installer(const Game *g) {
+    if (g->type != WHDLOAD || find_db(g->file)) return 0;                 /* everything in the package's list has its game */
+    char *slave = find_slave(g->path, 0), *s = slave ? strrchr(slave, '/') : 0, *full; int dir = s ? s - slave + 1 : 0, inst = 0, game = 0;
+    FILE *f = slave ? fopen(g->path, "rb") : 0;
+    if (f) for (long at = 0; !game && (full = lha_next(f, &at)); free(full)) {
+        if (strncasecmp(full, slave, dir)) continue;
+        char *n = full + dir; int nl = strlen(n);
+        game = !strncasecmp(n, "data/", 5) || !strcasecmp(n, "disk.1");
+        if (strchr(n, '/') || (nl > 5 && !strcasecmp(n + nl - 5, ".info"))) continue;
+        inst |= !strcasecmp(n, "install") || !strncasecmp(n, "install-", 8) || (nl > 7 && !strcasecmp(n + nl - 7, ".islave"));
+    }
+    if (f) fclose(f);
+    free(slave); return inst && !game;
 }
 /* Retro Games' package has WHDLoad in boot-data.zip. A file AGM Data/WHDLoad/WHDLoad on the stick is used instead: the Amiga looks in game/boot/C first. */
 static int copy_file(const char *from, const char *to);
@@ -1848,8 +1865,10 @@ int main(int argc, char **argv) {
             if (!save_choice("|normal|fast|", g->speed == FAST ? "fast" : "normal", g->file)) tell("The choice could not be saved on the stick");
         }
         if (act == 'p' && ngames) {
-            if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");
-            else start = 1;
+            static Game *told;                               /* the installer this was said about: pressing again tries it anyway */
+            if (told != games[sel] && only_installer(games[sel])) { told = games[sel]; lg("only an installer: %s", told->path); tell("This file is only the installer: the game itself isn't in it. Press again to try anyway"); }
+            else if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");
+            else { start = 1; told = 0; }
         }
         if (start) {
             panel = 0; pos = sel; if (!games[sel]->pic) picture(games[sel]);

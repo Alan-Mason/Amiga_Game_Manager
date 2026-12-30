@@ -4,6 +4,27 @@ What changed in each release, the newest first. The files are on the [releases p
 
 Amiga Game Manager, the program on the USB stick, and the Companion, the app for your computer, have their own version numbers.
 
+## [0.27](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.27) · 30 December 2026
+
+Amiga Game Manager 0.27, Companion 0.15
+
+### Fixed
+
+- Changing disks in a floppy game: hold HOME and press R ([#27](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/27)). The texts said to press R alone, and that did nothing on the THEA1200.
+
+### Added
+
+- Search for a game by name: press X or F2 ([#8](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/8)). Type on a keyboard, or choose letters on the screen with a gamepad.
+- A clear message instead of a DOS error when a WHDLoad file is only an installer and the game itself isn't in it, such as the packages on whdload.de ([#28](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/28)). Such a file no longer starts.
+- The Companion marks these files, leaves them out of **Tick all**, and can hide them.
+- The Companion can remove games from the stick: tick them on the tab **On your stick** and choose **Remove from stick** ([#12](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/12)). It shows a list and asks first. Your own game folders are never changed, and your saved games stay unless you choose otherwise.
+
+### Changed
+
+- The bottom row has only the buttons you need most, and shows them for the gamepad or the keyboard, whichever you used last.
+- The menu has everything else, in three groups: this game (speed, Amiga model), the list of games (layout, type of game) and Amiga Game Manager (theme, help, Workbench, leave). Speed and Amiga model no longer need a keyboard. The F keys still work, but F2 and X now open the search instead of the views and filters.
+- `AGM Data/log.txt` shows which disks were in the drives when you paused a floppy game.
+
 ## [0.26.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26.1) · 29 December 2026
 
 Amiga Game Manager 0.26 (not changed), Companion 0.14

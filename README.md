@@ -2,7 +2,7 @@
 
 Play your own WHDLoad games (`.lha`) and floppy disk games (`.adf`) from a USB stick on the THEA1200, with covers, favourites and saved games. No Workbench needed, and nothing is installed on the THEA1200 itself.
 
-![Amiga Game Manager with a favourite, saved game in the middle, its cover, date and description, and the buttons at the bottom](docs/screen.jpg)
+![Amiga Game Manager with a game in the middle, its cover, date and description, and the buttons at the bottom](docs/screen.jpg)
 
 There are two programs here:
 
@@ -25,14 +25,14 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 **Questions, news and tips:** join the [Amiga Game Manager group on Facebook](https://www.facebook.com/groups/amigagamemanager/).
 
-> **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested. Not confirmed on a THEA1200 yet: changing disks with R.
+> **Test version.** Playing, pausing and saving work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested.
 
 ## Features
 
 **Games**
 - Plays WHDLoad games straight from their `.lha` files, without unpacking them.
 - Plays floppy games from `.adf` files, or `.zip` files with the `.adf` inside.
-- Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with one button.
+- Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with HOME + R.
 - Picks the Amiga and Kickstart for each floppy game: A500, A500 Plus or A1200. You can choose another one.
 - Fast or normal speed for each game. Fast mode also makes the floppy drives quicker and silent.
 - Never changes your `.adf` files. If a game saves on its disk, the saved copy is kept separately.
@@ -44,7 +44,8 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 - A blue floppy mark shows which games have a save.
 
 **Finding a game**
-- Three views: carousel, tiles and list.
+- Search by any part of the name, with a keyboard or with letters on the screen.
+- Three layouts: carousel, tiles and list.
 - Tabs for all games, favourites, WHDLoad and ADF.
 - A filter by type of game, such as puzzle, shooter or platform.
 - Favourites, and jumping from letter to letter.
@@ -71,9 +72,13 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![Games as a list](docs/list.jpg)
 
-**View and filter:** press X or F2.
+**Search:** press X or F2, and the games that fit show while you type.
 
-![The page with the views, tabs and types of game](docs/filter.jpg)
+![Searching for TU, with the letters on the screen and the four games that fit](docs/search.jpg)
+
+**Layout, type of game, speed and Amiga model:** press MENU or Esc.
+
+![The menu, with the settings for this game, the list of games and the program](docs/menu.jpg)
 
 **Themes:** press F5, or use the menu, to choose one of eight from a list. Each one shows as you move over it. These are blue, grey and demo:
 
@@ -83,7 +88,7 @@ And these are dusk, grid, copper bars, plasma and floppy disks:
 
 ![The five themes with their own background](docs/backgrounds.jpg)
 
-*Made with versions 0.23 and 0.25 on a PC, with example games and saves. The covers and game pictures belong to their owners and are only here to show how the program looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
+*Made with version 0.27 on a PC, with example games and saves. The covers and game pictures belong to their owners and are only here to show how the program looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
 
 ## Install it
 

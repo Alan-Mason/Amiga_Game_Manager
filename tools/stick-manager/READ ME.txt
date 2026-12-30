@@ -1,4 +1,4 @@
-AMIGA GAME MANAGER COMPANION 0.14 (test version)
+AMIGA GAME MANAGER COMPANION 0.15 (test version)
 Choose Amiga games from folders on your computer and copy them to the USB stick for Amiga Game Manager on THEA1200.
 
 START IT
@@ -30,12 +30,18 @@ USE IT
      With "Get covers and descriptions too" ticked, a cover, date and description for those games follow.
   5. Get covers: adds a cover, date and description for every game on the stick that has none, also for games
      that you put there yourself. They come from the LaunchBox Games Database. It uses the same download.
-  6. Eject the stick before you take it out.
+  6. Remove games: open the tab "On your stick", tick the games and choose "Remove from stick". It shows a list and asks
+     first. There is no way to undo it.
+  7. Eject the stick before you take it out.
 
 GOOD TO KNOW
   - The list of games is remembered. When you start the program it shows at once, and your folders are checked for
     changes in the meantime.
   - Your game folders are only read. Copying never replaces or deletes anything on the stick.
+  - "Remove from stick" deletes the games you ticked from the stick only, with their covers and descriptions. The question
+    says which games are in none of your folders, because the stick may then have your only copy. Games you saved with
+    Amiga Game Manager stay, unless you tick the box to delete them too. What a WHDLoad game saved by itself always stays.
+    A floppy disk that another version on the stick needs stays as well.
   - When there is a newer Companion or a newer Amiga Game Manager, a line at the top says so. "Update stick" replaces
     only the program's own files in AGM Data, and READ ME.txt. Your games, covers, saves, favourites and settings stay.
     A newer Companion you install yourself, with the button "Download".
@@ -43,6 +49,8 @@ GOOD TO KNOW
     That compares file names and sizes, so a renamed file or another version counts as a different game.
     "Not in your folders": the game is on the stick, but in none of your folders.
   - Finds .lha, .adf, and .zip with the .adf inside: what Amiga Game Manager can play.
+  - "Only the installer, the game isn't in it": a WHDLoad file that installs a game from its original disks, such as the
+    ones on whdload.de. It can't start on the THEA1200, so "Tick all" leaves it out.
   - The filters go by the file names, such as "Game_v1.0_AGA_NTSC.lha" or "Game (1992)(Maker)(AGA)(De)[cr].zip".
     A game whose name says nothing about its language counts as English.
   - "Show only" with two ticks shows games with either. NTSC narrows that down further.

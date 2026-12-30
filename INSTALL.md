@@ -67,7 +67,7 @@ thea1200_system.uae
 
 ## 4. Copy your games
 
-- **WHDLoad games:** copy the `.lha` files into the folder `WHDLoad` at the top of the stick. Don't unpack them.
+- **WHDLoad games:** copy the `.lha` files into the folder `WHDLoad` at the top of the stick. Don't unpack them. The game itself must be in the file: the packages on whdload.de only install a game from its original disks.
 - **Floppy games:** copy `.adf` files, or `.zip` files with an `.adf` inside, into `ADF`.
 
 You can use folders inside these. If a game has several disks, give them matching names, such as `Turrican (Disk 1 of 2).adf` and `Turrican (Disk 2 of 2).adf`, and they show as one game.
@@ -118,6 +118,7 @@ Switch the THEA1200 off while you see the list of games, not during a game, and 
 - **Amiga Game Manager isn't in Media Access:** check that `Amiga Game Manager.adf` is at the top of the stick and not inside another folder.
 - **The screen stays black, or the launcher doesn't start:** check that the files are at the top of the stick, as in step 3, that the folder `THEA1200` is there, and that no other USB stick or drive is plugged in.
 - **The launcher shows no games:** check that they are in `WHDLoad` or `ADF` at the top of the stick.
+- **"The file is only an installer":** the `.lha` file is a package that installs the game from its original disks, and the game itself isn't in it. You need a file with the installed game.
 - **A floppy game doesn't start:** choose it and press **F3** to try another Amiga, or **F4** for normal speed.
 - **Anything else:** `AGM Data/log.txt` on the stick says what happened. The log of the time before is in `AGM Data/log before.txt`. You can also ask in the [Facebook group](https://www.facebook.com/groups/amigagamemanager/).
 

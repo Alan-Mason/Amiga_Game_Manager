@@ -8,7 +8,7 @@ Amiga Game Manager, the program on the USB stick, and the Companion, the app for
 
 ### Added
 
-- A clear message when a WHDLoad file is only an installer and the game itself isn't in it, such as the packages on whdload.de ([#28](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/28)). You can still start it by pressing again.
+- A clear message instead of a DOS error when a WHDLoad file is only an installer and the game itself isn't in it, such as the packages on whdload.de ([#28](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/28)).
 - The Companion marks these files, leaves them out of **Tick all**, and can hide them.
 
 ## [0.26.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26.1) · 29 December 2026

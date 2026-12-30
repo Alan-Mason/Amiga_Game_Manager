@@ -44,15 +44,22 @@ def close():
         subprocess.run(["xdotool", "key", "alt+F4"], check=True)
 
 
-def look(name, expected):
-    """On a Mac, reads the text in the picture, so that the log shows what was on the screen."""
+def look(name, expected, seconds=60):
+    """On a Mac, reads the text in the picture, so that the log shows what was on the screen. A slow Mac can take a while
+    to show it, so it takes a new picture until the text is there."""
     if system != "Darwin":
         return
     r = subprocess.run(["osascript", "-e", f'tell application "System Events" to tell (first process whose unix id is {p.pid}) to get {{not background only, frontmost, name of window 1, size of window 1, name of menu bar items of menu bar 1}}'], capture_output=True, text=True)
     print("in the Dock, in front, window, size, menus:", r.stdout.strip(), r.stderr.strip())
-    r = subprocess.run(["swift", os.path.join(os.path.dirname(os.path.abspath(__file__)), "read.swift"), os.path.join(pictures, f"{system}-{name}.png")], capture_output=True, text=True)
-    print(f"--- {name}:", " | ".join(r.stdout.split("\n"))[:1500], r.stderr[:500], flush=True)
-    assert expected in " ".join(r.stdout.split()), f"not on the screen: {expected}"
+    end = time.time() + seconds
+    while True:
+        r = subprocess.run(["swift", os.path.join(os.path.dirname(os.path.abspath(__file__)), "read.swift"), os.path.join(pictures, f"{system}-{name}.png")], capture_output=True, text=True)
+        print(f"--- {name}:", " | ".join(r.stdout.split("\n"))[:3000], r.stderr[:500], flush=True)
+        if expected in " ".join(r.stdout.split()):
+            return
+        assert time.time() < end, f"not on the screen: {expected}"
+        time.sleep(2)
+        picture(name)
 
 
 def ask(path, data=None):

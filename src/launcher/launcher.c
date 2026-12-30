@@ -813,7 +813,7 @@ static void draw(float pos, float top, int sel) {
         static const char *const why[] = { "Put games on the USB stick: .lha in the folder WHDLoad, .adf in the folder ADF.", "Choose a game and press Y or F1 to add it here.",
             "Put WHDLoad .lha files in the folder WHDLoad on the USB stick.", "Put .adf files, or .zip files with one inside, in the folder ADF on the USB stick." };
         int none = kind != ANY && count(filter, ANY);        /* only because of the type */
-        const char *what = *query ? "Press X twice, or F9, to search for something else or to stop searching." : none ? "Press X or F2 and choose another type, or All types." : why[filter]; int w = textw(0, 26, what) + 80; box(px, W, (W - w) / 2, 246, w, 150, 18, 0xff10172a);
+        const char *what = *query ? "Press X or F2 to search for something else or to stop searching." : none ? "Press MENU or Esc and choose View and type of game to pick another type." : why[filter]; int w = textw(0, 26, what) + 80; box(px, W, (W - w) / 2, 246, w, 150, 18, 0xff10172a);
         centred(1, 40, 270, 0xffffffff, *query ? "Nothing here for this search" : none ? "No games of this type here" : filter == FAVOURITES ? "No favourites yet" : "No games found"); centred(0, 26, 335, 0xffb9c4d8, what);
     } else if (view == ROW || panel) draw_row(g, pos);
     else if (view == TILES) draw_tiles(g, top, sel);
@@ -827,7 +827,7 @@ static void draw(float pos, float top, int sel) {
         if (view != TILES) h[n++] = (Hint){ 0, view == LIST ? "Left / Right" : "Up / Down", "Letter" };
         h[n++] = (Hint){ "Y", "F1", "Favourite" };
     }
-    h[n++] = (Hint){ "X", "F2", "Search, filter" };
+    h[n++] = (Hint){ "X", "F2", "Search" };
     if (g && g->type == ADF) h[n++] = (Hint){ 0, "F3", "Amiga" };
     if (g) h[n++] = (Hint){ 0, "F4", "Speed" };
     h[n++] = (Hint){ 0, "F5", "Theme" }; h[n++] = (Hint){ 0, "F10", "Help" }; h[n++] = (Hint){ "MENU", "Esc", "Menu" };
@@ -836,7 +836,7 @@ static void draw(float pos, float top, int sel) {
 }
 static int one_step(void);
 /* ---------- the menu and the help page ---------- */
-enum { M_BACK, M_RESUME, M_SEARCH, M_HELP, M_THEME, M_WORKBENCH, M_LEAVE, M_ALL };
+enum { M_BACK, M_RESUME, M_SEARCH, M_FILTER, M_HELP, M_THEME, M_WORKBENCH, M_LEAVE, M_ALL };
 static int menuat;                                           /* page: 0 the games, 1 the menu, 2 help, 3 view and filter, 4 the themes, 5 the search */
 static int menu_items(int *item) { int n = 0; for (int i = 0; i < M_ALL; i++) if (i != M_RESUME || paused) item[n++] = i; return n; }
 static void panel_box(int x, int y, int w, int h) {
@@ -847,13 +847,13 @@ static const char *const theme_name[THEMES + LOOKS - 1] = { "Dusk", "Grid", "Cop
 static int theme_was;                                        /* the theme to go back to when the list is left without choosing */
 static int theme_now(void) { return look ? THEMES + look - 1 : theme; }
 static void draw_menu(void) {
-    static const char *const label[M_ALL][2] = { { "Back to the games", "" }, { "Resume the paused game", "Carries on where you pressed HOME" }, { "Search for a game", "Finds games by a part of the name" }, { "Help", "All buttons, and how to save a game" }, { "Change the theme", 0 },
+    static const char *const label[M_ALL][2] = { { "Back to the games", "" }, { "Resume the paused game", "Carries on where you pressed HOME" }, { "Search for a game", "Finds games by a part of the name" }, { "View and type of game", "Carousel, tiles or list, and which games to show" }, { "Help", "All buttons, and how to save a game" }, { "Change the theme", 0 },
         { "Go to the THEA1200's Workbench", "The launcher makes way for it until you switch off" }, { "Leave Amiga Game Manager", "Goes back to the THEA1200's own menu" } };
-    int item[M_ALL], n = menu_items(item), h = 100 + n * 74, y = (H - h) / 2 - 20, x = 270, w = W - 2 * x;
+    int item[M_ALL], n = menu_items(item), step = n > 7 ? 66 : 74, h = 100 + n * step, y = (H - h) / 2 - 20, x = 270, w = W - 2 * x;
     panel_box(x, y, w, h); text(px, W, H, 1, 34, x + 36, y + 22, 0xffffffff, "Menu"); { const char *v = "Amiga Game Manager " VERSION; text(px, W, H, 0, 20, x + w - 36 - textw(0, 20, v), y + 32, 0xffa9b5cb, v); }
     for (int i = 0; i < n; i++) {
-        int at = y + 82 + i * 74; const char *more = item[i] == M_THEME ? theme_name[theme_now()] : label[item[i]][1];
-        if (i == menuat) box(px, W, x + 16, at, w - 32, 68, 12, PICK);
+        int at = y + 82 + i * step; const char *more = item[i] == M_THEME ? theme_name[theme_now()] : label[item[i]][1];
+        if (i == menuat) box(px, W, x + 16, at, w - 32, step - 6, 12, PICK);
         text(px, W, H, 1, 25, x + 36, at + (*more ? 6 : 18), 0xffffffff, label[item[i]][0]); text(px, W, H, 0, 19, x + 36, at + 37, i == menuat ? 0xffffe6d8 : 0xffa9b5cb, more);
     }
     static const Hint keys[] = { { 0, "Up / Down", "Choose" }, { "A", "Enter", "OK" }, { "B", "Esc", "Back" } };
@@ -955,12 +955,12 @@ static void draw_search(void) {
 }
 static void draw_help(void) {
     static const Hint choose[] = { { 0, "Arrows", "Choose a game" }, { "L / R", "Tab", "All, Favourites, WHDLoad or ADF" }, { 0, "Up / Down", "Next letter, in the carousel" }, { 0, "Left / Right", "Next letter, in the list" }, { 0, "A to Z", "Go to a letter" }, { "A", "Enter", "Play" }, { "B", "F7", "Saved games" },
-        { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "View, and filter by kind or type" }, { "X, X", "F9", "Search by name" }, { 0, "F8", "Next view: carousel, tiles, list" }, { 0, "F3", "Which Amiga (floppy games only)" }, { 0, "F4", "Fast or normal speed for this game" }, { 0, "F5", "Change the theme" }, { "MENU", "Esc", "Menu" } };
+        { "Y", "F1", "Favourite, on or off" }, { "X", "F2", "Search by name" }, { 0, "F8", "Next view: carousel, tiles, list" }, { 0, "F3", "Which Amiga (floppy games only)" }, { 0, "F4", "Fast or normal speed for this game" }, { 0, "F5", "Change the theme" }, { "MENU", "Esc", "Menu" } };
     static const Hint home = { "HOME", 0, "Pause and come back here" }, again = { "HOME", "F6", "Resume, once you are back here" }, disk = { "R", 0, "Next disk, if the game asks for it" }, disk2 = { "R", 0, "and then L: next disk, if asked for it" };
     static const char *const save[] = { "1.  In the game, press HOME.", "2.  Press B to see the four slots.", "3.  Choose an empty slot and press A." }, *const load[] = { "1.  Choose a game with this mark and press B.", "2.  Choose the slot and press A." },
         *const note[] = { "A paused game that is not in a slot is lost", "when you switch off or start another game." };
     int x = 40, y = 28, l = x + 36, m = 690; panel_box(x, y, W - 2 * x, 628);
-    HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 15; i++) hint(px, l, y + 62 + i * 37, choose + i, 0xffe4e9f4);
+    HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 14; i++) hint(px, l, y + 64 + i * 39, choose + i, 0xffe4e9f4);
     HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); hint(px, m, y + 108, &again, 0xffe4e9f4); hint(px, m, y + 150, one_step() ? &disk : &disk2, 0xffe4e9f4);
     HEAD(m, y + 208, "Saving a game"); for (int i = 0; i < 3; i++) text(px, W, H, 0, 22, m, y + 250 + i * 34, 0xffe4e9f4, save[i]);
     HEAD(m, y + 370, "Going back to a saved game"); for (int i = 0; i < 2; i++) text(px, W, H, 0, 22, m, y + 412 + i * 34, 0xffe4e9f4, load[i]);
@@ -1689,7 +1689,7 @@ int main(int argc, char **argv) {
                 else if (e.key.repeat) ;
                 else if (k == SDLK_PAGEUP) act = 'u'; else if (k == SDLK_PAGEDOWN) act = 'd'; else if (k == SDLK_F8) act = 'w'; else if (k == SDLK_F9) act = '/'; else if (k == SDLK_F10 || k == SDLK_HELP) act = '?'; else if (k == SDLK_F7) act = 'v';
                 else if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) act = 'p'; else if (k == SDLK_ESCAPE) act = 'q';
-                else if (k == SDLK_F1) act = 'f'; else if (k == SDLK_F2) act = 't'; else if (k == SDLK_TAB) act = e.key.keysym.mod & KMOD_SHIFT ? '[' : ']'; else if (k == SDLK_F3) act = 'm'; else if (k == SDLK_F4) act = 's'; else if (k == SDLK_F5) act = 'b'; else if (k == SDLK_F6 || k == SDLK_HOME) act = 'h';
+                else if (k == SDLK_F1) act = 'f'; else if (k == SDLK_F2) act = '/'; else if (k == SDLK_TAB) act = e.key.keysym.mod & KMOD_SHIFT ? '[' : ']'; else if (k == SDLK_F3) act = 'm'; else if (k == SDLK_F4) act = 's'; else if (k == SDLK_F5) act = 'b'; else if (k == SDLK_F6 || k == SDLK_HOME) act = 'h';
                 else if (k >= 'a' && k <= 'z' && !panel && !page) { for (int i = 0; i < ngames; i++) if (letter(i) == toupper(k)) { sel = i; break; } dirty = 1; }
             }
             if (e.type == SDL_CONTROLLERBUTTONDOWN) switch (e.cbutton.button) {
@@ -1702,7 +1702,7 @@ int main(int argc, char **argv) {
                 case SDL_CONTROLLER_BUTTON_DPAD_DOWN: held = act = 'D'; next = SDL_GetTicks() + 400; break;
                 case SDL_CONTROLLER_BUTTON_A: act = 'p'; break;
                 case SDL_CONTROLLER_BUTTON_Y: act = 'f'; break;
-                case SDL_CONTROLLER_BUTTON_X: act = 't'; break;
+                case SDL_CONTROLLER_BUTTON_X: act = '/'; break;
                 case SDL_CONTROLLER_BUTTON_START: case SDL_CONTROLLER_BUTTON_GUIDE: act = paused ? 'h' : page || panel ? 'c' : 'q'; break;
                 case SDL_CONTROLLER_BUTTON_BACK: act = 'q'; break;      /* THEGamepad: MENU is Back and HOME is Start */
             }
@@ -1730,7 +1730,7 @@ int main(int argc, char **argv) {
                 if (fcol == F_VIEW) { view = frow; act = 'V'; }
                 else { if (fcol == F_SHOW) filter = frow; else kind = korder[frow + (fcol == F_TYPE2 ? kper : 0)]; sel = set_filter(filter, cur); pos = sel; top = first_tile(sel); act = ' '; }
                 page = 0;
-            } else { if (act == 't' || act == '/') open_search(); else if (act == 'c' || act == 'q') page = 0; else filter_move(act); act = ' '; }
+            } else { if (act == '/') open_search(); else if (act == 't' || act == 'c' || act == 'q') page = 0; else filter_move(act); act = ' '; }
         } else if (page == 4 && act) {                       /* the themes: each one shows at once, OK keeps it */
             int n = THEMES + LOOKS - 1, at = theme_now();
             if (act == 'U') set_theme((at + n - 1) % n);
@@ -1739,7 +1739,7 @@ int main(int argc, char **argv) {
             else if (act == 'c' || act == 'q' || act == 'h') { page = 0; set_theme(theme_was); }
             if (act != 'h') act = ' ';
         } else if (page == 5 && act && act != 'h') {         /* the search */
-            int go = act == 't' || (act == 'p' && (typed || search_press()));
+            int go = act == 't' || act == '/' || (act == 'p' && (typed || search_press()));
             if (act == 'f') ask_delete();
             else if (act == 'c' || act == 'q' || (go && !asklen)) { page = 0; if (*query) { *query = 0; sel = set_filter(filter, cur); } }
             else if (go && !nfound) tell("No game has this in its name. Delete a letter or try another word");
@@ -1759,6 +1759,7 @@ int main(int argc, char **argv) {
             if (pick == M_BACK) page = 0;
             else if (pick == M_RESUME) act = 'h';
             else if (pick == M_SEARCH) open_search();
+            else if (pick == M_FILTER) page = 0, act = 't';
             else if (pick == M_HELP) page = 2;
             else if (pick == M_THEME) page = 4, theme_was = theme_now();
             else if (pick >= 0) {

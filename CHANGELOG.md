@@ -25,7 +25,7 @@ Amiga Game Manager 0.27, Companion 0.15
 - Speed and Amiga model are only in the game's settings now. F3 opens these settings, and F4 does nothing any more.
 - The message that the screen can go black shows only with your first game ([#4](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/4)). After that, a loading screen shows the cover, the name, the file and the buttons to use while you play.
 - The bottom row has only the buttons you need most, and shows them for the gamepad or the keyboard, whichever you used last.
-- The menu has everything else, in three groups: this game (its settings), the list of games (layout, type of game) and Amiga Game Manager (theme, help, Workbench, leave). The F keys still work, but F2 and X now open the search instead of the views and filters.
+- The menu has everything else, in three groups: this game (its settings), the list of games (layout, type of game) and Amiga Game Manager (theme, help, Workbench, leave). F2 and X now open the search instead of the views and filters. The other F keys still work, except F3 and F4 (see above).
 - `AGM Data/log.txt` shows which disks were in the drives when you paused a floppy game.
 
 ## [0.26.1](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.26.1) · 29 December 2026

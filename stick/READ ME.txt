@@ -52,7 +52,7 @@ SEARCHING FOR A GAME
 THE MENU
   Press MENU or Esc. Up and Down choose a line. B or Esc goes back.
     Settings for this game   the same page as holding A, see below
-    Layout          Change it with Left and Right. Carousel (large cards in a row), Tiles (15 covers at a time) or List (names). Tiles and List show the cover, screenshots and description beside them
+    Layout          Change it with Left and Right. Carousel (large cards in a row), Tiles (15 covers at a time) or List (names). Screenshots and the description are beside them
     Type of game    A or Enter opens the list. Puzzle, Shooter, Platform and so on, with the number of games. A game can have more than one type.
   The tabs at the top (L and R) and the type work together: ADF and Puzzle gives the puzzle games on floppy. "All types" takes the type filter off.
   The layout is remembered. The tab and the type start at All again each time.

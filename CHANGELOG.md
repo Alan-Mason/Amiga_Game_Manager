@@ -26,6 +26,7 @@ Amiga Game Manager 0.27, Companion 0.15
 
 ### Changed
 
+- The paused game has a pause mark on its card, tile or line in the list ([#43](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/43)). The bottom row names the game that HOME resumes, and the text at the top right says whether it is saved.
 - Speed and Amiga model are only in the game's settings now. F3 opens these settings, and F4 does nothing any more.
 - The message that the screen can go black shows only with your first game ([#4](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/4)). After that, a loading screen shows the cover, the name, the file and the buttons to use while you play.
 - The tiles show 15 games at a time instead of 24, to make room for the panel.

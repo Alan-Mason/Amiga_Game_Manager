@@ -12,11 +12,13 @@ Amiga Game Manager, the program on the USB stick, and the Companion, the app for
 
 ### Changed
 
+- The bottom row has only the buttons you need most, and shows them for the gamepad or the keyboard, whichever you used last.
+- The menu has everything else, in three groups: this game (speed, Amiga model), the list of games (layout, type of game) and Amiga Game Manager (theme, help, Workbench, leave). Speed and Amiga model no longer need a keyboard. The F keys still work.
 - `AGM Data/log.txt` shows which disks were in the drives when you paused a floppy game.
 
 ### Added
 
-- Search for a game by name: press X or F2 ([#8](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/8)). The page for the view and filter is now in the menu, as **View and type of game**. Type on a keyboard, or choose letters on the screen with a gamepad.
+- Search for a game by name: press X or F2 ([#8](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/8)). Type on a keyboard, or choose letters on the screen with a gamepad.
 
 ### Added
 

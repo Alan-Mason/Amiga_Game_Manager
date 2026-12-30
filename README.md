@@ -71,9 +71,9 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![Games as a list](docs/list.jpg)
 
-**View and filter:** press X or F2.
+**Layout, type of game, speed and Amiga model:** press MENU or Esc.
 
-![The page with the views, tabs and types of game](docs/filter.jpg)
+![The menu, with the settings for this game, the list of games and the program](docs/menu.jpg)
 
 **Themes:** press F5, or use the menu, to choose one of eight from a list. Each one shows as you move over it. These are blue, grey and demo:
 

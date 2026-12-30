@@ -55,6 +55,7 @@ jobs:
           cp -R "/tmp/disk/Amiga Game Manager Companion.app" /Applications/
           codesign --verify --strict --verbose=2 "/Applications/Amiga Game Manager Companion.app"
           python3 test/window.py "/Applications/Amiga Game Manager Companion.app/Contents/MacOS/stick-manager" pictures
+          python3 test/eject.py "/Applications/Amiga Game Manager Companion.app/Contents/MacOS/stick-manager"
           # and the way people start it
           open "/Applications/Amiga Game Manager Companion.app"; sleep 8; screencapture -x pictures/Darwin-5-opened-from-Applications.png
           pgrep -f stick-manager
@@ -63,6 +64,7 @@ jobs:
         run: |
           pwsh -Command 'Start-Process -Wait (Get-Item out/*Setup*.exe).FullName /S'
           python test/window.py "$LOCALAPPDATA/Programs/Amiga Game Manager Companion/Amiga Game Manager Companion.exe" pictures
+          python test/eject.py "$LOCALAPPDATA/Programs/Amiga Game Manager Companion/Amiga Game Manager Companion.exe"
       - name: Linux
         if: runner.os == 'Linux'
         run: |
@@ -70,6 +72,8 @@ jobs:
           tar xzf out/*.tar.gz -C "$RUNNER_TEMP" && "$RUNNER_TEMP/amiga-game-manager-companion/install.sh"
           desktop-file-validate ~/.local/share/applications/amiga-game-manager-companion.desktop
           xvfb-run -s "-screen 0 1600x1000x24" sh -c 'openbox & sleep 2; python3 test/window.py ~/.local/share/amiga-game-manager-companion/companion pictures'
+          sudo apt-get install -qy udisks2 dosfstools "linux-modules-extra-$(uname -r)"
+          sudo python3 test/eject.py ~/.local/share/amiga-game-manager-companion/companion
           ~/.local/share/amiga-game-manager-companion/uninstall.sh; ls -A ~/.local/share ~/.config; test ! -e ~/.local/share/amiga-game-manager-companion
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

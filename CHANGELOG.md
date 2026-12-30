@@ -20,6 +20,7 @@ Amiga Game Manager 0.27, Companion 0.15
 - Screenshots of the games as well as covers ([#38](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/38)). The carousel, the tiles and the list have a panel on the right with screenshots and the description of the chosen game. The Companion fetches the screenshots together with the covers, also for games that are already on the stick: choose **Get covers**.
 - The Companion marks these files, leaves them out of **Tick all**, and can hide them.
 - The Companion can remove games from the stick: tick them on the tab **On your stick** and choose **Remove from stick** ([#12](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/12)). It shows a list and asks first. Your own game folders are never changed, and your saved games stay unless you choose otherwise.
+- **Eject stick** in the Companion makes the stick safe to take out ([#40](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/40)). It says when you can take it out, or that another program is still using it.
 
 ### Changed
 

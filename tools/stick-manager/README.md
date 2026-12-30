@@ -24,6 +24,7 @@ You don't need it to play: you can also copy games to the stick by hand.
 - **Careful with your files:** your game folders are only read, and copying never replaces or deletes anything on the stick. Only **Update stick** replaces files (the program's own), and only **Remove from stick** deletes games. Both ask first.
 - From version 0.15: removes games from the stick, with their covers, screenshots and descriptions. It shows a list and asks first, and says which games are in none of your folders. Your saved games stay, unless you choose otherwise.
 - From version 0.15: marks WHDLoad files that are only an installer, without the game in it, and leaves them out of **Tick all**.
+- From version 0.15: **Eject stick** makes the stick safe to take out, on Windows, Mac and Linux.
 - From version 0.14: says when there is a newer Companion, with a button to download it, and when the stick has an older Amiga Game Manager. **Update stick** then puts the new one on it and keeps your games, covers, saves, favourites and settings.
 
 ![After copying: 37 files copied, with covers and details for 36 games](../../docs/companion-copied.jpg)
@@ -58,7 +59,7 @@ It helps to hear that it works, too.
 4. Click **Get game types and pictures** if you want them in the list. The first time this downloads about 110 MB.
 5. Tick the games you want, and click **Copy to stick**.
 6. To remove games, open the tab **On your stick**, tick them and click **Remove from stick**.
-7. Eject the stick before you take it out.
+7. Click **Eject stick** before you take it out, and wait until it says that you can.
 
 The program uses the internet for covers, types, pictures and descriptions, and to ask GitHub for the newest version when it starts. Untick **Look for new versions** on the left to turn that off.
 
@@ -79,6 +80,7 @@ One Go program. It serves its page (`ui/index.html`) to this computer only, on a
 - `linux/`: installs and removes the program on Linux.
 - `copy.go`: copies to the stick, never replacing a file.
 - `remove.go`: removes games from the stick. It first lists what would go, and deletes only that, after a yes.
+- `eject*.go`: ejects the stick, with Windows itself, `diskutil` on a Mac and `udisksctl` on Linux. It never forces it.
 - `update.go`: looks for new versions and updates the program on the stick. It reads the numbers from `VERSION` and `tools/stick-manager/VERSION` at the tag of the newest release, so merge before you publish. It compares the zip with the checksum that GitHub gives.
 - `test/window.py`: opens the real window, copies and closes it. `.github/workflows/companion.yml` runs it on Windows, Macs and Linux for every pull request.
 - `setup.nsi`: the Windows installer, for the current user only.

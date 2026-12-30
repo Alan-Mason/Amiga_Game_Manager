@@ -66,6 +66,7 @@ type App struct {
 	checked  bool     // the last look for it worked
 	news     int      // goes up when there is something to tell about versions
 	updating bool     // the program on the stick is being replaced
+	ejecting bool     // the stick is being ejected
 	home     string   // settings folder
 	key      string
 	host     string
@@ -164,6 +165,8 @@ func withStick(games []*Game, stick string, names map[string]string) (all, there
 		markStick(all, on)
 		all = append(all, onlyOnStick(all, there, names)...)
 		bare = len(wantCovers(stick, there))
+	} else {
+		markStick(all, nil) // it was taken out
 	}
 	sortGames(all)
 	return
@@ -208,13 +211,13 @@ func (a *App) state() map[string]any {
 	} else {
 		there, bare = 0, 0
 	}
-	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "files": on, "games": there, "noCover": bare,
+	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "canEject": ok && stickDrive(set.Stick) != "", "files": on, "games": there, "noCover": bare,
 		"launcher": ok && hasLauncher(set.Stick), "version": has, "old": has != "" && updates["stick"] != "" && newer(updates["stick"].(string), has)}, "updates": updates, "selected": set.Selected, "details": known, "getCovers": !set.NoCovers, "maxGames": maxGames, "pages": pages}
 }
 
 // working: something is being written to the stick. The caller holds the lock.
 func (a *App) working() bool {
-	return a.copy.Running || a.covers.Running || a.remove.Running || a.updating
+	return a.copy.Running || a.covers.Running || a.remove.Running || a.updating || a.ejecting
 }
 
 func (a *App) idle() error {
@@ -353,6 +356,8 @@ func (a *App) api(name string, r *http.Request) (any, error) {
 		return true, a.openRelease(in.Path)
 	case "POST update":
 		return a.updateStick()
+	case "POST eject":
+		return true, a.ejectStick()
 	case "POST stop":
 		a.stopWork.Store(true)
 		return true, nil
@@ -554,7 +559,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	last, quiet := "", 0
 	for {
 		a.mu.Lock()
-		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "remove": a.remove, "list": a.list, "stay": a.stay, "news": a.news, "updating": a.updating})
+		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "remove": a.remove, "list": a.list, "stay": a.stay, "news": a.news, "updating": a.updating, "ejecting": a.ejecting})
 		a.mu.Unlock()
 		quiet++
 		if string(b) != last || quiet > 30 {

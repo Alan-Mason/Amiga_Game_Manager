@@ -159,7 +159,7 @@ aside button{white-space:normal;text-align:left}
   <div id="news" role="status" hidden></div>
   <div id="logo"><img alt=""><span>Amiga Game<br>Manager<br>Companion</span></div>
   <section aria-label="Your game folders"><div class="top"><h2>1. Folders with your games</h2><button id="rescan">Scan again</button><button id="addSource">Add folder…</button></div><div class="box" id="sources"></div><div class="under" id="looking"></div></section>
-  <section aria-label="Your USB stick"><div class="top"><h2>2. Your USB stick</h2><button id="covers" hidden>Get covers</button><button id="pickStick">Choose stick…</button></div><div class="box" id="stick"></div><div class="under" id="onstick"></div></section>
+  <section aria-label="Your USB stick"><div class="top"><h2>2. Your USB stick</h2><button id="covers" hidden>Get covers</button><button id="eject" hidden>Eject stick</button><button id="pickStick">Choose stick…</button></div><div class="box" id="stick"></div><div class="under" id="onstick"></div></section>
 </header>
 
 <aside aria-label="Filters">
@@ -469,6 +469,7 @@ function pathRow(icon, path, note, cls, button) {
   v.setAttribute("viewBox", "0 0 20 20"); v.setAttribute("aria-hidden", "true"); q.setAttribute("d", ICON[icon]); q.setAttribute("fill-rule", "evenodd"); v.append(q);
   d.append(v, el("span", path, "p"), el("span", note, "c " + cls), button || el("span")); return d;
 }
+let ejecting = false;
 function top_() {
   $("sources").replaceChildren(...state.sources.map(s => {
     const c = !s.ok ? ["folder not found", "bad"] : scan.running || s.games < 0 ? ["searching…", "dim"] : s.games ? [many(s.games, "game"), "ok"] : s.in ? ["part of a folder above or below", "dim"] : ["no games in this folder", "bad"];
@@ -480,6 +481,7 @@ function top_() {
   $("stick").replaceChildren(s.path ? pathRow("stick", s.path, !s.ok ? "not connected" : scan.running ? "looking…" : many(s.games, "game"), s.ok ? "ok" : "bad") : el("div", "No stick chosen yet.", "none"));
   $("onstick").textContent = !s.ok ? "" : [size(s.free) + " free", s.launcher ? `Amiga Game Manager ${s.version ? s.version + " " : ""}is on it` : "Amiga Game Manager is not on it, but you can still copy games", scan.running || !s.games ? "" : s.noCover ? `${s.noCover.toLocaleString()} without a cover, details or screenshots` : "all with a cover, details and screenshots"].filter(Boolean).join(" · ");
   $("covers").hidden = !s.ok || !s.games; $("covers").disabled = scan.running || !s.noCover;
+  $("eject").hidden = !s.canEject; $("eject").disabled = scan.running || ejecting; $("eject").textContent = ejecting ? "Ejecting…" : "Eject stick";
 }
 function looking() { // the folder that is being read now
   $("looking").textContent = scan.running && state.sources.length ? "Looking in " + (scan.folder || "…") : state.sources.length ? "Folders inside these are searched too." : ""; $("looking").title = scan.running ? scan.folder || "" : "";
@@ -508,6 +510,12 @@ async function browse(kind) {
   } finally { for (const b of l) b.disabled = false; }
 }
 $("addSource").onclick = guard(() => browse("add")); $("pickStick").onclick = guard(() => browse("stick"));
+$("eject").title = "Makes the stick safe to take out";
+$("eject").onclick = guard(async () => {
+  ejecting = true; top_();
+  try { await api("eject", {}); } finally { ejecting = false; await load(); }
+  say("You can take the stick out now.");
+});
 $("chGo").onsubmit = e => { e.preventDefault(); guard(() => openDir($("chPath").value))(); };
 $("chCancel").onclick = () => $("chooser").close(); $("msgOk").onclick = () => $("message").close();
 $("chOk").onclick = guard(async () => { await api(choose, { path: at }); $("chooser").close(); await load(); });
@@ -622,7 +630,7 @@ async function news(m) {
   else if (m.covers.running || last === "covers" && !m.copy.running) { last = "covers"; covering(m.covers); } else { if (m.copy.running) last = "copy"; copying(m.copy); }
   if (m.news !== newsNo) { newsNo = m.news; await load(); }
   // last, so that it opens on top of the copy window
-  if (m.stay > stay) { stay = m.stay; say(m.updating ? "Your stick is still being updated. Wait until that's done. Then you can close this window." : m.remove.running ? "Games are still being removed from the stick. Wait until that's done, or press Stop first. Then you can close this window." : m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
+  if (m.stay > stay) { stay = m.stay; say(m.ejecting ? "The stick is still being ejected. Wait until that's done. Then you can close this window." : m.updating ? "Your stick is still being updated. Wait until that's done. Then you can close this window." : m.remove.running ? "Games are still being removed from the stick. Wait until that's done, or press Stop first. Then you can close this window." : m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
 }
 (async () => {
   state = await api("state"); $("getCovers").checked = state.getCovers; picked = new Set(state.selected || []); top_(); versions(); filters(); apply();

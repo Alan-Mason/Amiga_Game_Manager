@@ -39,13 +39,59 @@ func (a *App) ejectStick() error {
 		a.mu.Unlock()
 		return err
 	}
-	a.afterWork(stick, func() { a.ejecting = false })
+	a.afterWork(stick, func() { a.ejecting, a.seen = false, "" })
 	return nil
 }
 
+// watchStick looks every two seconds if the chosen stick was put in or taken out.
+func (a *App) watchStick() {
+	a.mu.Lock()
+	a.seen = stickNow(a.set.Stick)
+	a.mu.Unlock()
+	for range time.Tick(2 * time.Second) {
+		a.lookAtStick()
+	}
+}
+
+// stickNow says which disk is at the stick's folder now, or "" when there is none. The folder alone isn't enough: while a
+// Mac or Linux gets a stick ready, its folder is there already, but still empty and on the computer's own disk.
+func stickNow(stick string) string {
+	if stick == "" || !isDir(stick) {
+		return ""
+	}
+	return stick + " " + diskID(stick)
+}
+
+// lookAtStick reads the stick again when it came or went since the last look.
+func (a *App) lookAtStick() {
+	a.mu.Lock()
+	busy, stick, seen, games, list := a.working() || a.progress.Running || a.progress.Quiet, a.set.Stick, a.seen, a.games, a.list
+	a.mu.Unlock()
+	if busy { // that work reads the stick itself; look again after it
+		return
+	}
+	now := stickNow(stick)
+	if now == seen {
+		return
+	}
+	games, there, bare := withStick(games, stick, a.names(stick))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.working() || a.progress.Running || a.progress.Quiet || a.list != list || a.set.Stick != stick {
+		return // something else changed the list meanwhile: look again
+	}
+	addDetails(games, a.index)
+	a.games, a.stick, a.noCover = games, there, bare
+	a.list++
+	a.seen = now
+}
+
+// ejectWait: longer makes people wait for the answer that the stick is in use, shorter gives that answer too easily.
+const ejectWait = 2 * time.Second
+
 // tryFor repeats f until it works or the time is up. A stick is often in use for a moment, by a virus scanner for example.
 func tryFor(d time.Duration, f func() error) error {
-	for end := time.Now().Add(d); ; time.Sleep(500 * time.Millisecond) {
+	for end := time.Now().Add(d); ; time.Sleep(250 * time.Millisecond) {
 		if err := f(); err == nil || time.Now().After(end) {
 			return err
 		}

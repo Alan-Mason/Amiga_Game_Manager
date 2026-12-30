@@ -98,7 +98,7 @@ func eject(drive string) error {
 		}
 	}()
 	for _, d := range all {
-		h, err := release(d, 8*time.Second)
+		h, err := release(d, ejectWait)
 		if err != nil {
 			return err
 		}

@@ -47,6 +47,15 @@ func mountedDrives(mounts string) (l []Drive) {
 	return l
 }
 
+// diskID is different for each disk that is mounted.
+func diskID(path string) string {
+	var s syscall.Stat_t
+	if syscall.Stat(path, &s) != nil {
+		return ""
+	}
+	return fmt.Sprint(s.Dev)
+}
+
 func freeBytes(path string) (int64, bool) {
 	var s syscall.Statfs_t
 	if syscall.Statfs(path, &s) != nil {

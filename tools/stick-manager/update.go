@@ -69,7 +69,7 @@ var (
 	inProgram  = regexp.MustCompile(`\x00Amiga Game Manager (\d+(?:\.\d+)+[\w.-]*)\x00`)
 )
 
-// newer: is version a newer than b? A test version, such as 0.26-test, comes before the version it is for.
+// newer: is version a newer than b? A test version, such as 0.26-test, comes before the version it is for. 0.26-test-5 is newer than 0.26-test-4.
 func newer(a, b string) bool {
 	split := func(s string) (n []int, test bool) {
 		s, _, test = strings.Cut(s, "-")
@@ -92,6 +92,10 @@ func newer(a, b string) bool {
 		if p != q {
 			return p > q
 		}
+	}
+	if xt && yt {
+		last := func(s string) int { n, _ := strconv.Atoi(s[strings.LastIndex(s, "-")+1:]); return n }
+		return last(a) > last(b)
 	}
 	return yt && !xt
 }

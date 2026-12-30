@@ -67,6 +67,7 @@ type App struct {
 	news      int      // goes up when there is something to tell about versions
 	updating  bool     // the program on the stick is being replaced
 	ejecting  bool     // the stick is being ejected
+	seen      string   // stickNow when the list was last looked up
 	preparing bool     // a new stick is being prepared
 	home      string   // settings folder
 	key       string
@@ -675,6 +676,7 @@ func main() {
 		a.mu.Unlock()
 		a.scanFor(a.restore())
 	}()
+	go a.watchStick()
 	go func() { // the program ends a minute after its page in the browser is closed
 		for range time.Tick(5 * time.Second) {
 			a.mu.Lock()

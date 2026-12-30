@@ -488,6 +488,7 @@ function top_() {
   $("onstick").textContent = !s.ok ? "" : [size(s.free) + " free", s.launcher ? `Amiga Game Manager ${s.version ? s.version + " " : ""}is on it` : "Amiga Game Manager is not on it, but you can still copy games", scan.running || !s.games ? "" : s.noCover ? `${s.noCover.toLocaleString()} without a cover, details or screenshots` : "all with a cover, details and screenshots"].filter(Boolean).join(" · ");
   if (s.canPrepare && !scan.running) { const d = el("div", undefined, "prepare"), b = el("button", "Prepare this stick…", "main"); b.onclick = askPrepare; d.append(el("span", s.empty ? "This stick is empty." : "This stick isn't ready for the THEA1200 yet."), b); $("stick").append(d); }
   $("covers").hidden = !s.ok || !s.games; $("covers").disabled = scan.running || !s.noCover;
+  if (ejecting) $("onstick").textContent = "Trying to eject the stick. Leave it in for now…";
   $("eject").hidden = !s.canEject; $("eject").disabled = scan.running || ejecting; $("eject").textContent = ejecting ? "Ejecting…" : "Eject stick";
 }
 function looking() { // the folder that is being read now

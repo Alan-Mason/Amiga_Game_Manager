@@ -23,7 +23,7 @@ Amiga Game Manager 0.27, Companion 0.15
 - The Companion can remove games from the stick: tick them on the tab **On your stick** and choose **Remove from stick** ([#12](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/12)). It shows a list and asks first. Your own game folders are never changed, and your saved games stay unless you choose otherwise.
 - The Companion can prepare a new stick ([#41](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/41)). Choose an empty, formatted stick and click **Prepare this stick**: it puts Amiga Game Manager on it, and the WHDLoad package from Retro Games' website. It never formats a stick or replaces a file.
 - A stick with your own Workbench (files called `thea1200_system`, with `.uae`, `.vhd` or `.hdf`) can have Amiga Game Manager too: leave out its own two files with that name when you copy it. **Go to the THEA1200's Workbench** then starts your own Workbench, and nothing of it is moved or hidden.
-- **Eject stick** in the Companion makes the stick safe to take out ([#40](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/40)). It says when you can take it out, or that another program is still using it.
+- **Eject stick** in the Companion makes the stick safe to take out ([#40](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/40)). It says when you can take it out, or that another program is still using it. The Companion also notices by itself when the stick is put in again.
 
 ### Changed
 

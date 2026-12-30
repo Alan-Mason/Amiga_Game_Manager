@@ -21,7 +21,7 @@ func TestNewer(t *testing.T) {
 	for _, c := range []struct {
 		a, b string
 		want bool
-	}{{"0.27", "0.26", true}, {"0.26", "0.27", false}, {"0.26", "0.26", false}, {"0.100", "0.26", true}, {"0.26.1", "0.26", true}, {"0.26.0", "0.26", false}, {"1.0", "0.99", true}, {"0.26", "0.26-test2", true}, {"0.26-test2", "0.26", false}} {
+	}{{"0.27", "0.26", true}, {"0.26", "0.27", false}, {"0.26", "0.26", false}, {"0.100", "0.26", true}, {"0.26.1", "0.26", true}, {"0.26.0", "0.26", false}, {"1.0", "0.99", true}, {"0.26", "0.26-test2", true}, {"0.26-test2", "0.26", false}, {"0.26-test-5", "0.26-test-4", true}, {"0.26-test-4", "0.26-test-5", false}, {"0.26-test-10", "0.26-test-9", true}, {"0.26-test", "0.26-test", false}, {"0.27-test-1", "0.26-test-4", true}} {
 		if newer(c.a, c.b) != c.want {
 			t.Error(c)
 		}

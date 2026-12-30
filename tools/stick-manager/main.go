@@ -42,34 +42,35 @@ type Settings struct {
 }
 
 type App struct {
-	mu       sync.Mutex
-	set      Settings
-	games    []*Game
-	list     int // goes up with every new list of games
-	progress Progress
-	copy     CopyState
-	covers   CoverState
-	remove   RemoveState
-	plan     *removal // what the page asked the user about
-	stick    []*Game  // everything on the stick
-	noCover  int
-	index    *coverIndex    // the games database, if it was fetched
-	counts   map[string]int // source folder -> games found
-	browsing atomic.Bool
-	stopScan *atomic.Bool
-	stopWork atomic.Bool
-	pages    int
-	lastPage time.Time
-	window   bool     // the page is in the program's own window, not in the browser
-	stay     int      // goes up when the window can't close, because something is being written to the stick
-	latest   *Release // the newest release, once it is known
-	checked  bool     // the last look for it worked
-	news     int      // goes up when there is something to tell about versions
-	updating bool     // the program on the stick is being replaced
-	ejecting bool     // the stick is being ejected
-	home     string   // settings folder
-	key      string
-	host     string
+	mu        sync.Mutex
+	set       Settings
+	games     []*Game
+	list      int // goes up with every new list of games
+	progress  Progress
+	copy      CopyState
+	covers    CoverState
+	remove    RemoveState
+	plan      *removal // what the page asked the user about
+	stick     []*Game  // everything on the stick
+	noCover   int
+	index     *coverIndex    // the games database, if it was fetched
+	counts    map[string]int // source folder -> games found
+	browsing  atomic.Bool
+	stopScan  *atomic.Bool
+	stopWork  atomic.Bool
+	pages     int
+	lastPage  time.Time
+	window    bool     // the page is in the program's own window, not in the browser
+	stay      int      // goes up when the window can't close, because something is being written to the stick
+	latest    *Release // the newest release, once it is known
+	checked   bool     // the last look for it worked
+	news      int      // goes up when there is something to tell about versions
+	updating  bool     // the program on the stick is being replaced
+	ejecting  bool     // the stick is being ejected
+	preparing bool     // a new stick is being prepared
+	home      string   // settings folder
+	key       string
+	host      string
 }
 
 func (a *App) save() { // with the lock held
@@ -211,13 +212,13 @@ func (a *App) state() map[string]any {
 	} else {
 		there, bare = 0, 0
 	}
-	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "canEject": ok && stickDrive(set.Stick) != "", "files": on, "games": there, "noCover": bare,
+	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "canEject": ok && stickDrive(set.Stick) != "", "canPrepare": ok && canPrepare(set.Stick), "empty": ok && emptyStick(set.Stick), "package": ok && hasPackage(set.Stick), "files": on, "games": there, "noCover": bare,
 		"launcher": ok && hasLauncher(set.Stick), "version": has, "old": has != "" && updates["stick"] != "" && newer(updates["stick"].(string), has)}, "updates": updates, "selected": set.Selected, "details": known, "getCovers": !set.NoCovers, "maxGames": maxGames, "pages": pages}
 }
 
 // working: something is being written to the stick. The caller holds the lock.
 func (a *App) working() bool {
-	return a.copy.Running || a.covers.Running || a.remove.Running || a.updating || a.ejecting
+	return a.copy.Running || a.covers.Running || a.remove.Running || a.updating || a.ejecting || a.preparing
 }
 
 func (a *App) idle() error {
@@ -356,6 +357,8 @@ func (a *App) api(name string, r *http.Request) (any, error) {
 		return true, a.openRelease(in.Path)
 	case "POST update":
 		return a.updateStick()
+	case "POST prepare":
+		return a.prepareStick()
 	case "POST eject":
 		return true, a.ejectStick()
 	case "POST stop":
@@ -559,7 +562,7 @@ func (a *App) events(w http.ResponseWriter, r *http.Request) {
 	last, quiet := "", 0
 	for {
 		a.mu.Lock()
-		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "remove": a.remove, "list": a.list, "stay": a.stay, "news": a.news, "updating": a.updating, "ejecting": a.ejecting})
+		b, _ := json.Marshal(map[string]any{"scan": a.progress, "copy": a.copy, "covers": a.covers, "remove": a.remove, "list": a.list, "stay": a.stay, "news": a.news, "updating": a.updating, "ejecting": a.ejecting, "preparing": a.preparing})
 		a.mu.Unlock()
 		quiet++
 		if string(b) != last || quiet > 30 {

@@ -1,10 +1,7 @@
 package main
 
 import (
-	"archive/zip"
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -242,34 +239,17 @@ type newFile struct {
 // readUpdate checks the zip and takes from it what an update replaces: the files in AGM Data, and READ ME.txt. The rest of
 // the zip is for a new stick. What the user made (saves, favourites, settings, WHDLoad) isn't in the zip, so it stays.
 func readUpdate(b []byte, r *Release) ([]newFile, error) {
-	if s := sha256.Sum256(b); !strings.EqualFold(hex.EncodeToString(s[:]), r.sum) {
-		return nil, errors.New("its checksum is different")
-	}
-	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	all, _, err := unpack(b, r.sum)
 	if err != nil {
 		return nil, err
 	}
 	var files, last []newFile
-	for _, f := range z.File {
-		inside := strings.HasPrefix(f.Name, "AGM Data/")
-		if f.FileInfo().IsDir() || !inside && f.Name != "READ ME.txt" {
+	for _, n := range all {
+		if !strings.HasPrefix(n.name, "AGM Data/") && n.name != "READ ME.txt" {
 			continue
 		}
-		if !filepath.IsLocal(filepath.FromSlash(f.Name)) || strings.Contains(f.Name, `\`) {
-			return nil, errors.New("a strange file name: " + f.Name)
-		}
-		in, err := f.Open()
-		if err != nil {
-			return nil, err
-		}
-		body, err := io.ReadAll(io.LimitReader(in, 64<<20)) // also compares the zip's own checksum
-		in.Close()
-		if err != nil {
-			return nil, err
-		}
-		n := newFile{f.Name, body}
-		if f.Name == "AGM Data/launcher" { // the last one: until it is replaced, the stick counts as not updated
-			if v := programVersion(body); v != r.stick {
+		if n.name == "AGM Data/launcher" { // the last one: until it is replaced, the stick counts as not updated
+			if v := programVersion(n.body); v != r.stick {
 				return nil, fmt.Errorf("it has version %q, not %s", v, r.stick)
 			}
 			last = append(last, n)

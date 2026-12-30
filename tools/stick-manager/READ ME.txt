@@ -16,10 +16,13 @@ START IT
   instead, and works the same. Most Linux desktops have it. If yours doesn't, install WebKitGTK, for example
   "sudo apt install libwebkit2gtk-4.1-0" on Ubuntu, Debian and Mint, or "sudo dnf install webkit2gtk4.1" on Fedora.
   It uses the internet only for covers, "Get game types and pictures", the pictures of a game you click,
+  "Prepare this stick", "Update stick",
   and to ask GitHub for the newest version when it starts. Untick "Look for new versions" on the left to turn that off.
 
 USE IT
   1. Choose stick: pick your USB stick.
+     A new stick? Format it as exFAT or FAT32 first. Then click "Prepare this stick". It puts the newest Amiga Game
+     Manager on it, and the WHDLoad package from Retro Games' website. It never formats a stick or replaces a file.
   2. Add folder: pick the folders with your games. Folders inside them are searched too.
      Windows shows only folders in that window, not the games in them. The box at the top lists every folder that is searched, with the number of games found in it.
   3. Use the filters, and tick the games you want. Shift-click ticks all games in between.

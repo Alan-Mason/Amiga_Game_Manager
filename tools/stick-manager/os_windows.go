@@ -71,3 +71,14 @@ func sayError(s string) {
 	c, _ := syscall.UTF16PtrFromString("Amiga Game Manager Companion")
 	msgBox.Call(0, uintptr(unsafe.Pointer(t)), uintptr(unsafe.Pointer(c)), 0x10)
 }
+
+// stickFormat gives how the stick is formatted, such as exFAT, or "" when that isn't known.
+func stickFormat(at string) string {
+	p, err := syscall.UTF16PtrFromString(filepath.VolumeName(at) + `\`)
+	if err != nil {
+		return ""
+	}
+	var format [261]uint16
+	volume.Call(uintptr(unsafe.Pointer(p)), 0, 0, 0, 0, 0, uintptr(unsafe.Pointer(&format[0])), 261)
+	return syscall.UTF16ToString(format[:])
+}

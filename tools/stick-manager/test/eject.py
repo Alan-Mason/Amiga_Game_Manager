@@ -65,6 +65,16 @@ try:
             break
         time.sleep(0.5)
     assert on_stick() == ["yes"], ask("games")
+    if system == "Windows":  # here only the parts that need no stick
+        assert not ask("state")["stick"]["canPrepare"] and "isn't a USB stick" in ask("prepare", {})["error"]
+        run("go", "test", "-count=1", "-v", "-run", "Prepare|Format", ".", env={**os.environ, "STICKMANAGER_TESTDRIVE": stick})
+    else:  # with the real downloads
+        assert ask("state")["stick"]["canPrepare"], ask("state")
+        answer = ask("prepare", {})
+        now = ask("state")["stick"]
+        print("prepared:", answer, now, sorted(os.listdir(stick)))
+        assert now["version"] == answer and now["launcher"] and now["package"] and not now["canPrepare"]
+        assert os.path.getsize(os.path.join(stick, "WHDLoad", "Zool_v1.0.lha")) == 4000
     can = ask("state")["stick"]["canEject"]
     if system == "Windows":
         answer = ask("eject", {})

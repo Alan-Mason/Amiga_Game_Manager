@@ -32,6 +32,16 @@ Use a disk program, such as GNOME Disks or GParted. Check that you have the righ
 
 If the THEA1200 can't read the stick afterwards, it may use GPT partitions. The THEA1200 needs MBR.
 
+## Steps 2 and 3 in one go, with the Companion
+
+From version 0.15, [Amiga Game Manager Companion](tools/stick-manager/README.md) can do steps 2 and 3 for you. It needs the internet for that.
+
+1. Start the Companion, click **Choose stick** and pick the formatted stick.
+2. Click **Prepare this stick**, then **Prepare stick**.
+3. When it says that your stick is ready, add your games in the Companion or go on with step 4.
+
+It never formats a stick or replaces a file. If something is in the way, it says what, and changes nothing. If you don't see the button, Amiga Game Manager is already on the stick, or your computer doesn't see it as a USB stick. Then use the steps below.
+
 ## 2. Add Retro Games' WHDLoad package
 
 The launcher needs this for WHDLoad, the Kickstarts and the list of games.

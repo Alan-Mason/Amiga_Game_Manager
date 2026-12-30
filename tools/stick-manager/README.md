@@ -24,6 +24,7 @@ You don't need it to play: you can also copy games to the stick by hand.
 - **Careful with your files:** your game folders are only read, and copying never replaces or deletes anything on the stick. Only **Update stick** replaces files (the program's own), and only **Remove from stick** deletes games. Both ask first.
 - From version 0.15: removes games from the stick, with their covers, screenshots and descriptions. It shows a list and asks first, and says which games are in none of your folders. Your saved games stay, unless you choose otherwise.
 - From version 0.15: marks WHDLoad files that are only an installer, without the game in it, and leaves them out of **Tick all**.
+- From version 0.15: **Prepare this stick** makes an empty, formatted stick ready for the THEA1200. It puts the newest Amiga Game Manager on it, and the WHDLoad package from Retro Games' website. It never formats a stick or replaces a file.
 - From version 0.15: **Eject stick** makes the stick safe to take out, on Windows, Mac and Linux.
 - From version 0.14: says when there is a newer Companion, with a button to download it, and when the stick has an older Amiga Game Manager. **Update stick** then puts the new one on it and keeps your games, covers, saves, favourites and settings.
 
@@ -53,8 +54,8 @@ It helps to hear that it works, too.
 
 ## Use it
 
-1. Set up the stick with the [first installation guide](../../INSTALL.md), and put it in your computer.
-2. Click **Choose stick** and pick the stick.
+1. Put a stick in your computer that is formatted as exFAT or FAT32. The [first installation guide](../../INSTALL.md) says how.
+2. Click **Choose stick** and pick the stick. If it's a new one, click **Prepare this stick**.
 3. Click **Add folder** and pick the folders with your games.
 4. Click **Get game types and pictures** if you want them in the list. The first time this downloads about 110 MB.
 5. Tick the games you want, and click **Copy to stick**.
@@ -81,6 +82,7 @@ One Go program. It serves its page (`ui/index.html`) to this computer only, on a
 - `copy.go`: copies to the stick, never replacing a file.
 - `remove.go`: removes games from the stick. It first lists what would go, and deletes only that, after a yes.
 - `eject*.go`: ejects the stick, with Windows itself, `diskutil` on a Mac and `udisksctl` on Linux. It never forces it.
+- `prepare.go`: puts Amiga Game Manager and Retro Games' WHDLoad package on a new stick. The package is downloaded from Retro Games and never kept here. Its version, address and checksum are at the top of the file: change them when there is a newer one, also in `ui/index.html`.
 - `update.go`: looks for new versions and updates the program on the stick. It reads the numbers from `VERSION` and `tools/stick-manager/VERSION` at the tag of the newest release, so merge before you publish. It compares the zip with the checksum that GitHub gives.
 - `test/window.py`: opens the real window, copies and closes it. `.github/workflows/companion.yml` runs it on Windows, Macs and Linux for every pull request.
 - `setup.nsi`: the Windows installer, for the current user only.

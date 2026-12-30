@@ -34,6 +34,9 @@ header section{border-left:1px solid var(--line)}
 h2{font-size:16px;margin:0 0 4px;font-weight:600}
 .box{border:1px solid var(--line);border-radius:6px;background:var(--bg);max-height:150px;overflow:auto}
 .path{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 12px;min-height:40px}
+.prepare{display:flex;gap:12px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--bluebg)}
+.prepare span{flex:1}
+#prList li{margin:7px 0}
 .path+.path{border-top:1px solid var(--line)}
 .path .p{overflow-wrap:anywhere;line-height:1.3}
 .path svg{width:20px;height:20px;display:block;fill:var(--orange)}
@@ -207,6 +210,8 @@ aside button{white-space:normal;text-align:left}
 <dialog id="big" aria-label="Picture"><img alt=""><div><button id="bigBack">Previous</button><span></span><button id="bigNext">Next</button><button id="bigClose">Close</button></div></dialog>
 <dialog id="updating"><h1 id="upTitle"></h1><p id="upText"></p><progress id="upBar"></progress>
   <div class="actions"><button id="upCancel">Cancel</button><button id="upGo" class="main">Update stick</button></div></dialog>
+<dialog id="preparing"><h1 id="prTitle"></h1><p id="prText"></p><ul id="prList"></ul><p id="prNote"></p><progress id="prBar"></progress>
+  <div class="actions"><button id="prCancel">Cancel</button><button id="prGo" class="main"></button></div></dialog>
 <dialog id="removing"><h1 id="rmTitle"></h1><p id="rmText"></p><p id="rmOnly" class="bad"></p><ul id="rmList" tabindex="0" aria-label="Games to remove"></ul><p id="rmKept" class="dim"></p>
   <label class="check" id="rmSaves"><input type="checkbox" id="rmToo"><span id="rmSavesText"></span></label>
   <div class="actions"><button id="rmCancel" autofocus>Cancel</button><button id="rmGo" class="danger"></button></div></dialog>
@@ -480,6 +485,7 @@ function top_() {
   const s = state.stick;
   $("stick").replaceChildren(s.path ? pathRow("stick", s.path, !s.ok ? "not connected" : scan.running ? "looking…" : many(s.games, "game"), s.ok ? "ok" : "bad") : el("div", "No stick chosen yet.", "none"));
   $("onstick").textContent = !s.ok ? "" : [size(s.free) + " free", s.launcher ? `Amiga Game Manager ${s.version ? s.version + " " : ""}is on it` : "Amiga Game Manager is not on it, but you can still copy games", scan.running || !s.games ? "" : s.noCover ? `${s.noCover.toLocaleString()} without a cover, details or screenshots` : "all with a cover, details and screenshots"].filter(Boolean).join(" · ");
+  if (s.canPrepare && !scan.running) { const d = el("div", undefined, "prepare"), b = el("button", "Prepare this stick…", "main"); b.onclick = askPrepare; d.append(el("span", s.empty ? "This stick is empty." : "This stick isn't ready for the THEA1200 yet."), b); $("stick").append(d); }
   $("covers").hidden = !s.ok || !s.games; $("covers").disabled = scan.running || !s.noCover;
   $("eject").hidden = !s.canEject; $("eject").disabled = scan.running || ejecting; $("eject").textContent = ejecting ? "Ejecting…" : "Eject stick";
 }
@@ -533,6 +539,25 @@ function versions() {
   $("newest").textContent = `This is Companion ${state.version}. ` + (!u.on ? "" : !u.checked ? "The newest versions aren't known now." : l.length ? "See the top of the window." : "Nothing newer was found.");
 }
 $("checkNew").onchange = guard(async () => { $("checkNew").disabled = true; try { await api("updates", { path: $("checkNew").checked ? "on" : "off" }); } finally { $("checkNew").disabled = false; } await load(); });
+let prState = "";
+function prShow(st, title, text, list, note) {
+  prState = st; $("prTitle").textContent = title; $("prText").textContent = text; $("prList").replaceChildren(...list.map(t => el("li", t))); $("prNote").textContent = note;
+  $("prText").hidden = !text; $("prList").hidden = !list.length; $("prNote").hidden = !note; $("prBar").hidden = st !== "busy"; $("prGo").hidden = st === "busy"; $("prCancel").hidden = st !== "ask";
+  $("prGo").textContent = st === "ask" ? "Prepare stick" : st === "done" ? "Choose games" : "Close";
+  if (!$("preparing").open) $("preparing").showModal();
+}
+function askPrepare() {
+  const s = state.stick, v = state.updates.stick;
+  prShow("ask", `Prepare ${s.path} for the THEA1200?`, "This puts on the stick:", [`Amiga Game Manager${v ? " " + v : ", the newest version"}, from its own page on GitHub`, s.package ? "The WHDLoad package is there already and stays as it is" : `WHDLoad package 1.0.0, from Retro Games' website (4 MB)`], "Nothing on the stick is erased or replaced. No games are included: you add your own afterwards.");
+}
+$("prCancel").onclick = () => $("preparing").close(); $("preparing").oncancel = e => { if (prState === "busy") e.preventDefault(); };
+$("prGo").onclick = async () => {
+  if (prState !== "ask") return $("preparing").close();
+  prShow("busy", "Preparing your stick", "Leave the stick in until this is done.", [], "");
+  try { const v = await api("prepare", {}); prShow("done", "Your stick is ready", "", [`Amiga Game Manager ${v} and the WHDLoad package are on it.`, "Every new file was read back and checked."], "Next: tick the games you want and copy them. Then eject the stick and put it in the THEA1200."); }
+  catch (x) { prShow("failed", "The stick is not ready", x.message, [], ""); }
+  load().catch(() => {});
+};
 let upState = "";
 function upShow(st, title, text) {
   upState = st; $("upTitle").textContent = title; $("upText").textContent = text; $("upBar").hidden = st !== "busy";
@@ -630,7 +655,7 @@ async function news(m) {
   else if (m.covers.running || last === "covers" && !m.copy.running) { last = "covers"; covering(m.covers); } else { if (m.copy.running) last = "copy"; copying(m.copy); }
   if (m.news !== newsNo) { newsNo = m.news; await load(); }
   // last, so that it opens on top of the copy window
-  if (m.stay > stay) { stay = m.stay; say(m.ejecting ? "The stick is still being ejected. Wait until that's done. Then you can close this window." : m.updating ? "Your stick is still being updated. Wait until that's done. Then you can close this window." : m.remove.running ? "Games are still being removed from the stick. Wait until that's done, or press Stop first. Then you can close this window." : m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
+  if (m.stay > stay) { stay = m.stay; say(m.preparing ? "Your stick is still being prepared. Wait until that's done. Then you can close this window." : m.ejecting ? "The stick is still being ejected. Wait until that's done. Then you can close this window." : m.updating ? "Your stick is still being updated. Wait until that's done. Then you can close this window." : m.remove.running ? "Games are still being removed from the stick. Wait until that's done, or press Stop first. Then you can close this window." : m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
 }
 (async () => {
   state = await api("state"); $("getCovers").checked = state.getCovers; picked = new Set(state.selected || []); top_(); versions(); filters(); apply();

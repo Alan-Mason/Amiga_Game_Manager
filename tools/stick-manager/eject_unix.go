@@ -149,3 +149,31 @@ func mountedParts(mounts, dev string) []string {
 	}
 	return l
 }
+
+// stickFormat gives how the stick is formatted, such as vfat, or "" when that isn't known.
+func stickFormat(at string) string {
+	if runtime.GOOS == "darwin" {
+		said, _ := tool("diskutil", "info", at)
+		return macFormat(said)
+	}
+	b, _ := os.ReadFile("/proc/self/mounts")
+	return formatAt(string(b), at)
+}
+
+func macFormat(info string) string {
+	for _, line := range strings.Split(info, "\n") {
+		if k, v, _ := strings.Cut(line, ":"); strings.TrimSpace(k) == "File System Personality" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func formatAt(mounts, at string) (format string) {
+	for _, line := range strings.Split(mounts, "\n") {
+		if f := strings.Fields(line); len(f) > 2 && strings.HasPrefix(f[0], "/dev/") && plainMount.Replace(f[1]) == at {
+			format = f[2] // the last one is on top
+		}
+	}
+	return
+}

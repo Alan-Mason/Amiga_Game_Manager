@@ -47,7 +47,7 @@ static const struct { const char *key, *label, *rom, *cfg; } machines[MACHINES] 
 enum { AUTO, NORMAL, FAST, SLOW };                         /* SLOW: 7 MHz, for WHDLoad games */
 
 /* The settings of a game, in the order of the page. The first two have their own places in Game; the others count from 0, which leaves it to AGM and the emulator. */
-enum { S_SPEED, S_MODEL, S_EXACT, S_BLITTER, S_PAD, S_FIRE, S_PORT, S_KB, S_KX, S_KY, S_KL, S_KR, S_TV, S_PICTURE, S_SHAPE, S_PIXELS, S_LINES, S_ALL };
+enum { S_SPEED, S_MODEL, S_EXACT, S_BLITTER, S_PAD, S_FIRE, S_PORT, S_KB, S_KX, S_KY, S_KL, S_KR, S_TV, S_PICTURE, S_PIXELS, S_LINES, S_ALL };
 typedef struct {
     char *path, *file, *name, *cover, *nfo, *info, *about; /* file: name without .lha; info and about: from the .nfo */
     uint32_t *pic, *tile;                      /* CW x CH and TILEW x TILEH, made when near the selection */
@@ -384,11 +384,11 @@ static int speed_of(const Game *g) {
 /* ---------- the settings of one game: a text file for each game that has any, in AGM Data/Game settings on the stick ----------
    Lines that aren't ours go to the emulator as they are, after AGM's own, so that they win. ; or # starts a remark. */
 static const char *const none_on_off[] = { "", "on", "off", 0 }, *const pad_key[] = { "", "joystick", "cd32", 0 }, *const fire_key[] = { "", "hold", "always", 0 }, *const port_key[] = { "", "mouse", "gamepad", 0 },
-    *const tv_key[] = { "", "50", "60", 0 }, *const whole_key[] = { "", "whole", 0 }, *const shape_key[] = { "", "stretched", 0 }, *const pixel_key[] = { "", "sharp", 0 }, *const on_key[] = { "", "on", 0 },
+    *const tv_key[] = { "", "50", "60", 0 }, *const whole_key[] = { "", "whole", 0 }, *const pixel_key[] = { "", "sharp", 0 }, *const on_key[] = { "", "on", 0 },
     /* what a button can be: the emulator's own names, but for jump */
     *const button_key[] = { "", "jump", "Space", "Return", "ESC", "Tab", "Help", "P", "M", "Y", "N", "1", "2", "3", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "CTRL", "Left Alt", "Left Shift", "Left Amiga", "Del", "Cursor Up", "Cursor Down", "Cursor Left", "Cursor Right", 0 };
 static const struct { const char *key; const char *const *val; } setting[S_ALL] = { { "speed", 0 }, { "model", 0 }, { "exact timing", none_on_off }, { "fast blitter", none_on_off }, { "gamepad", pad_key }, { "autofire", fire_key }, { "second port", port_key },
-    { "button b", button_key }, { "button x", button_key }, { "button y", button_key }, { "button l", button_key }, { "button r", button_key }, { "tv", tv_key }, { "picture", whole_key }, { "shape", shape_key }, { "pixels", pixel_key }, { "scanlines", on_key } };
+    { "button b", button_key }, { "button x", button_key }, { "button y", button_key }, { "button l", button_key }, { "button r", button_key }, { "tv", tv_key }, { "picture", whole_key }, { "pixels", pixel_key }, { "scanlines", on_key } };
 static const char *const button_of[] = { "b", "x", "y", "leftshoulder", "rightshoulder" };      /* from S_KB on, as the emulator calls them */
 static int setting_of(const char *key) { for (int i = 0; i < S_ALL; i++) if (!strcasecmp(key, setting[i].key)) return i; return -1; }
 static const char *const remark[] = { "; Settings for this game in Amiga Game Manager. To change them there, hold A or Enter on the game.", "; Below this line you can add settings for the emulator, such as ntsc=true" };
@@ -408,6 +408,7 @@ static int next_setting(char **at, char *l, int room, char *key, char *val) {
     is_++; while (isspace((unsigned char)*is_)) is_++;
     l[k] = '='; memmove(l + k + 1, is_, strlen(is_) + 1);     /* "tv = 60" becomes "tv=60" */
     snprintf(key, 40, "%.*s", k, l); snprintf(val, 40, "%s", l + k + 1);
+    if (!strcasecmp(key, "shape")) { *l = 0; return 3; }     /* only in 0.27-test-4, and it did nothing: forget it */
     return setting_of(key) >= 0 ? 1 : 2;
 }
 static void load_settings(void) {
@@ -456,11 +457,15 @@ static int save_settings(Game *g) {
     if (ok && g->old) { save_choice("|normal|fast|a500|a500plus|a1200|a500old|", 0, g->file); g->old = 0; }      /* the file has them now */
     free(t); free(tmp); free(p); return ok;
 }
+static void add_exact(FILE *f, const Game *g, int on) {     /* the emulator has a wholly exact 68000 but no such 68020: asked for that, it stops at once (signal 6). There the memory and the blitter are exact. */
+    int m68000 = g->type == ADF ? g->machine != A1200 : speed_of(g) == SLOW;
+    fprintf(f, "cpu_cycle_exact=%s\ncpu_memory_cycle_exact=%s\nblitter_cycle_exact=%s\n", on && m68000 ? "true" : "false", on ? "true" : "false", on ? "true" : "false");
+}
 /* The end of the emulator's settings for a game: what the player chose, over what AGM wrote before. */
 static void add_settings(FILE *f, const Game *g) {
     char l[500], key[40], val[40], *p = settings_file(g, R_OK), *t = p ? readfile(p, 1 << 16, 0) : 0, *at = t;
-    const unsigned char *v = g->set; const char *yes = v[S_EXACT] == 1 ? "true" : "false";
-    if (v[S_EXACT]) fprintf(f, "cpu_cycle_exact=%s\ncpu_memory_cycle_exact=%s\nblitter_cycle_exact=%s\n", yes, yes, yes);
+    const unsigned char *v = g->set;
+    if (v[S_EXACT]) add_exact(f, g, v[S_EXACT] == 1);
     if (v[S_EXACT] == 1) fprintf(f, "cpu_speed=real\n");      /* exact timing at full speed makes no sense */
     if (v[S_BLITTER]) fprintf(f, "immediate_blits=%s\n", v[S_BLITTER] == 1 ? "true" : "false");
     if (v[S_PAD]) fprintf(f, "joyport1mode=%s\n", v[S_PAD] == 1 ? "djoy" : "cd32joy");
@@ -470,7 +475,6 @@ static void add_settings(FILE *f, const Game *g) {
     for (int i = 0; i < 5; i++) if (v[S_KB + i]) fprintf(f, "joyport1_amiberry_custom_none_%s=%s\n", button_of[i], v[S_KB + i] == 1 ? "Joy2 Up" : button_key[v[S_KB + i]]);
     if (v[S_TV]) fprintf(f, "ntsc=%s\n", v[S_TV] == 2 ? "true" : "false");
     if (v[S_PICTURE]) fprintf(f, "amiberry.gfx_auto_crop=false\n");
-    if (v[S_SHAPE]) fprintf(f, "amiberry.gfx_correct_aspect=0\n");
     if (v[S_PIXELS]) fprintf(f, "amiberry.scaling_method=0\n");
     if (v[S_LINES]) fprintf(f, "gfx_linemode=scanlines\n");
     for (int k; (k = next_setting(&at, l, sizeof l, key, val)); ) if (k == 2) { fprintf(f, "%s\n", l); lg("own setting: %s", l); }
@@ -785,6 +789,13 @@ static void floppy(int cx, int cy, int r) {                  /* the mark on a ga
         if (n[1] + n[2]) *p = mix(*p, mix(look == GREY && r < 12 ? 0xff0055aa : 0xff3fa7ff, 0xffffffff, n[2] * 256 / (n[1] + n[2])), (n[1] + n[2]) * 16);
     }
 }
+static void bars(int cx, int cy, int r) {                    /* the mark on the paused game */
+    for (int y = -r - 9; y <= r + 9; y++) for (int x = -r - 9; x <= r + 9; x++) {
+        float edge = r + 9 - SDL_sqrtf(x * x + y * y); if (edge <= 0 || cy + y < top_ || cy + y >= end_ || cx + x < 0 || cx + x >= W) continue;
+        uint32_t *p = &px[(cy + y) * W + cx + x]; if (!look || r > 11) *p = mix(*p, 0xff0b1020, edge > 1 ? 225 : edge * 225);
+        int a = x < 0 ? -x : x, gap = (r + 2) / 5, wide = (r * 2 + 2) / 5; if (a >= gap && a <= gap + wide && y >= -r * 3 / 4 && y <= r * 3 / 4) *p = look == GREY && r < 12 ? 0xff000000 : 0xffffffff;
+    }
+}
 /* Buttons as they look: round for the gamepad, in the colours of the THEA1200's own, square for the keyboard. With d = 0 only the width is measured. */
 static int hs = 21;                                          /* size of the words; the buttons follow */
 static int button(uint32_t *d, int x, int y, const char *name, int pad) {
@@ -826,8 +837,9 @@ static void draw_slots(const Game *g) {
     h[n++] = (Hint){ "B", "Esc", "Back" }; hints(look ? 672 : 660, h, n);
 }
 static void state_of(const Game *g, char *t, int room) {     /* "Amiga 500, Kickstart 1.3, 2 disks, fast, 1 saved" */
-    int saves = __builtin_popcount(g->saves); char d[20] = "", sv[20] = ""; if (g->ndisks > 1) snprintf(d, sizeof d, ", %d disks", g->ndisks);
+    int saves = __builtin_popcount(g->saves); char d[20] = "", sv[60] = ""; if (g->ndisks > 1) snprintf(d, sizeof d, ", %d disks", g->ndisks);
     if (saves) snprintf(sv, sizeof sv, ", %d saved", saves);
+    if (g == paused) snprintf(sv + strlen(sv), sizeof sv - strlen(sv), "%s", kept ? ", paused and saved" : ", paused, not saved yet");
     snprintf(t, room, "%s%s, %s%s%s", g->type == ADF ? machines[g->machine].label : "WHDLoad", d, speed_of(g) == FAST ? "fast" : speed_of(g) == SLOW ? "7 MHz" : "normal speed", g->set[S_TV] == 1 ? ", 50 Hz" : g->set[S_TV] == 2 ? ", 60 Hz" : "", sv);
 }
 static const char *tags_of(const Game *g) { const char *t = g->type == ADF ? strpbrk(g->file, "([") : 0; return t ? t : ""; }     /* collections have many versions of a game; this tells them apart */
@@ -845,10 +857,6 @@ static void draw_top(const Game *g, int sel) {               /* what is shown, a
     if (!g) return;
     char n[60], t[160]; snprintf(n, sizeof n, "%d of %d", sel + 1, ngames); text(px, W, H, 0, 26, W - 60 - textw(0, 26, n), look ? 24 : 40, 0xffb9c4d8, n);
     state_of(g, t, sizeof t); text(px, W, H, 0, 20, W - 60 - textw(0, 20, t), look ? 51 : panel ? 74 : 80, 0xffa9b5cb, t);
-}
-static void draw_paused_line(void) {                         /* the views have no room for the picture */
-    if (!paused) return;
-    char t[120]; snprintf(t, sizeof t, "%s: %.70s", kept ? "Paused, and saved" : "Paused, not saved yet", paused->name); text(px, W, H, 0, 20, 60, look ? 80 : 82, 0xffffd166, fit(0, 20, t, 560));
 }
 /* The panel at the right about the chosen game: its cover, up to two screenshots, and the text. A view that has it leaves the screen free from x = 800. */
 enum { SHOTW = 206, SHOTH = 155, BIGW = 392, BIGH = 294 };
@@ -897,11 +905,12 @@ static void draw_row(const Game *g, float pos) {             /* cards in a row: 
         float x = panel ? W / 2 + (d < 0 ? -1 : 1) * (near * 300 + (a > 1 ? (a - 1) * 215 : 0)) : 420 + (d < 0 ? -1 : 1) * (near * 258 + (a > 1 ? (a - 1) * 240 : 0)), y = panel ? 280 : 332, z = (1 - near * 0.4f) * (panel ? 0.88f : 1);
         if (x < -200 || x > (panel ? W + 200 : 1100)) continue;      /* the next but one goes behind the panel */
         shadow(x, y, z, 1 - near); blit(games[i]->pic, x, y, z, near * 70 + (a > 1 ? (a - 1) * 35 : 0));
+        if (games[i] == paused) bars(x, y - 194 * z, 26 * z);      /* also beside the chosen one, so that it can be found */
     }
     if (!panel) {
         if (g->fav) star(420 + 146, 332 - 194, 26);
         if (g->saves) floppy(420 - 146, 332 - 194, 26);
-        draw_paused_line(); draw_details(g); const char *n = fit(1, 38, g->name, 716); text(px, W, H, 1, 38, 420 - textw(1, 38, n) / 2, 570, 0xffffffff, n); return;
+        draw_details(g); const char *n = fit(1, 38, g->name, 716); text(px, W, H, 1, 38, 420 - textw(1, 38, n) / 2, 570, 0xffffffff, n); return;
     }
     char v[64]; snprintf(v, sizeof v, "%.60s", tags_of(g)); text(px, W, H, 0, 18, W - 60 - textw(0, 18, v), look ? 74 : 100, 0xffa3b0c8, v);
     if (g->fav) star(W / 2 + 128, 112, 26);
@@ -928,8 +937,9 @@ static void draw_tiles(const Game *g, float top, int sel) {
         else for (int j = 0; j < TILEH; j++) for (int k = 0, Y = y - TILEH / 2 + j; k < TILEW && Y >= top_ && Y < end_; k++) { uint32_t *p = &px[Y * W + (int)x - TILEW / 2 + k]; *p = mix(*p, 0xff20283a, cover(k, j, TILEW, TILEH, 10)); }
         if (t->fav) star(x + TILEW / 2 - 16, y - TILEH / 2 + 16, 13);
         if (t->saves) floppy(x - TILEW / 2 + 16, y - TILEH / 2 + 16, 13);
+        if (t == paused) bars(x, y - TILEH / 2 + 16, 13);
     }
-    top_ = 0; end_ = H; draw_paused_line(); draw_details(g);
+    top_ = 0; end_ = H; draw_details(g);
     const char *v = fit(1, 30, g->name, 716); text(px, W, H, 1, 30, 420 - textw(1, 30, v) / 2, 598, 0xffffffff, v);
 }
 static void draw_list(const Game *g, int sel) {
@@ -939,18 +949,19 @@ static void draw_list(const Game *g, int sel) {
         const Game *t = games[i]; int y = LISTTOP + (i - first) * LINEH, on = i == sel; const char *k = t->type == ADF ? "ADF" : "WHDLoad"; char types[200] = "";
         if (on) box(px, W, x - 4, y, w + 8, LINEH, 10, PICK);
         for (int b = 0; b < nkinds; b++) if (t->kinds >> b & 1 && strlen(types) + strlen(kinds[b]) < sizeof types - 3) { if (*types) strcat(types, ", "); strcat(types, kinds[b]); }
-        text(px, W, H, on, 23, x + 34, y + 6, on ? 0xffffffff : 0xffe4e9f4, fit(on, 23, t->name, 340));
+        text(px, W, H, on, 23, x + 34, y + 6, on ? 0xffffffff : 0xffe4e9f4, fit(on, 23, t->name, t == paused ? 300 : 340));
         text(px, W, H, 0, 18, x + 420, y + 10, on ? 0xffffe6d8 : 0xffa9b5cb, fit(0, 18, types, 196));
         int pw = textw(1, 15, k) + 20; uint32_t c = t->type == ADF ? 0xffc2410c : 0xff0055aa;      /* white on the chosen line, which is as orange as ADF */
         box(px, W, x + w - 8 - pw, y + 8, pw, 23, 11, on ? 0xffffffff : c); text(px, W, H, 1, 15, x + w + 2 - pw, y + 10, on ? c : 0xffffffff, k);
         if (t->fav) star(x + 17, y + LINEH / 2, 9);
         if (t->saves) floppy(x + 396, y + LINEH / 2, 10);
+        if (t == paused) bars(x + 358, y + LINEH / 2, 10);
     }
     if (ngames > LINES) {                                    /* where this is in the whole list */
         int all_ = LINES * LINEH, h = all_ * LINES / ngames; if (h < 24) h = 24;
         box(px, W, x + w + 17, LISTTOP, 6, all_, 3, 0xff2a3550); box(px, W, x + w + 17, LISTTOP + (all_ - h) * first / (ngames - LINES), 6, h, 3, PICK);
     }
-    draw_paused_line(); draw_details(g);
+    draw_details(g);
 }
 static void draw(float pos, float top, int sel) {
     const Game *g = ngames ? games[sel] : 0; memcpy(px, back, W * H * 4); draw_top(g, sel);
@@ -966,7 +977,7 @@ static void draw(float pos, float top, int sel) {
     if (panel) { if (msg_until > SDL_GetTicks()) centred(0, 24, look ? 672 : 660, 0xffffd166, msg); return; }
     if (page) return;                                        /* that has its own row */
     Hint h[7]; int n = 0;                                    /* only what is needed often: the rest is in the menu and on the help page */
-    if (paused) h[n++] = (Hint){ "HOME", "F6", "Resume" };
+    char go[80]; if (paused) { snprintf(go, sizeof go, "Resume %.60s", paused->name); snprintf(go, sizeof go, "%s", fit(0, hs, go, 230)); h[n++] = (Hint){ "HOME", "F6", go }; }      /* by name, because its mark can be off the screen */
     if (g) { h[n++] = (Hint){ "A", "Enter", "Play" }; h[n++] = (Hint){ "Hold A", "Hold Enter", "Settings" }; h[n++] = (Hint){ "B", "F7", "Saved games" }; h[n++] = (Hint){ "Y", "F1", "Favourite" }; }
     h[n++] = (Hint){ "X", "F2", "Search" }; h[n++] = (Hint){ "MENU", "Esc", "Menu" };
     if (msg_until > SDL_GetTicks()) centred(0, 22, 638, 0xffffd166, msg);
@@ -1010,7 +1021,7 @@ static void draw_menu(const Game *g) {
 enum { TABS = 3 };
 static const char *const set_tab[TABS] = { "Game", "Controls", "Screen" }; static const int tab_at[TABS + 1] = { S_SPEED, S_PAD, S_TV, S_ALL };
 static const char *const on_off_name[] = { "Automatic", "On", "Off" }, *const pad_name[] = { "Automatic", "Joystick", "CD32 gamepad" }, *const fire_name[] = { "Off", "While you hold fire", "All the time" }, *const port_name[] = { "Automatic", "Mouse", "Second gamepad" },
-    *const tv_name[] = { "Automatic", "50 Hz, as in Europe", "60 Hz, as in America" }, *const whole_name[] = { "Without empty edges", "Whole picture" }, *const shape_name[] = { "Original", "Stretched to fill the TV" }, *const pixel_name[] = { "Smooth", "Sharp" }, *const line_name[] = { "Off", "On" };
+    *const tv_name[] = { "Automatic", "50 Hz, as in Europe", "60 Hz, as in America" }, *const whole_name[] = { "Without empty edges", "Whole picture" }, *const pixel_name[] = { "Smooth", "Sharp" }, *const line_name[] = { "Off", "On" };
 static const struct { const char *label; const char *const *name; const char *tip; } set_text[S_ALL] = {
     { "Speed", 0, 0 },
     { "Amiga model", 0, "Try another Amiga if the game doesn't start. Games from before 1991 were made for the Amiga 500." },
@@ -1021,9 +1032,8 @@ static const struct { const char *label; const char *const *name; const char *ti
     { "Second port", port_name, "Second gamepad is for two players, Mouse is for games that need one." },
     { "B button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "X button", button_key, "Press left or right to give this button a key, or Up to jump with it." },
     { "Y button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "L button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "R button", button_key, "Press left or right to give this button a key, or Up to jump with it." },
-    { "TV standard", tv_name, "Try 60 Hz if the game is slow and leaves the bottom of the screen empty. Not every game follows this." },
+    { "TV standard", tv_name, "Try 60 Hz if the game is slow and leaves the bottom of the screen empty. The music gets faster too. Not every game follows this." },
     { "Picture", whole_name, "Choose Whole picture if part of the game is missing or the picture jumps." },
-    { "Shape", shape_name, "Stretched fills a wide TV, but makes everything look wider." },
     { "Pixels", pixel_name, "Sharp shows the square pixels. Smooth softens them." },
     { "Scanlines", line_name, "Dark lines across the picture, like on an old TV." } };
 static int setat, settab; static Game *unsaved; static uint32_t unsavedat;      /* the marked line and the tab; the game with changes that are not on the stick yet, and since when */
@@ -1186,7 +1196,7 @@ static void draw_help(void) {
         *const note[] = { "A paused game that is not in a slot is lost", "when you switch off or start another game." };
     int x = 40, y = 28, l = x + 36, m = 690; panel_box(x, y, W - 2 * x, 628); both = 1;
     HEAD(l, y + 20, "Choosing a game"); for (int i = 0; i < 13; i++) hint(px, l, y + 64 + i * 42, choose + i, 0xffe4e9f4);
-    HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); hint(px, m, y + 108, &again, 0xffe4e9f4); hint(px, m, y + 150, &disk, 0xffe4e9f4);
+    HEAD(m, y + 20, "While you play"); hint(px, m, y + 66, &home, 0xffe4e9f4); bars(m + hint(px, m, y + 108, &again, 0xffe4e9f4) + 26, y + 123, 11); hint(px, m, y + 150, &disk, 0xffe4e9f4);
     HEAD(m, y + 208, "Saving a game"); for (int i = 0; i < 3; i++) text(px, W, H, 0, 22, m, y + 250 + i * 34, 0xffe4e9f4, save[i]);
     HEAD(m, y + 370, "Going back to a saved game"); for (int i = 0; i < 2; i++) text(px, W, H, 0, 22, m, y + 412 + i * 34, 0xffe4e9f4, load[i]);
     floppy(m + textw(0, 22, load[0]) + 26, y + 427, 11);
@@ -1487,7 +1497,7 @@ static int prepare(Game *g, char *cfg) {
     else fprintf(f, "kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068.A1200\nchipset=aga\nchipmem_size=4\nbogomem_size=0\nfastmem_size=8\n"
                "z3mem_size=%d\ncpu_model=68020\ncpu_24bit_addressing=%s\ncpu_speed=%s\n", z3 ? atoi(z3) : 0, z3 ? "false" : "true", fast ? "max" : "real");
     if (clock && !fast && !slow) fprintf(f, "finegrain_cpu_speed=512\ncpu_multiplier=%d\n", 8);
-    if (is(hw(b, "CPU_EXACT"), "TRUE")) fprintf(f, "cpu_cycle_exact=true\ncpu_memory_cycle_exact=true\nblitter_cycle_exact=true\n");
+    if (is(hw(b, "CPU_EXACT"), "TRUE")) add_exact(f, g, 1);
     fprintf(f, "ntsc=%s\nimmediate_blits=%s\n", is(hw(b, "NTSC"), "TRUE") ? "true" : "false", is(hw(b, "BLITTER"), "IMMEDIATE") ? "true" : "false");
     int mouse = is(hw(b, "PORT0"), "MOUSE"), cd32 = is(hw(b, "PORT1"), "CD32");
     fprintf(f, "nr_floppies=1\nfloppy0=\nfloppy0type=0\nshow_leds=no\nuse_gui=no\njoyport0=%s\njoyport0mode=%s\njoyport1=joy0\njoyport1mode=%s\n",
@@ -1786,20 +1796,29 @@ static int disk_in_drive(int ndisks) {
 }
 /* What the emulator says about disks and the gamepad, for finding out why a disk doesn't change (#27). */
 static void log_disks(void) {
-    static const char *const show[] = { "floppy", "nr_floppies", "diskimage", "amiberry.playlist", "joyport1" }; char *p = snap_file(1), *t = readfile(p, 1 << 20, 0); free(p); if (!t) return;
-    for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) for (unsigned i = 0; i < sizeof show / sizeof *show; i++) if (!strncmp(l, show[i], strlen(show[i]))) { lg("emulator: %.200s", l); break; }
+    static const char *const logged[] = { "floppy", "nr_floppies", "diskimage", "amiberry.playlist", "joyport1" }; char *p = snap_file(1), *t = readfile(p, 1 << 20, 0); free(p); if (!t) return;
+    for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) for (unsigned i = 0; i < sizeof logged / sizeof *logged; i++) if (!strncmp(l, logged[i], strlen(logged[i]))) { lg("emulator: %.200s", l); break; }
     free(t);
+}
+static const char *const logged[] = { "cpu_speed", "cpu_model", "cachesize", "chipset", "kickstart_rom_file", "ntsc", "floppy_speed", "amiberry.gfx_auto_crop",
+        "cpu_cycle_exact", "cpu_memory_cycle_exact", "immediate_blits", "joyport0", "joyport1mode", "joyport1autofire", "joyport1_amiberry_custom_none_b", "joyport1_amiberry_custom_none_x", "joyport1_amiberry_custom_none_y", "joyport1_amiberry_custom_none_leftshoulder", "joyport1_amiberry_custom_none_rightshoulder",
+        "amiberry.scaling_method", "gfx_linemode" };
+/* For the log, before a start: what the emulator is asked for. After a crash that is all there is. */
+static void log_asked(const char *cfg) {
+    char *t = readfile(cfg, 1 << 20, 0), o[1200] = ""; int n = 0;
+    for (unsigned i = 0; t && i < sizeof logged / sizeof *logged; i++) {
+        char *v = 0; int k = strlen(logged[i]); for (char *l = t; l; l = strchr(l, '\n'), l = l ? l + 1 : 0) if (!strncmp(l, logged[i], k) && l[k] == '=') v = l;      /* the last one counts */
+        if (v && n < (int)sizeof o - 200) n += snprintf(o + n, 200, "%s%.*s", n ? ", " : "", (int)strcspn(v, "\r\n") > 190 ? 190 : (int)strcspn(v, "\r\n"), v);
+    }
+    lg("asked for: %s", o); free(t);
 }
 /* For the log: what the emulator made of the settings that can be chosen, by the file it wrote itself. */
 static void log_settings(const char *cfg) {
-    static const char *const show[] = { "cpu_speed", "cpu_model", "cachesize", "chipset", "kickstart_rom_file", "ntsc", "floppy_speed", "amiberry.gfx_auto_crop",
-        "cpu_cycle_exact", "immediate_blits", "joyport0", "joyport1mode", "joyport1autofire", "joyport1_amiberry_custom_none_b", "joyport1_amiberry_custom_none_x", "joyport1_amiberry_custom_none_y", "joyport1_amiberry_custom_none_leftshoulder", "joyport1_amiberry_custom_none_rightshoulder",
-        "amiberry.gfx_correct_aspect", "amiberry.scaling_method", "gfx_linemode" };
     char *p = snap_file(1), *has = readfile(p, 1 << 20, 0), *want = readfile(cfg, 1 << 20, 0); free(p);      /* the last line counts, in both */
-    for (unsigned i = 0; has && want && i < sizeof show / sizeof *show; i++) {
-        char *v[2] = { 0 }; int n = strlen(show[i]);
-        for (int k = 0; k < 2; k++) for (char *l = k ? has : want; l; l = strchr(l, '\n'), l = l ? l + 1 : 0) if (!strncmp(l, show[i], n) && l[n] == '=') v[k] = l + n + 1;
-        if (v[0] || (v[1] && i < 8)) lg("emulator: %s=%.*s, asked for %.*s", show[i], v[1] ? (int)strcspn(v[1], "\r\n") : 1, v[1] ? v[1] : "-", v[0] ? (int)strcspn(v[0], "\r\n") : 1, v[0] ? v[0] : "-");
+    for (unsigned i = 0; has && want && i < sizeof logged / sizeof *logged; i++) {
+        char *v[2] = { 0 }; int n = strlen(logged[i]);
+        for (int k = 0; k < 2; k++) for (char *l = k ? has : want; l; l = strchr(l, '\n'), l = l ? l + 1 : 0) if (!strncmp(l, logged[i], n) && l[n] == '=') v[k] = l + n + 1;
+        if (v[0] || (v[1] && i < 8)) lg("emulator: %s=%.*s, asked for %.*s", logged[i], v[1] ? (int)strcspn(v[1], "\r\n") : 1, v[1] ? v[1] : "-", v[0] ? (int)strcspn(v[0], "\r\n") : 1, v[0] ? v[0] : "-");
     }
     free(has); free(want);
 }
@@ -1873,7 +1892,7 @@ static void play(Game *g, int resume) {
     { char *p = fmt("%s/game", here), *k = fmt("%s/package", p); mkdir(p, 0755); unlink(k); if (*whd && symlink(whd, k)) lg("no link to the package"); free(p); free(k); }
     lg("%s %s", resume ? "go on with" : "start", g->path); stick_open();
     if (!(adf ? prepare_adf(g, cfg) : prepare(g, cfg))) { free(cfg); return; }
-    char *again = resume ? resume_config(cfg) : 0; if (!resume) drop_snapshot();
+    char *again = resume ? resume_config(cfg) : 0; if (!resume) { drop_snapshot(); log_asked(cfg); }
     if (resume && !adf) { char *p = fmt("%s/game/boot/whdload.txt", here); write_file(p, "", 0); free(p); }      /* WHDLoad has this open in the snapshot */
     if (!glob("/sys/class/input/js0/device/event*/dev", 0, 0, &gl)) {
         FILE *f = fopen(gl.gl_pathv[0], "r"); if (f) { if (fscanf(f, "%d:%d", &major, &minor) == 2) snprintf(joy, sizeof joy, "d:%x", minor); fclose(f); }
@@ -1907,7 +1926,7 @@ static void play(Game *g, int resume) {
     if (adf) keep_disks(g);
     char *said = adf ? 0 : game_output(); if (said) lg("WHDLoad said: %s", said);
     if (said && *said) tell("WHDLoad: %.150s", said);
-    else if (!ok && !again_ && (pid < 0 || (st & 127) || st >> 8 > 1)) tell("The game did not start or stopped with an error (code %d)", st >> 8);
+    else if (!ok && !again_ && (pid < 0 || (st & 127) || st >> 8 > 1)) tell("The game did not start or stopped with an error (code %d)", st & 127 ? 128 + (st & 127) : st >> 8);
     free(said); free(cfg); save_log();
 }
 
@@ -2009,6 +2028,10 @@ int main(int argc, char **argv) {
         if (act == 'v' && page) act = 'D';
         if (!page && !panel) { if (act == 'c') { act = 'v'; held = 0; } if (view == ROW) act = act == 'U' ? 'u' : act == 'D' ? 'd' : act; if (view == LIST) act = act == 'l' ? 'u' : act == 'r' ? 'd' : act; if (cur) { rest = act || held ? 0 : rest + 1; } }
         #define AGAIN(what) (sure == (what) && now - sureat < 6000 ? (sure = 0, 1) : (sure = (what), sureat = now, 0))
+        /* why a game doesn't start at this press. 0: it can. The second press only counts for the game that was asked about */
+        static const Game *asked;
+        #define NOT_YET(g) (only_installer(g) ? (lg("only an installer: %s", (g)->path), tell("This can't start: the file is only an installer, without the game in it"), msg_until += 3600000, stays = 1) : \
+            paused && !kept && (asked == (g) || (asked = (g), sure = 0, 1)) && !AGAIN(300) ? (tell(paused == (g) ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it"), 1) : 0)
         if (page == 3 && act && act != 'h') {                /* the types: OK takes the choice and closes */
             if (act == 'p') { kind = korder[fat]; sel = set_filter(filter, cur); pos = sel; top = first_tile(sel); page = 0; }
             else if (act == '/') open_search(); else if (act == 't' || act == 'c' || act == 'q') page = inmenu; else types_move(act);
@@ -2022,8 +2045,11 @@ int main(int argc, char **argv) {
             if (act != 'h') act = ' ';
         } else if (page == 5 && act && act != 'h') {         /* the search */
             int go = act == 't' || act == '/' || (act == 'p' && !inlist && (typed || search_press())), then = ' ';
-            if (inlist && (go || act == 'p' || act == 'o')) {        /* the games of this search, with this one chosen. A plays it, holding A opens its settings */
+            if (inlist && act != 'p') sure = 0, msg_until = 0;
+            if (inlist && act == 'p' && NOT_YET(found[lat])) ;       /* asked or said here, with the results still open */
+            else if (inlist && (go || act == 'p' || act == 'o')) {        /* the games of this search, with this one chosen. A plays it, holding A opens its settings */
                 page = 0; strcpy(query, ask); kind = ANY; sel = set_filter(ALL, found[lat]); if (!go) then = act;
+                if (act == 'p') asked = found[lat], sure = 300, sureat = now;    /* answered already, so not asked once more below */
             } else if (inlist && (act == 'c' || act == 'q')) inlist = 0;
             else if (act == 'f') { if (!inlist) ask_delete(); }
             else if (act == 'c' || act == 'q' || (go && !asklen)) { page = 0; if (*query) { *query = 0; sel = set_filter(filter, cur); } }
@@ -2128,12 +2154,10 @@ int main(int argc, char **argv) {
             if (filter == FAVOURITES) { int s = sel; set_filter(FAVOURITES, 0); sel = s < ngames ? s : ngames ? ngames - 1 : 0; pos = sel; }
         }
         if (act == 'p' && ngames) {
-            if (only_installer(games[sel])) { lg("only an installer: %s", games[sel]->path); tell("This can't start: the file is only an installer, without the game in it"); msg_until += 3600000; stays = 1; }
-            else if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");
-            else start = 1;
+            if (!NOT_YET(games[sel])) start = 1;
         }
         if (start) {
-            panel = 0; pos = sel; if (!games[sel]->pic) picture(games[sel]);
+            sure = 0; panel = 0; pos = sel; if (!games[sel]->pic) picture(games[sel]);
             loading(games[sel], start == 2); show(); SDL_Delay(start == 2 ? 1000 : told ? 2000 : 6000);
             if (!told && start == 1) { told = 1; if (!save_choice("|black-screen-told|", "black-screen-told", "*")) lg("the stick can't remember that the black screen message was shown"); }
             play(games[sel], start == 2); if (told) told = 2;

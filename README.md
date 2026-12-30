@@ -42,6 +42,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 - Press HOME to pause any game and go back to your games, and HOME again to carry on.
 - Four save slots for every game, WHDLoad or floppy, each with a small picture of where you were.
 - A blue floppy mark shows which games have a save.
+- A pause mark shows which game is paused, and the bottom row names it: HOME or F6 resumes it.
 
 **Finding a game**
 - Search by any part of the name, with a keyboard or with letters on the screen.
@@ -64,7 +65,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![The four save slots of a game, three with a picture and one empty](docs/saves.jpg)
 
-**Tiles:** 15 covers at a time, with the cover, screenshots and description of the chosen game beside them. A star marks a favourite, and a blue floppy marks a saved game.
+**Tiles:** 15 covers at a time, with the cover, screenshots and description of the chosen game beside them. A star marks a favourite, a blue floppy a saved game, and two white bars the paused game.
 
 ![Games as tiles](docs/tiles.jpg)
 
@@ -76,7 +77,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![Searching for TU, with the letters on the screen and the four games that fit](docs/search.jpg)
 
-**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model and more), the controls (autofire, gamepad type, keys on buttons) and the screen (50 or 60 Hz, shape, pixels, scanlines).
+**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model and more), the controls (autofire, gamepad type, keys on buttons) and the screen (50 or 60 Hz, whole picture, pixels, scanlines).
 
 **Layout, type of game and theme:** press MENU or Esc.
 

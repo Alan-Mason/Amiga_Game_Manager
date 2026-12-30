@@ -123,11 +123,11 @@ SETTINGS FOR EACH GAME
       Gamepad type          joystick, or the CD32's gamepad for games that use all its buttons
       Autofire              fires again and again, while you hold fire or all the time
       Second port           mouse, or a second gamepad for two players
-      B, X, Y, L, R         give a button a key, such as Space, or Up to jump with it
+      B, X, Y, L, R         give a button a key, such as Space, or Up to jump with it. Some games have their own option for this on their start screen (such as
+                            "blue/second button jumps"). Use one or the other: together they cancel each other out.
     SCREEN
-      TV standard           50 Hz as in Europe, or 60 Hz as in America. Some games choose their own and don't follow this.
+      TV standard           50 Hz as in Europe, or 60 Hz as in America. 60 Hz makes the game and its music faster. Some games choose their own and don't follow this.
       Picture               without empty edges, or the whole picture if part of a game is missing
-      Shape                 original, or stretched to fill the TV
       Pixels                smooth or sharp
       Scanlines             dark lines across the picture, like on an old TV
   "Automatic" leaves it to the launcher and the emulator. A yellow dot shows a page with changes.

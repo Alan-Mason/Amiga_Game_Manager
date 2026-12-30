@@ -26,9 +26,10 @@ elif system == "Linux":
     run("sfdisk", disk, input="type=c\n")
     time.sleep(2)
     run("mkfs.vfat", "-n", "EJECTTEST", disk + "1")
-    stick = "/media/me/EJECT TEST"
-    os.makedirs(stick)
-    run("mount", disk + "1", stick)
+    time.sleep(2)
+    said = run("udisksctl", "mount", "-b", disk + "1", stdout=subprocess.PIPE).stdout  # as desktops do: the folder goes with the stick
+    print(said)
+    stick = said.strip().split(" at ", 1)[1].rstrip(".")
 else:
     vhd, script = os.path.join(top, "stick.vhd"), os.path.join(top, "make.txt")
     with open(script, "w") as f:

@@ -974,11 +974,12 @@ static void loading(const Game *g, int resume) {                       /* stays 
     static const Hint keys[] = { { "HOME", 0, "Pause the game and come back here" }, { "HOME + R", 0, "Next disk: hold HOME, press R, let go of both and wait 3 seconds" } };
     int warn = !told && !resume; memcpy(px, back, W * H * 4);
     if (g->pic) { shadow(W / 2, 254, 1, 1); blit(g->pic, W / 2, 254, 1, 0); }
-    centred(0, 24, 484, 0xffffd166, resume ? "Resuming" : "Loading"); centred(1, 42, 514, 0xffffffff, g->name);
-    if (resume) centred(0, 24, 578, 0xffb9c4d8, "The game comes back where you left it.");
+    centred(0, 22, 480, 0xffffd166, resume ? "Resuming" : "Loading"); centred(1, 42, 504, 0xffffffff, g->name);
+    const char *file = strrchr(g->path, '/'); centred(0, 20, 556, 0xffb9c4d8, fit(0, 20, file ? file + 1 : g->path, W - 130));      /* the first disk, for a game on several */
+    if (resume) centred(0, 24, 594, 0xffb9c4d8, "The game comes back where you left it.");
     if (warn) {                                              /* only with the first game ever, and longer */
-        centred(1, 28, 580, 0xffffd166, "The screen can go black for half a minute or more while a game loads. That is normal.");
-        centred(0, 22, 622, 0xffb9c4d8, "Please wait for the game to appear. This message is only shown once.");
+        centred(1, 28, 592, 0xffffd166, "The screen can go black for half a minute or more while a game loads. That is normal.");
+        centred(0, 22, 630, 0xffb9c4d8, "Please wait for the game to appear. This message is only shown once.");
     }
     hints(warn ? 668 : 640, keys, g->type == ADF && g->ndisks > 1 ? 2 : 1);
 }

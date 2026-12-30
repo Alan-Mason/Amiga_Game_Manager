@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -26,10 +27,35 @@ var ( // variables for the tests
 	formatOf   = stickFormat
 )
 
+var onlyText = []string{readMe, "FIRST INSTALL.txt"} // Amiga Game Manager works without these
+
 const (
 	packageMark = "THEA1200/whdboot/WHDLoad" // the last file of the package to be written
-	startDisk   = "Amiga Game Manager.adf"   // the last file of all: with it the stick counts as ready
+	readMe      = "READ ME.txt"
+	startDisk   = "Amiga Game Manager.adf" // the last file of all: with it the stick counts as ready
 )
+
+// ownWorkbench: Workbench mode, which can be set for power-on, starts these files from the stick. Someone may have their own there. The start
+// disk and its .cfg are enough for Media Access, so then ours stay away. From 0.27, Amiga Game Manager leaves such files alone.
+var systemFiles = []string{"thea1200_system.hdf", "thea1200_system.uae"}
+
+const leavesWorkbench = "0.27"
+
+func ownWorkbench(stick string) bool {
+	for _, n := range systemFiles {
+		p := filepath.Join(stick, n)
+		i, err := os.Lstat(p)
+		if err != nil {
+			continue
+		}
+		if n == systemFiles[0] { // the drive decides, if there is one. Ours has 2 MB, as the program itself checks
+			return i.Size() != 2<<20
+		}
+		b, _ := os.ReadFile(p)
+		return !bytes.Contains(b, []byte("Starts the game launcher"))
+	}
+	return false
+}
 
 func hasPackage(stick string) bool {
 	_, err := os.Stat(filepath.Join(stick, filepath.FromSlash(packageMark)))
@@ -125,12 +151,22 @@ func (a *App) prepareStick() (string, error) {
 	if ours = toEnd(ours, startDisk); ours == nil {
 		return "", bad{"The download of Amiga Game Manager isn't complete, so nothing was changed."}
 	}
-	files, dirs = append(files, ours...), append(dirs, d...)
+	own := ownWorkbench(stick)
+	if own && newer(leavesWorkbench, r.stick) {
+		return "", bad{"This stick has its own Workbench, which needs Amiga Game Manager " + leavesWorkbench + " or later. Nothing was changed."}
+	}
+	for _, f := range ours {
+		if own && slices.Contains(systemFiles, f.name) {
+			continue
+		}
+		if slices.Contains(onlyText, f.name) && inTheWay(stick, []newFile{f}, nil) != "" { // someone's own text with that name stays
+			continue
+		}
+		files = append(files, f)
+	}
+	dirs = append(dirs, d...)
 
 	if n := inTheWay(stick, files, dirs); n != "" {
-		if strings.HasPrefix(n, "thea1200_system.") {
-			return "", bad{"This stick has its own " + n + ", which starts another Workbench on the THEA1200. Nothing was changed. Use another stick, or move the thea1200_system files somewhere safe first."}
-		}
 		return "", bad{"This stick already has something else called " + n + ". Nothing was changed. Use an empty stick, or move that away first."}
 	}
 	var need int64

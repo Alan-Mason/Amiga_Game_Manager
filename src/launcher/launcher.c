@@ -1623,6 +1623,12 @@ static int is_ours(const char *path) {                       /* the starter that
     if (!strcasecmp(e, ".hdf")) return st.st_size == 2 << 20;
     char *t = strcasecmp(e, ".uae") ? 0 : readfile(path, 100, 0); int ok = t && strstr(t, "Starts the game launcher") != 0; free(t); return ok;
 }
+/* Someone's own Workbench is at the top of the stick instead of our starter. Workbench mode starts that already, so nothing may move or hide it. */
+static int own_workbench(void) {
+    static const char *const f[] = { "thea1200_system.hdf", "thea1200_system.uae" }; int own = 0;
+    for (int i = 0; i < 2; i++) { char *p = stick(f[i]); int there = p && !access(p, F_OK); own = there && !is_ours(p); free(p); if (there) break; }     /* the drive decides, if there is one */
+    return own;
+}
 static int move_system(const char *from, const char *to, int ours) {      /* ours: 1 only the starter, 0 only the rest. Gives how many moved, or -1 */
     char *a = stick(from), *b = stick(to); DIR *d = a && b ? opendir(a) : 0; int n = 0; char *name[32]; int k = 0;
     if (d) { for (struct dirent *e; (e = readdir(d)) && k < 32; ) if (!strncasecmp(e->d_name, "thea1200_system.", 16)) name[k++] = strdup(e->d_name); closedir(d); }
@@ -2056,9 +2062,9 @@ int main(int argc, char **argv) {
                 if (paused && !kept && !AGAIN(400 + pick)) tell("The paused game is not saved and will be lost. Press again to do it");
                 else if (pick == M_LEAVE) quit = 1;
                 else {
-                    stick_open(); int by = make_way_mounted() ? 1 : make_way_renamed() ? 2 : 0;
+                    stick_open(); int by = own_workbench() ? 3 : make_way_mounted() ? 1 : make_way_renamed() ? 2 : 0;
                     if (!by) { tell("The stick could not be changed for this. See log.txt"); goto done; }
-                    const char *const how[] = { "Next, in the THEA1200's menu:", "choose Switch to Workbench mode, or Start Workbench.", "The first time, the THEA1200 copies its Workbench to this stick.",
+                    const char *const how[] = { "Next, in the THEA1200's menu:", "choose Switch to Workbench mode, or Start Workbench.", by == 3 ? "It starts your own Workbench, which is on this stick." : "The first time, the THEA1200 copies its Workbench to this stick.",
                         by == 1 ? "The launcher is back after you switch the THEA1200 off and on," : "To get the launcher back, open Media Access", by == 1 ? "or when you open Media Access and choose Amiga Game Manager." : "and choose Amiga Game Manager." };
                     memcpy(px, back, W * H * 4); panel_box(150, 170, W - 300, 370); centred(1, 38, 200, 0xffffffff, "Making way for Workbench");
                     for (int i = 0; i < 5; i++) centred(i == 1, 26, 280 + i * 50 - (i == 4) * 12, i == 1 ? 0xffffc04d : 0xffe4e9f4, how[i]);

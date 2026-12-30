@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -220,6 +221,9 @@ func (a *App) updateStick() (string, error) {
 	files, err := readUpdate(b, r)
 	if err != nil {
 		return "", bad{"The download isn't right, so nothing was changed: " + err.Error()}
+	}
+	if b, err := os.ReadFile(filepath.Join(stick, readMe)); err == nil && !bytes.Contains(bytes.ToUpper(b), []byte("AMIGA GAME MANAGER")) {
+		files = slices.DeleteFunc(files, func(f newFile) bool { return f.name == readMe }) // it's someone's own
 	}
 	if started, err := putUpdate(stick, files); err != nil {
 		s := "Nothing was changed. The new version "

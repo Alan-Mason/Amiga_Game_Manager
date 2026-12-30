@@ -90,7 +90,7 @@ func contents(t *testing.T, dir string) map[string]string {
 func TestUpdateStick(t *testing.T) {
 	stick := t.TempDir()
 	old := map[string]string{
-		"AGM Data/launcher": program("0.25"), "AGM Data/run.sh": "old", "AGM Data/text.ttf": "font", "READ ME.txt": "old",
+		"AGM Data/launcher": program("0.25"), "AGM Data/run.sh": "old", "AGM Data/text.ttf": "font", "READ ME.txt": "AMIGA GAME MANAGER 0.25",
 		"AGM Data/my games.txt": "favourites", "AGM Data/Saved games/Zool/1.state": "save", "AGM Data/Saved disks/X/disk1.adf": "disk",
 		"AGM Data/WHDLoad/WHDLoad": "newer WHDLoad", "AGM Data/log.txt": "log", "WHDLoad/Zool.lha": "game", "Covers/Zool.png": "cover",
 		"thea1200_system.hdf": "my own", "Amiga Game Manager.adf": "disk",

@@ -11,7 +11,7 @@ This guide sets up a USB stick with Amiga Game Manager, from an empty stick to y
 
 ## 1. Format the stick
 
-**Already have a stick with games that the THEA1200 can read?** Skip this step and keep your games. The launcher finds `.lha` and `.adf` files in the folders `WHDLoad`, `ADF`, `Games`, `Demos` and `Programs` at the top of the stick. But if the stick has files called `thea1200_system.hdf` and `thea1200_system.uae`, they are your own Workbench, and step 3 would replace them. Copy them somewhere safe first, or use another stick.
+**Already have a stick with games that the THEA1200 can read?** Skip this step and keep your games. The launcher finds `.lha` and `.adf` files in the folders `WHDLoad`, `ADF`, `Games`, `Demos` and `Programs` at the top of the stick. If the stick has its own files called `thea1200_system.hdf` and `thea1200_system.uae`, they are your own Workbench. Keep them: in step 3, copy everything except the two files with those names. The launcher then starts from **Media Access**, but not by itself at power-on.
 
 This gives you a clean stick that the THEA1200 can read. **It erases everything on the stick**, so copy anything you want to keep first.
 
@@ -40,7 +40,7 @@ From version 0.15, [Amiga Game Manager Companion](tools/stick-manager/README.md)
 2. Click **Prepare this stick**, then **Prepare stick**.
 3. When it says that your stick is ready, add your games in the Companion or go on with step 4.
 
-It never formats a stick or replaces a file. If something is in the way, it says what, and changes nothing. If you don't see the button, Amiga Game Manager is already on the stick, or your computer doesn't see it as a USB stick. Then use the steps below.
+It never formats a stick or replaces a file, and your own Workbench on the stick stays. If something is in the way, it says what, and changes nothing. If you don't see the button, Amiga Game Manager is already on the stick, or your computer doesn't see it as a USB stick. Then use the steps below.
 
 ## 2. Add Retro Games' WHDLoad package
 

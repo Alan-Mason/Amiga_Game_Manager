@@ -9,12 +9,15 @@ import (
 	"testing"
 )
 
+var ourSum string // the checksum of the made-up release
+
 // preparer gives a program with a made-up stick, GitHub and Retro Games
 func preparer(t *testing.T) (*App, string, *int) {
 	stick := t.TempDir()
 	s := &site{tag: "v0.27", stick: "0.27", companion: "0.15"}
 	s.start(t)
 	s.pack("thea1200_system.hdf", "ours", "Amiga Game Manager.adf", "disk", "AGM Data/launcher", program("0.27"), "READ ME.txt", "read", "WHDLoad/Put games here.txt", "x")
+	ourSum = s.sum
 	p := &site{}
 	p.pack("THEA1200/whdboot/WHDLoad", "whd", "THEA1200/Kickstarts/kick", "rom", "THEA1200/version.txt", "1.0.0")
 	asked := new(int)
@@ -75,13 +78,43 @@ func TestPrepareKeepsPackage(t *testing.T) {
 	}
 }
 
+func TestPrepareBesideOwnWorkbench(t *testing.T) {
+	for _, name := range systemFiles {
+		a, stick, _ := preparer(t)
+		put(t, filepath.Join(stick, name), "mine")
+		put(t, filepath.Join(stick, "READ ME.txt"), "my own text")
+		if !ownWorkbench(stick) {
+			t.Error("not seen:", name)
+		}
+		_, err := a.prepareStick()
+		m := contents(t, stick)
+		if err != nil || m[name] != "mine" || m["READ ME.txt"] != "my own text" || m["Amiga Game Manager.adf"] != "disk" {
+			t.Error(name, err, m)
+		}
+		if n := len(m); n != 8 { // 3 of the package, 3 of ours, 2 of their own: not the other system file
+			t.Error(n, m)
+		}
+	}
+	stick := t.TempDir()
+	put(t, filepath.Join(stick, "thea1200_system.uae"), "; Starts the game launcher when")
+	if ownWorkbench(stick) {
+		t.Error("ours is taken for someone's own")
+	}
+}
+
 func TestPrepareRefuses(t *testing.T) {
 	for name, c := range map[string]struct {
 		do   func(a *App, stick string)
 		want string
 	}{
-		"own Workbench":    {func(a *App, s string) { put(t, filepath.Join(s, "thea1200_system.hdf"), "mine") }, "another Workbench"},
-		"own file":         {func(a *App, s string) { put(t, filepath.Join(s, "READ ME.txt"), "mine") }, "called READ ME.txt"},
+		"own Workbench": {func(a *App, s string) {
+			put(t, filepath.Join(s, "thea1200_system.hdf"), "mine")
+			a.latest = &Release{tag: "v0.27", stick: "0.26.1", sum: ourSum}
+		}, "0.27 or later"},
+		"own file": {func(a *App, s string) {
+			put(t, filepath.Join(s, "Amiga Game Manager.adf"), "mine")
+			os.Mkdir(filepath.Join(s, "Sub"), 0o755)
+		}, "called Amiga Game Manager.adf"},
 		"wrong checksum":   {func(a *App, s string) { packageSum = strings.Repeat("0", 64) }, "nothing was changed"},
 		"package gone":     {func(a *App, s string) { packageURL = releasePage + "none" }, "retrogames.biz"},
 		"NTFS":             {func(a *App, s string) { formatOf = func(string) string { return "NTFS" } }, "needs exFAT or FAT32"},

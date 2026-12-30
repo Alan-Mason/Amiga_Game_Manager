@@ -212,7 +212,7 @@ func (a *App) state() map[string]any {
 	} else {
 		there, bare = 0, 0
 	}
-	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "canEject": ok && stickDrive(set.Stick) != "", "canPrepare": ok && canPrepare(set.Stick), "empty": ok && emptyStick(set.Stick), "package": ok && hasPackage(set.Stick), "files": on, "games": there, "noCover": bare,
+	return map[string]any{"version": version, "os": runtime.GOOS, "sources": srcs, "stick": map[string]any{"path": set.Stick, "ok": ok, "free": free, "canEject": ok && stickDrive(set.Stick) != "", "canPrepare": ok && canPrepare(set.Stick), "empty": ok && emptyStick(set.Stick), "ownWorkbench": ok && ownWorkbench(set.Stick), "package": ok && hasPackage(set.Stick), "files": on, "games": there, "noCover": bare,
 		"launcher": ok && hasLauncher(set.Stick), "version": has, "old": has != "" && updates["stick"] != "" && newer(updates["stick"].(string), has)}, "updates": updates, "selected": set.Selected, "details": known, "getCovers": !set.NoCovers, "maxGames": maxGames, "pages": pages}
 }
 

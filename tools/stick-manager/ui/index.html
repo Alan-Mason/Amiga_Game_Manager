@@ -540,6 +540,7 @@ function versions() {
 }
 $("checkNew").onchange = guard(async () => { $("checkNew").disabled = true; try { await api("updates", { path: $("checkNew").checked ? "on" : "off" }); } finally { $("checkNew").disabled = false; } await load(); });
 let prState = "";
+const OWNWB = "This stick has your own Workbench (thea1200_system). It stays as it is, so Amiga Game Manager starts from Media Access, and not by itself at power-on.";
 function prShow(st, title, text, list, note) {
   prState = st; $("prTitle").textContent = title; $("prText").textContent = text; $("prList").replaceChildren(...list.map(t => el("li", t))); $("prNote").textContent = note;
   $("prText").hidden = !text; $("prList").hidden = !list.length; $("prNote").hidden = !note; $("prBar").hidden = st !== "busy"; $("prGo").hidden = st === "busy"; $("prCancel").hidden = st !== "ask";
@@ -548,13 +549,13 @@ function prShow(st, title, text, list, note) {
 }
 function askPrepare() {
   const s = state.stick, v = state.updates.stick;
-  prShow("ask", `Prepare ${s.path} for the THEA1200?`, "This puts on the stick:", [`Amiga Game Manager${v ? " " + v : ", the newest version"}, from its own page on GitHub`, s.package ? "The WHDLoad package is there already and stays as it is" : `WHDLoad package 1.0.0, from Retro Games' website (4 MB)`], "Nothing on the stick is erased or replaced. No games are included: you add your own afterwards.");
+  prShow("ask", `Prepare ${s.path} for the THEA1200?`, "This puts on the stick:", [`Amiga Game Manager${v ? " " + v : ", the newest version"}, from its own page on GitHub`, s.package ? "The WHDLoad package is there already and stays as it is" : `WHDLoad package 1.0.0, from Retro Games' website (4 MB)`], (s.ownWorkbench ? OWNWB + " " : "") + "Nothing on the stick is erased or replaced. No games are included: you add your own afterwards.");
 }
 $("prCancel").onclick = () => $("preparing").close(); $("preparing").oncancel = e => { if (prState === "busy") e.preventDefault(); };
 $("prGo").onclick = async () => {
   if (prState !== "ask") return $("preparing").close();
   prShow("busy", "Preparing your stick", "Leave the stick in until this is done.", [], "");
-  try { const v = await api("prepare", {}); prShow("done", "Your stick is ready", "", [`Amiga Game Manager ${v} and the WHDLoad package are on it.`, "Every new file was read back and checked."], "Next: tick the games you want and copy them. Then eject the stick and put it in the THEA1200."); }
+  try { const v = await api("prepare", {}); prShow("done", "Your stick is ready", "", [`Amiga Game Manager ${v} and the WHDLoad package are on it.`, "Every new file was read back and checked."].concat(state.stick.ownWorkbench ? OWNWB : []), "Next: tick the games you want and copy them. Then eject the stick and put it in the THEA1200."); }
   catch (x) { prShow("failed", "The stick is not ready", x.message, [], ""); }
   load().catch(() => {});
 };

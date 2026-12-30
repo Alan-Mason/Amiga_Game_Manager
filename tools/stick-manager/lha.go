@@ -63,17 +63,17 @@ func lhaNames(r io.ReaderAt, yield func(string) bool) {
 }
 
 // onlyInstaller: WHDLoad's own site has packages that only install a game from its disks. They have the slave, but not the game.
-// Such a file has an installer beside its slave, and no folder data or first disk there. This is only_installer in launcher.c: keep them alike.
+// Such a file has an installer beside its slave, and there no folder data, first disk or program with the slave's name. This is only_installer in launcher.c: keep them alike.
 func onlyInstaller(path string) bool {
 	f, err := os.Open(path)
 	if err != nil {
 		return false // copying it will say what is wrong
 	}
 	defer f.Close()
-	dir, found := "", false
+	dir, program, found := "", "", false
 	lhaNames(f, func(n string) bool {
 		if ending(n, ".slave") {
-			dir, found = n[:strings.LastIndexByte(n, '/')+1], true
+			dir, program, found = n[:strings.LastIndexByte(n, '/')+1], n[:len(n)-6], true
 		}
 		return !found
 	})
@@ -85,9 +85,10 @@ func onlyInstaller(path string) bool {
 		if !hasFold(n, dir) {
 			return true
 		}
+		game = strings.EqualFold(n, program)
 		n = strings.ToLower(n[len(dir):])
-		game = strings.HasPrefix(n, "data/") || n == "disk.1"
-		if !strings.Contains(n, "/") && !ending(n, ".info") && (n == "install" || strings.HasPrefix(n, "install-") || ending(n, ".islave")) {
+		game = game || strings.HasPrefix(n, "data/") || n == "disk.1"
+		if !strings.Contains(n, "/") && !ending(n, ".info") && (n == "install" || strings.HasPrefix(n, "install-") || strings.HasPrefix(n, "install_") || ending(n, ".islave")) {
 			installer = true
 		}
 		return !game

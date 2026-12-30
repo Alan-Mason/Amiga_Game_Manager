@@ -1200,17 +1200,17 @@ static char *find_slave(const char *lha, const char *want) {
     fclose(f); return best;
 }
 /* WHDLoad's own site has packages that only install a game from its disks. They have the slave, but not the game, so WHDLoad can't start them.
-   Such a file has an installer beside its slave, and no folder data or first disk there. The Companion has the same rule (lha.go). */
+   Such a file has an installer beside its slave, and there no folder data, first disk or program with the slave's name. The Companion has the same rule (lha.go). */
 static int only_installer(const Game *g) {
     if (g->type != WHDLOAD || find_db(g->file)) return 0;                 /* everything in the package's list has its game */
-    char *slave = find_slave(g->path, 0), *s = slave ? strrchr(slave, '/') : 0, *full; int dir = s ? s - slave + 1 : 0, inst = 0, game = 0;
+    char *slave = find_slave(g->path, 0), *s = slave ? strrchr(slave, '/') : 0, *full; int dir = s ? s - slave + 1 : 0, stem = slave ? (int)strlen(slave) - 6 : 0, inst = 0, game = 0;
     FILE *f = slave ? fopen(g->path, "rb") : 0;
     if (f) for (long at = 0; !game && (full = lha_next(f, &at)); free(full)) {
         if (strncasecmp(full, slave, dir)) continue;
         char *n = full + dir; int nl = strlen(n);
-        game = !strncasecmp(n, "data/", 5) || !strcasecmp(n, "disk.1");
+        game = !strncasecmp(n, "data/", 5) || !strcasecmp(n, "disk.1") || ((int)strlen(full) == stem && !strncasecmp(full, slave, stem));
         if (strchr(n, '/') || (nl > 5 && !strcasecmp(n + nl - 5, ".info"))) continue;
-        inst |= !strcasecmp(n, "install") || !strncasecmp(n, "install-", 8) || (nl > 7 && !strcasecmp(n + nl - 7, ".islave"));
+        inst |= !strcasecmp(n, "install") || !strncasecmp(n, "install-", 8) || !strncasecmp(n, "install_", 8) || (nl > 7 && !strcasecmp(n + nl - 7, ".islave"));
     }
     if (f) fclose(f);
     free(slave); return inst && !game;
@@ -1751,6 +1751,7 @@ int main(int argc, char **argv) {
         if (now < calm) act = held = 0;                      /* buttons still down from the game do nothing here */
         if (held && now > next) { act = held; next = now + 90; }
         if (keys && now > keyat) { if (!*keys) break; act = *keys++; keyat = now + 700; }   /* tests only */
+        static int stays; if (stays && act) stays = msg_until = 0;                 /* this message stays until the next button */
         int start = 0; Game *cur = ngames ? games[sel] : 0; static int sure; static uint32_t sureat;      /* start: 1 from the beginning, 2 go on. sure: what to do when pressed again */
         if (act == 'v' && page) act = 'D';
         if (!page && !panel) { if (act == 'c') { act = 'v'; held = 0; } if (view == ROW) act = act == 'U' ? 'u' : act == 'D' ? 'd' : act; if (view == LIST) act = act == 'l' ? 'u' : act == 'r' ? 'd' : act; if (view != ROW && cur) { rest = act || held ? 0 : rest + 1; } }
@@ -1865,10 +1866,9 @@ int main(int argc, char **argv) {
             if (!save_choice("|normal|fast|", g->speed == FAST ? "fast" : "normal", g->file)) tell("The choice could not be saved on the stick");
         }
         if (act == 'p' && ngames) {
-            static Game *told;                               /* the installer this was said about: pressing again tries it anyway */
-            if (told != games[sel] && only_installer(games[sel])) { told = games[sel]; lg("only an installer: %s", told->path); tell("This file is only the installer: the game itself isn't in it. Press again to try anyway"); }
+            if (only_installer(games[sel])) { lg("only an installer: %s", games[sel]->path); tell("This can't start: the file is only an installer, without the game in it"); msg_until += 3600000; stays = 1; }
             else if (paused && !kept && !AGAIN(300)) tell(paused == games[sel] ? "HOME or F6 resumes it. Press again to start from the beginning" : "This drops the paused game, which is not saved. Press again to do it");
-            else { start = 1; told = 0; }
+            else start = 1;
         }
         if (start) {
             panel = 0; pos = sel; if (!games[sel]->pic) picture(games[sel]);

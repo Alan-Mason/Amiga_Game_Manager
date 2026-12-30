@@ -47,7 +47,7 @@ static const struct { const char *key, *label, *rom, *cfg; } machines[MACHINES] 
 enum { AUTO, NORMAL, FAST, SLOW };                         /* SLOW: 7 MHz, for WHDLoad games */
 
 /* The settings of a game, in the order of the page. The first two have their own places in Game; the others count from 0, which leaves it to AGM and the emulator. */
-enum { S_SPEED, S_MODEL, S_EXACT, S_BLITTER, S_PAD, S_FIRE, S_PORT, S_KB, S_KX, S_KY, S_KL, S_KR, S_TV, S_PICTURE, S_SHAPE, S_PIXELS, S_LINES, S_ALL };
+enum { S_SPEED, S_MODEL, S_EXACT, S_BLITTER, S_PAD, S_FIRE, S_PORT, S_KB, S_KX, S_KY, S_KL, S_KR, S_TV, S_PICTURE, S_PIXELS, S_LINES, S_ALL };
 typedef struct {
     char *path, *file, *name, *cover, *nfo, *info, *about; /* file: name without .lha; info and about: from the .nfo */
     uint32_t *pic, *tile;                      /* CW x CH and TILEW x TILEH, made when near the selection */
@@ -384,11 +384,11 @@ static int speed_of(const Game *g) {
 /* ---------- the settings of one game: a text file for each game that has any, in AGM Data/Game settings on the stick ----------
    Lines that aren't ours go to the emulator as they are, after AGM's own, so that they win. ; or # starts a remark. */
 static const char *const none_on_off[] = { "", "on", "off", 0 }, *const pad_key[] = { "", "joystick", "cd32", 0 }, *const fire_key[] = { "", "hold", "always", 0 }, *const port_key[] = { "", "mouse", "gamepad", 0 },
-    *const tv_key[] = { "", "50", "60", 0 }, *const whole_key[] = { "", "whole", 0 }, *const shape_key[] = { "", "stretched", 0 }, *const pixel_key[] = { "", "sharp", 0 }, *const on_key[] = { "", "on", 0 },
+    *const tv_key[] = { "", "50", "60", 0 }, *const whole_key[] = { "", "whole", 0 }, *const pixel_key[] = { "", "sharp", 0 }, *const on_key[] = { "", "on", 0 },
     /* what a button can be: the emulator's own names, but for jump */
     *const button_key[] = { "", "jump", "Space", "Return", "ESC", "Tab", "Help", "P", "M", "Y", "N", "1", "2", "3", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "CTRL", "Left Alt", "Left Shift", "Left Amiga", "Del", "Cursor Up", "Cursor Down", "Cursor Left", "Cursor Right", 0 };
 static const struct { const char *key; const char *const *val; } setting[S_ALL] = { { "speed", 0 }, { "model", 0 }, { "exact timing", none_on_off }, { "fast blitter", none_on_off }, { "gamepad", pad_key }, { "autofire", fire_key }, { "second port", port_key },
-    { "button b", button_key }, { "button x", button_key }, { "button y", button_key }, { "button l", button_key }, { "button r", button_key }, { "tv", tv_key }, { "picture", whole_key }, { "shape", shape_key }, { "pixels", pixel_key }, { "scanlines", on_key } };
+    { "button b", button_key }, { "button x", button_key }, { "button y", button_key }, { "button l", button_key }, { "button r", button_key }, { "tv", tv_key }, { "picture", whole_key }, { "pixels", pixel_key }, { "scanlines", on_key } };
 static const char *const button_of[] = { "b", "x", "y", "leftshoulder", "rightshoulder" };      /* from S_KB on, as the emulator calls them */
 static int setting_of(const char *key) { for (int i = 0; i < S_ALL; i++) if (!strcasecmp(key, setting[i].key)) return i; return -1; }
 static const char *const remark[] = { "; Settings for this game in Amiga Game Manager. To change them there, hold A or Enter on the game.", "; Below this line you can add settings for the emulator, such as ntsc=true" };
@@ -408,6 +408,7 @@ static int next_setting(char **at, char *l, int room, char *key, char *val) {
     is_++; while (isspace((unsigned char)*is_)) is_++;
     l[k] = '='; memmove(l + k + 1, is_, strlen(is_) + 1);     /* "tv = 60" becomes "tv=60" */
     snprintf(key, 40, "%.*s", k, l); snprintf(val, 40, "%s", l + k + 1);
+    if (!strcasecmp(key, "shape")) { *l = 0; return 3; }     /* only in 0.27-test-4, and it did nothing: forget it */
     return setting_of(key) >= 0 ? 1 : 2;
 }
 static void load_settings(void) {
@@ -456,11 +457,15 @@ static int save_settings(Game *g) {
     if (ok && g->old) { save_choice("|normal|fast|a500|a500plus|a1200|a500old|", 0, g->file); g->old = 0; }      /* the file has them now */
     free(t); free(tmp); free(p); return ok;
 }
+static void add_exact(FILE *f, const Game *g, int on) {     /* the emulator has a wholly exact 68000 but no such 68020: asked for that, it stops at once (signal 6). There the memory and the blitter are exact. */
+    int m68000 = g->type == ADF ? g->machine != A1200 : speed_of(g) == SLOW;
+    fprintf(f, "cpu_cycle_exact=%s\ncpu_memory_cycle_exact=%s\nblitter_cycle_exact=%s\n", on && m68000 ? "true" : "false", on ? "true" : "false", on ? "true" : "false");
+}
 /* The end of the emulator's settings for a game: what the player chose, over what AGM wrote before. */
 static void add_settings(FILE *f, const Game *g) {
     char l[500], key[40], val[40], *p = settings_file(g, R_OK), *t = p ? readfile(p, 1 << 16, 0) : 0, *at = t;
-    const unsigned char *v = g->set; const char *yes = v[S_EXACT] == 1 ? "true" : "false";
-    if (v[S_EXACT]) fprintf(f, "cpu_cycle_exact=%s\ncpu_memory_cycle_exact=%s\nblitter_cycle_exact=%s\n", yes, yes, yes);
+    const unsigned char *v = g->set;
+    if (v[S_EXACT]) add_exact(f, g, v[S_EXACT] == 1);
     if (v[S_EXACT] == 1) fprintf(f, "cpu_speed=real\n");      /* exact timing at full speed makes no sense */
     if (v[S_BLITTER]) fprintf(f, "immediate_blits=%s\n", v[S_BLITTER] == 1 ? "true" : "false");
     if (v[S_PAD]) fprintf(f, "joyport1mode=%s\n", v[S_PAD] == 1 ? "djoy" : "cd32joy");
@@ -470,7 +475,6 @@ static void add_settings(FILE *f, const Game *g) {
     for (int i = 0; i < 5; i++) if (v[S_KB + i]) fprintf(f, "joyport1_amiberry_custom_none_%s=%s\n", button_of[i], v[S_KB + i] == 1 ? "Joy2 Up" : button_key[v[S_KB + i]]);
     if (v[S_TV]) fprintf(f, "ntsc=%s\n", v[S_TV] == 2 ? "true" : "false");
     if (v[S_PICTURE]) fprintf(f, "amiberry.gfx_auto_crop=false\n");
-    if (v[S_SHAPE]) fprintf(f, "amiberry.gfx_correct_aspect=0\n");
     if (v[S_PIXELS]) fprintf(f, "amiberry.scaling_method=0\n");
     if (v[S_LINES]) fprintf(f, "gfx_linemode=scanlines\n");
     for (int k; (k = next_setting(&at, l, sizeof l, key, val)); ) if (k == 2) { fprintf(f, "%s\n", l); lg("own setting: %s", l); }
@@ -1010,7 +1014,7 @@ static void draw_menu(const Game *g) {
 enum { TABS = 3 };
 static const char *const set_tab[TABS] = { "Game", "Controls", "Screen" }; static const int tab_at[TABS + 1] = { S_SPEED, S_PAD, S_TV, S_ALL };
 static const char *const on_off_name[] = { "Automatic", "On", "Off" }, *const pad_name[] = { "Automatic", "Joystick", "CD32 gamepad" }, *const fire_name[] = { "Off", "While you hold fire", "All the time" }, *const port_name[] = { "Automatic", "Mouse", "Second gamepad" },
-    *const tv_name[] = { "Automatic", "50 Hz, as in Europe", "60 Hz, as in America" }, *const whole_name[] = { "Without empty edges", "Whole picture" }, *const shape_name[] = { "Original", "Stretched to fill the TV" }, *const pixel_name[] = { "Smooth", "Sharp" }, *const line_name[] = { "Off", "On" };
+    *const tv_name[] = { "Automatic", "50 Hz, as in Europe", "60 Hz, as in America" }, *const whole_name[] = { "Without empty edges", "Whole picture" }, *const pixel_name[] = { "Smooth", "Sharp" }, *const line_name[] = { "Off", "On" };
 static const struct { const char *label; const char *const *name; const char *tip; } set_text[S_ALL] = {
     { "Speed", 0, 0 },
     { "Amiga model", 0, "Try another Amiga if the game doesn't start. Games from before 1991 were made for the Amiga 500." },
@@ -1021,9 +1025,8 @@ static const struct { const char *label; const char *const *name; const char *ti
     { "Second port", port_name, "Second gamepad is for two players, Mouse is for games that need one." },
     { "B button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "X button", button_key, "Press left or right to give this button a key, or Up to jump with it." },
     { "Y button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "L button", button_key, "Press left or right to give this button a key, or Up to jump with it." }, { "R button", button_key, "Press left or right to give this button a key, or Up to jump with it." },
-    { "TV standard", tv_name, "Try 60 Hz if the game is slow and leaves the bottom of the screen empty. Not every game follows this." },
+    { "TV standard", tv_name, "Try 60 Hz if the game is slow and leaves the bottom of the screen empty. The music gets faster too. Not every game follows this." },
     { "Picture", whole_name, "Choose Whole picture if part of the game is missing or the picture jumps." },
-    { "Shape", shape_name, "Stretched fills a wide TV, but makes everything look wider." },
     { "Pixels", pixel_name, "Sharp shows the square pixels. Smooth softens them." },
     { "Scanlines", line_name, "Dark lines across the picture, like on an old TV." } };
 static int setat, settab; static Game *unsaved; static uint32_t unsavedat;      /* the marked line and the tab; the game with changes that are not on the stick yet, and since when */
@@ -1487,7 +1490,7 @@ static int prepare(Game *g, char *cfg) {
     else fprintf(f, "kickstart_rom_file=/usr/share/amiberry/kickstarts/kick40068.A1200\nchipset=aga\nchipmem_size=4\nbogomem_size=0\nfastmem_size=8\n"
                "z3mem_size=%d\ncpu_model=68020\ncpu_24bit_addressing=%s\ncpu_speed=%s\n", z3 ? atoi(z3) : 0, z3 ? "false" : "true", fast ? "max" : "real");
     if (clock && !fast && !slow) fprintf(f, "finegrain_cpu_speed=512\ncpu_multiplier=%d\n", 8);
-    if (is(hw(b, "CPU_EXACT"), "TRUE")) fprintf(f, "cpu_cycle_exact=true\ncpu_memory_cycle_exact=true\nblitter_cycle_exact=true\n");
+    if (is(hw(b, "CPU_EXACT"), "TRUE")) add_exact(f, g, 1);
     fprintf(f, "ntsc=%s\nimmediate_blits=%s\n", is(hw(b, "NTSC"), "TRUE") ? "true" : "false", is(hw(b, "BLITTER"), "IMMEDIATE") ? "true" : "false");
     int mouse = is(hw(b, "PORT0"), "MOUSE"), cd32 = is(hw(b, "PORT1"), "CD32");
     fprintf(f, "nr_floppies=1\nfloppy0=\nfloppy0type=0\nshow_leds=no\nuse_gui=no\njoyport0=%s\njoyport0mode=%s\njoyport1=joy0\njoyport1mode=%s\n",
@@ -1786,20 +1789,29 @@ static int disk_in_drive(int ndisks) {
 }
 /* What the emulator says about disks and the gamepad, for finding out why a disk doesn't change (#27). */
 static void log_disks(void) {
-    static const char *const show[] = { "floppy", "nr_floppies", "diskimage", "amiberry.playlist", "joyport1" }; char *p = snap_file(1), *t = readfile(p, 1 << 20, 0); free(p); if (!t) return;
-    for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) for (unsigned i = 0; i < sizeof show / sizeof *show; i++) if (!strncmp(l, show[i], strlen(show[i]))) { lg("emulator: %.200s", l); break; }
+    static const char *const logged[] = { "floppy", "nr_floppies", "diskimage", "amiberry.playlist", "joyport1" }; char *p = snap_file(1), *t = readfile(p, 1 << 20, 0); free(p); if (!t) return;
+    for (char *l = strtok(t, "\r\n"); l; l = strtok(0, "\r\n")) for (unsigned i = 0; i < sizeof logged / sizeof *logged; i++) if (!strncmp(l, logged[i], strlen(logged[i]))) { lg("emulator: %.200s", l); break; }
     free(t);
+}
+static const char *const logged[] = { "cpu_speed", "cpu_model", "cachesize", "chipset", "kickstart_rom_file", "ntsc", "floppy_speed", "amiberry.gfx_auto_crop",
+        "cpu_cycle_exact", "cpu_memory_cycle_exact", "immediate_blits", "joyport0", "joyport1mode", "joyport1autofire", "joyport1_amiberry_custom_none_b", "joyport1_amiberry_custom_none_x", "joyport1_amiberry_custom_none_y", "joyport1_amiberry_custom_none_leftshoulder", "joyport1_amiberry_custom_none_rightshoulder",
+        "amiberry.scaling_method", "gfx_linemode" };
+/* For the log, before a start: what the emulator is asked for. After a crash that is all there is. */
+static void log_asked(const char *cfg) {
+    char *t = readfile(cfg, 1 << 20, 0), o[1200] = ""; int n = 0;
+    for (unsigned i = 0; t && i < sizeof logged / sizeof *logged; i++) {
+        char *v = 0; int k = strlen(logged[i]); for (char *l = t; l; l = strchr(l, '\n'), l = l ? l + 1 : 0) if (!strncmp(l, logged[i], k) && l[k] == '=') v = l;      /* the last one counts */
+        if (v && n < (int)sizeof o - 200) n += snprintf(o + n, 200, "%s%.*s", n ? ", " : "", (int)strcspn(v, "\r\n") > 190 ? 190 : (int)strcspn(v, "\r\n"), v);
+    }
+    lg("asked for: %s", o); free(t);
 }
 /* For the log: what the emulator made of the settings that can be chosen, by the file it wrote itself. */
 static void log_settings(const char *cfg) {
-    static const char *const show[] = { "cpu_speed", "cpu_model", "cachesize", "chipset", "kickstart_rom_file", "ntsc", "floppy_speed", "amiberry.gfx_auto_crop",
-        "cpu_cycle_exact", "immediate_blits", "joyport0", "joyport1mode", "joyport1autofire", "joyport1_amiberry_custom_none_b", "joyport1_amiberry_custom_none_x", "joyport1_amiberry_custom_none_y", "joyport1_amiberry_custom_none_leftshoulder", "joyport1_amiberry_custom_none_rightshoulder",
-        "amiberry.gfx_correct_aspect", "amiberry.scaling_method", "gfx_linemode" };
     char *p = snap_file(1), *has = readfile(p, 1 << 20, 0), *want = readfile(cfg, 1 << 20, 0); free(p);      /* the last line counts, in both */
-    for (unsigned i = 0; has && want && i < sizeof show / sizeof *show; i++) {
-        char *v[2] = { 0 }; int n = strlen(show[i]);
-        for (int k = 0; k < 2; k++) for (char *l = k ? has : want; l; l = strchr(l, '\n'), l = l ? l + 1 : 0) if (!strncmp(l, show[i], n) && l[n] == '=') v[k] = l + n + 1;
-        if (v[0] || (v[1] && i < 8)) lg("emulator: %s=%.*s, asked for %.*s", show[i], v[1] ? (int)strcspn(v[1], "\r\n") : 1, v[1] ? v[1] : "-", v[0] ? (int)strcspn(v[0], "\r\n") : 1, v[0] ? v[0] : "-");
+    for (unsigned i = 0; has && want && i < sizeof logged / sizeof *logged; i++) {
+        char *v[2] = { 0 }; int n = strlen(logged[i]);
+        for (int k = 0; k < 2; k++) for (char *l = k ? has : want; l; l = strchr(l, '\n'), l = l ? l + 1 : 0) if (!strncmp(l, logged[i], n) && l[n] == '=') v[k] = l + n + 1;
+        if (v[0] || (v[1] && i < 8)) lg("emulator: %s=%.*s, asked for %.*s", logged[i], v[1] ? (int)strcspn(v[1], "\r\n") : 1, v[1] ? v[1] : "-", v[0] ? (int)strcspn(v[0], "\r\n") : 1, v[0] ? v[0] : "-");
     }
     free(has); free(want);
 }
@@ -1873,7 +1885,7 @@ static void play(Game *g, int resume) {
     { char *p = fmt("%s/game", here), *k = fmt("%s/package", p); mkdir(p, 0755); unlink(k); if (*whd && symlink(whd, k)) lg("no link to the package"); free(p); free(k); }
     lg("%s %s", resume ? "go on with" : "start", g->path); stick_open();
     if (!(adf ? prepare_adf(g, cfg) : prepare(g, cfg))) { free(cfg); return; }
-    char *again = resume ? resume_config(cfg) : 0; if (!resume) drop_snapshot();
+    char *again = resume ? resume_config(cfg) : 0; if (!resume) { drop_snapshot(); log_asked(cfg); }
     if (resume && !adf) { char *p = fmt("%s/game/boot/whdload.txt", here); write_file(p, "", 0); free(p); }      /* WHDLoad has this open in the snapshot */
     if (!glob("/sys/class/input/js0/device/event*/dev", 0, 0, &gl)) {
         FILE *f = fopen(gl.gl_pathv[0], "r"); if (f) { if (fscanf(f, "%d:%d", &major, &minor) == 2) snprintf(joy, sizeof joy, "d:%x", minor); fclose(f); }
@@ -1907,7 +1919,7 @@ static void play(Game *g, int resume) {
     if (adf) keep_disks(g);
     char *said = adf ? 0 : game_output(); if (said) lg("WHDLoad said: %s", said);
     if (said && *said) tell("WHDLoad: %.150s", said);
-    else if (!ok && !again_ && (pid < 0 || (st & 127) || st >> 8 > 1)) tell("The game did not start or stopped with an error (code %d)", st >> 8);
+    else if (!ok && !again_ && (pid < 0 || (st & 127) || st >> 8 > 1)) tell("The game did not start or stopped with an error (code %d)", st & 127 ? 128 + (st & 127) : st >> 8);
     free(said); free(cfg); save_log();
 }
 

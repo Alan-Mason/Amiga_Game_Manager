@@ -76,7 +76,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![Searching for TU, with the letters on the screen and the four games that fit](docs/search.jpg)
 
-**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model and more), the controls (autofire, gamepad type, keys on buttons) and the screen (50 or 60 Hz, shape, pixels, scanlines).
+**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model and more), the controls (autofire, gamepad type, keys on buttons) and the screen (50 or 60 Hz, whole picture, pixels, scanlines).
 
 **Layout, type of game and theme:** press MENU or Esc.
 

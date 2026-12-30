@@ -1,8 +1,16 @@
 package main
 
 import (
+	"bytes"
+	"image"
+	"image/png"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -41,5 +49,67 @@ func TestCoverNames(t *testing.T) {
 	e := entry{date: "1991-05-03", year: "1991", maker: "Rainbow Arts", genre: "Action; Shooter", overview: "Good."}
 	if n := e.note(); n != "3 May 1991  ·  Rainbow Arts  ·  Action, Shooter\r\nGood.\r\n" {
 		t.Errorf("%q", n)
+	}
+}
+
+func TestScreenshots(t *testing.T) {
+	var im bytes.Buffer
+	png.Encode(&im, image.NewRGBA(image.Rect(0, 0, 1280, 1024)))
+	var lock sync.Mutex
+	asked := map[string]int{}
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		lock.Lock()
+		asked[r.URL.Path]++
+		lock.Unlock()
+		if r.URL.Path == "/bad.png" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write(im.Bytes())
+	}))
+	defer site.Close()
+	was := coverPictures
+	coverPictures = site.URL + "/"
+	defer func() { coverPictures = was }()
+
+	home, stick := t.TempDir(), t.TempDir()
+	game := func(name string, pics ...[3]string) *entry {
+		return &entry{name: name, platform: "Commodore Amiga", year: "1992", overview: "Good.", pics: pics}
+	}
+	shot := func(f string) [3]string { return [3]string{"Screenshot - Gameplay", "", f} }
+	title := [3]string{"Screenshot - Game Title", "", "title.png"}
+	if err := saveIndex(home, []*entry{
+		game("Zool", [3]string{"Box - Front", "", "box.png"}, title, shot("a.png"), shot("b.png"), shot("c.png")),
+		game("Alien", title), game("Lemmings", shot("one.png")), game("Gods", shot("ok.png"), shot("bad.png")), game("Lotus"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"Zool_v1.0", "Zool_v1.1", "Alien_v1.0", "Lemmings_v1.0", "Gods_v1.0", "Lotus_v1.0"} {
+		put(t, stick+"/WHDLoad/"+f+".lha", "x")
+	}
+	put(t, stick+"/Covers/Lemmings_v1.0.screenshot1.png", "mine")
+	run := func() (s CoverState) {
+		_, there := readStick(stick, nil)
+		runCovers(stick, home, wantCovers(stick, there), nil, func(*coverIndex) {}, func(f func(*CoverState)) { lock.Lock(); f(&s); lock.Unlock() }, func() bool { return false })
+		return
+	}
+	s := run()
+	have := fileNames(filepath.Join(stick, "Covers"))
+	for f, want := range map[string]bool{"zool_v1.0.jpg": true, "zool_v1.0.screenshot1.jpg": true, "zool_v1.0.screenshot2.jpg": true, "zool_v1.0.screenshot3.jpg": false,
+		"zool_v1.1.screenshot1.jpg": true, "alien_v1.0.screenshot1.jpg": true, "alien_v1.0.screenshot2.jpg": false, "lemmings_v1.0.screenshot1.jpg": false,
+		"gods_v1.0.screenshot1.jpg": false, "gods_v1.0.screenshot2.jpg": false, "lotus_v1.0.screenshot1.jpg": false} {
+		if have[f] != want {
+			t.Error(f, have[f])
+		}
+	}
+	if s.Shots != 3 || asked["/a.png"] != 1 || asked["/c.png"] != 0 || !slices.ContainsFunc(s.Missing, func(m string) bool { return strings.HasPrefix(m, "Gods_v1.0   (the screenshots") }) {
+		t.Errorf("%+v %v", s, asked)
+	}
+	b, _ := os.ReadFile(filepath.Join(stick, "Covers", "Zool_v1.0.screenshot1.jpg"))
+	if c, _, err := image.DecodeConfig(bytes.NewReader(b)); err != nil || c.Width != 640 || c.Height != 512 {
+		t.Error(c, err)
+	}
+	if run(); asked["/a.png"] != 1 { // what is there isn't fetched again
+		t.Error(asked)
 	}
 }

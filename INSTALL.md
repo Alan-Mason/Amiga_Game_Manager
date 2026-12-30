@@ -11,7 +11,7 @@ This guide sets up a USB stick with Amiga Game Manager, from an empty stick to y
 
 ## 1. Format the stick
 
-**Already have a stick with games that the THEA1200 can read?** Skip this step and keep your games. The launcher finds `.lha` and `.adf` files in the folders `WHDLoad`, `ADF`, `Games`, `Demos` and `Programs` at the top of the stick. But if the stick has files called `thea1200_system.hdf` and `thea1200_system.uae`, they are your own Workbench, and step 3 would replace them. Copy them somewhere safe first, or use another stick.
+**Already have a stick with games that the THEA1200 can read?** Skip this step and keep your games. The launcher finds `.lha` and `.adf` files in the folders `WHDLoad`, `ADF`, `Games`, `Demos` and `Programs` at the top of the stick. If the stick already has files called `thea1200_system`, such as `thea1200_system.uae` and `thea1200_system.vhd`, they are your own Workbench. Keep them: in step 3, copy everything except `thea1200_system.hdf` and `thea1200_system.uae`. The launcher then starts from **Media Access**, but not by itself at power-on.
 
 This gives you a clean stick that the THEA1200 can read. **It erases everything on the stick**, so copy anything you want to keep first.
 
@@ -31,6 +31,16 @@ This gives you a clean stick that the THEA1200 can read. **It erases everything 
 Use a disk program, such as GNOME Disks or GParted. Check that you have the right drive, then give the stick an **MBR** partition table (also called msdos or DOS) with one **FAT32** or **exFAT** partition.
 
 If the THEA1200 can't read the stick afterwards, it may use GPT partitions. The THEA1200 needs MBR.
+
+## Steps 2 and 3 in one go, with the Companion
+
+From version 0.15, [Amiga Game Manager Companion](tools/stick-manager/README.md) can do steps 2 and 3 for you. It needs the internet for that.
+
+1. Start the Companion, click **Choose stick** and pick the formatted stick.
+2. Click **Prepare this stick**, then **Prepare stick**.
+3. When it says that your stick is ready, add your games in the Companion or go on with step 4.
+
+It never formats a stick or replaces a file, and your own Workbench on the stick stays. If something is in the way, it says what, and changes nothing. If you don't see the button, Amiga Game Manager is already on the stick, or your computer doesn't see it as a USB stick. Then use the steps below.
 
 ## 2. Add Retro Games' WHDLoad package
 
@@ -67,14 +77,14 @@ thea1200_system.uae
 
 ## 4. Copy your games
 
-- **WHDLoad games:** copy the `.lha` files into the folder `WHDLoad` at the top of the stick. Don't unpack them.
+- **WHDLoad games:** copy the `.lha` files into the folder `WHDLoad` at the top of the stick. Don't unpack them. The game itself must be in the file: the packages on whdload.de only install a game from its original disks.
 - **Floppy games:** copy `.adf` files, or `.zip` files with an `.adf` inside, into `ADF`.
 
 You can use folders inside these. If a game has several disks, give them matching names, such as `Turrican (Disk 1 of 2).adf` and `Turrican (Disk 2 of 2).adf`, and they show as one game.
 
-## 5. Get covers and descriptions (optional)
+## 5. Get covers, screenshots and descriptions (optional)
 
-[Amiga Game Manager Companion](tools/stick-manager/README.md), the program for [Windows](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe), [Mac](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg) and [Linux](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Linux.tar.gz), fetches covers, dates and descriptions from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com). It can also copy your games to the stick. Without it, double-click `Get covers and details.bat` on the stick in a Windows PC.
+[Amiga Game Manager Companion](tools/stick-manager/README.md), the program for [Windows](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe), [Mac](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg) and [Linux](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Linux.tar.gz), fetches covers, screenshots, dates and descriptions from the [LaunchBox Games Database](https://gamesdb.launchbox-app.com). It can also copy your games to the stick. Without it, double-click `Get covers and details.bat` on the stick in a Windows PC. That gets no screenshots.
 
 ## 6. Add a newer WHDLoad (optional)
 
@@ -91,7 +101,7 @@ To go back, delete the file `WHDLoad` from `AGM Data/WHDLoad`. Keep the `THEA120
 
 ## 7. Start the launcher
 
-1. Eject the stick on your computer, then unplug it.
+1. Eject the stick on your computer, for example with **Eject stick** in the Companion, then unplug it.
 2. With the THEA1200 switched off, plug in the stick. Use only this one stick, and unplug any other USB drive, because the launcher may not start from a second one.
 3. Switch the THEA1200 on, open **Media Access** and choose **Amiga Game Manager**.
 4. Choose a game with Left and Right, and press **A** or **Enter** to play.
@@ -106,7 +116,7 @@ In the THEA1200's own menu, set **Options > Device options > Boot mode** to **Wo
 
 ## Before you format the stick again
 
-Your saved games are only on the stick. To keep everything, copy these to your PC first: `ADF`, `WHDLoad`, `Covers`, and from `AGM Data` the folders `Saved games`, `Saved disks`, `WHDLoad` and `Workbench` and the file `my games.txt`. Some of them only exist once you've used them.
+Your saved games are only on the stick. To keep everything, copy these to your PC first: `ADF`, `WHDLoad`, `Covers`, and from `AGM Data` the folders `Game settings`, `Saved games`, `Saved disks`, `WHDLoad` and `Workbench` and the file `my games.txt`. Some of them only exist once you've used them.
 
 ## Switching off
 
@@ -118,7 +128,8 @@ Switch the THEA1200 off while you see the list of games, not during a game, and 
 - **Amiga Game Manager isn't in Media Access:** check that `Amiga Game Manager.adf` is at the top of the stick and not inside another folder.
 - **The screen stays black, or the launcher doesn't start:** check that the files are at the top of the stick, as in step 3, that the folder `THEA1200` is there, and that no other USB stick or drive is plugged in.
 - **The launcher shows no games:** check that they are in `WHDLoad` or `ADF` at the top of the stick.
-- **A floppy game doesn't start:** choose it and press **F3** to try another Amiga, or **F4** for normal speed.
+- **"The file is only an installer":** the `.lha` file is a package that installs the game from its original disks, and the game itself isn't in it. You need a file with the installed game.
+- **A floppy game doesn't start:** choose it and hold **A** or **Enter** and try another Amiga model, or normal speed.
 - **Anything else:** `AGM Data/log.txt` on the stick says what happened. The log of the time before is in `AGM Data/log before.txt`. You can also ask in the [Facebook group](https://www.facebook.com/groups/amigagamemanager/).
 
 To stop using the launcher, set **Boot mode** back to **Carousel mode**, switch the THEA1200 off and take the stick out.

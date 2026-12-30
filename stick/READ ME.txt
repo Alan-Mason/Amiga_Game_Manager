@@ -1,4 +1,4 @@
-AMIGA GAME MANAGER 0.26 (test version)
+AMIGA GAME MANAGER 0.27 (test version)
 For the THEA1200. Unofficial, and not connected to the owners of the Amiga or THEA1200 names. Test version: most games are untested. Use a spare USB stick.
 
 Setting up a stick for the first time? See FIRST INSTALL.txt. It also explains how to add a newer WHDLoad.
@@ -8,9 +8,14 @@ GAMES ON SEVERAL DISKS
     Turrican (Disk 1 of 2).adf  and  Turrican (Disk 2 of 2).adf      or      Turrican_Disk1.adf  and  Turrican_Disk2.adf
   All disks in one .zip works too. If a disk is missing, the launcher borrows it from another version of the same game.
   The first four disks are in the four drives. Many games find them there and never ask.
-  If a game asks for the next disk, press R on the gamepad once, wait a moment, then carry on as the game says.
-  Each press goes one disk on, and after the last comes disk 1. Don't press HOME for this: that leaves the game.
+  If a game asks for the next disk, hold HOME on the gamepad and press R, then let go of both. Wait 3 seconds,
+  then carry on as the game says. If it still asks, do it again: each time goes one disk on, and after the last comes disk 1.
+  HOME without R pauses the game and takes you back to the list.
   WHDLoad versions of games never ask for disks.
+
+"THE FILE IS ONLY AN INSTALLER"
+  The WHDLoad files on whdload.de install a game from its original disks. The game itself isn't in them, so they can't
+  start. You need a file with the installed game in it.
 
 START IT
   Put only this stick in the THEA1200, open Media Access and pick "Amiga Game Manager".
@@ -18,33 +23,44 @@ START IT
 
 KEYS
   Arrows              choose a game            A or Enter     play
-  Y or F1             favourite, on and off    X or F2        view and filter, see below
-  F8                  next view
+  Y or F1             favourite, on and off    X or F2        search by name, see below
+  F8                  next layout: carousel, tiles or list
   L / R or Tab        next tab at the top: All, Favourites, WHDLoad, ADF
   A to Z              jump to a letter         PgUp / PgDn    previous or next letter
                       On the gamepad: Up / Down in the carousel, Left / Right in the list
-  F3                  ADF games: which Amiga and Kickstart to use
-  F4                  fast or normal speed for this game
+  Hold A or Enter     settings for this game: speed, Amiga model and more, see below. F3 opens them too.
   F5                  themes
   B or F7             saved games
   HOME or F6          resume the paused game
-  Esc or MENU         menu: help, theme, the THEA1200's Workbench, leave
+  Esc or MENU         menu: settings for this game, layout, type of game, theme, help, Workbench, leave
   F10                 help page with all buttons
+  The bottom row shows the buttons you need most, for the gamepad or the keyboard, whichever you used last.
   In a game, HOME or the game's own quit key should bring you back to the launcher.
   A WHDLoad game can show a black screen for half a minute or more while it loads. That is normal.
+  The launcher says so with your first game only. To see that message again, delete the line   black-screen-told *   from AGM Data/my games.txt.
 
-VIEWS AND FILTERS
-  X or F2 opens a page with three lists. Choose with the arrows, then press A or Enter. B or Esc closes it.
-    View            Carousel (large cards in a row), Tiles (24 covers at a time) or List (names, with the cover beside them)
-    Show            All, Favourites, WHDLoad or ADF
-    Type of game    Puzzle, Shooter, Platform and so on, with the number of games. A game can have more than one type.
-  Show and Type work together: ADF and Puzzle gives the puzzle games on floppy. "All types" takes the type filter off.
-  L and R go through the same Show choices without opening the page. The view is remembered. The filters start at All again each time.
+SEARCHING FOR A GAME
+  Press X or F2. The games that fit show while you type.
+    Gamepad         Choose a letter with the arrows and press A. Y deletes the last one. X shows the games.
+    Keyboard        Type the name. Backspace deletes the last letter. Enter shows the games.
+    Start a game    Go right from the letters, or press Down after typing, to choose a game in the list. A or Enter plays it.
+                    Hold A or Enter for the settings of that game. Left goes back to the letters.
+  Any part of the name will do. Capitals, spaces and signs don't matter: rtype finds R-Type.
+  With more words, such as desert came, a game must have all of them, in any order. Names that start with your words come first.
+  What you searched for stays at the top of the screen. To see all games again, open the search and press B or Esc.
+
+THE MENU
+  Press MENU or Esc. Up and Down choose a line. B or Esc goes back.
+    Settings for this game   the same page as holding A, see below
+    Layout          Change it with Left and Right. Carousel (large cards in a row), Tiles (15 covers at a time) or List (names). Screenshots and the description are beside them
+    Type of game    A or Enter opens the list. Puzzle, Shooter, Platform and so on, with the number of games. A game can have more than one type.
+  The tabs at the top (L and R) and the type work together: ADF and Puzzle gives the puzzle games on floppy. "All types" takes the type filter off.
+  The layout is remembered. The tab and the type start at All again each time.
   The types come from the first line of each game's .nfo file in Covers, which the two tools below make.
   Games without one are under "Type not known".
 
 THEMES
-  Press F5, or choose "Change the theme" in the menu (MENU or Esc). Go up and down the list to see each theme.
+  Press F5, or choose "Theme" in the menu (MENU or Esc). Go up and down the list to see each theme.
   A or Enter keeps it, B or Esc goes back to the one you had. Your choice is remembered.
     Dusk, grid, copper bars, plasma, floppy disks     round corners, each with its own background
     Blue, grey                                        square boxes, few colours and a pixel font
@@ -55,7 +71,7 @@ SWITCHING OFF
   You can switch the THEA1200 off right there. If Windows still wants to scan and fix the stick, let it. That is safe.
 
 SAVING WHILE YOU PLAY
-  Press HOME in a game. It pauses, and the launcher shows a small picture of it at the top left.
+  Press HOME in a game. It pauses, and the game gets a mark with two white bars in the list.
     HOME or F6   resumes it.
     B or F7      shows four slots for the chosen game. Pick an empty one with Left or Right and press A or Enter to save.
                  In a filled slot, A or Enter resumes that saved game, and Y or F1, pressed twice, saves over it.
@@ -82,25 +98,51 @@ ADF GAMES
     Amiga 500, Kickstart 1.2         if the name has [KS1.2]
     Amiga 500 Plus, Kickstart 2.04   if the name has [KS2.0] or [KS2.04], or the disk has the newer format
     Amiga 1200, Kickstart 3.1        if the name has (AGA)
-  Does a game not start? Try F3 for another one. WHDLoad games choose their own Kickstart.
+  Does a game not start? Hold A or Enter on it and try another "Amiga model". WHDLoad games choose their own Kickstart.
   A game that saves on its disk never changes your .adf file. The saved copy is in AGM Data/Saved disks.
   Delete that copy to go back to the original disk.
-  Favourites, the view, the theme and the F3 and F4 choices are in AGM Data/my games.txt.
+  Favourites, the layout and the theme are in AGM Data/my games.txt.
 
 SPEED
   Games start in fast mode: WHDLoad games get all the speed the THEA1200 has, floppy games get faster drives.
   In fast mode the drives are silent. For the sound of a real drive, use normal speed.
-  Does a game stutter, run too fast or not load? Choose it and press F4 for normal speed. That is remembered.
+  Does a game stutter, run too fast or not load? Hold A or Enter on it and set "Speed" to normal. That is remembered.
+  WHDLoad games can also run at 7 MHz, like an A500, for old games that go wrong on a faster Amiga. Not for AGA games.
   To give every game normal speed, add this line to AGM Data/my games.txt:   normal *
   Games that the WHDLoad package lists with a speed of their own keep it.
 
-COVERS, DATES AND DESCRIPTIONS
-  Amiga Game Manager Companion, the program for Windows, Mac and Linux, fetches a cover, release date and short
-  description for each game from the LaunchBox Games Database (gamesdb.launchbox-app.com) and puts them in the folder Covers.
+SETTINGS FOR EACH GAME
+  Hold A or Enter on a game for a second, or press F3. A short press on A or Enter still plays it.
+  L and R, or Tab, change the page. Up and Down choose a line, Left and Right change it. Y or F1, pressed twice, takes back every change.
+    GAME
+      Speed                 fast or normal, or 7 MHz for WHDLoad games, see above
+      Amiga model           ADF games only: which Amiga and Kickstart
+      Exact timing          for demos and games that flicker or go wrong. It needs much more power, so a game can get too slow.
+      Faster graphics chip  can make a slow game quicker, or spoil its picture
+    CONTROLS
+      Gamepad type          joystick, or the CD32's gamepad for games that use all its buttons
+      Autofire              fires again and again, while you hold fire or all the time
+      Second port           mouse, or a second gamepad for two players
+    SCREEN
+      TV standard           50 Hz as in Europe, or 60 Hz as in America. 60 Hz makes the game and its music faster. Some games choose their own and don't follow this.
+      Picture               without empty edges, or the whole picture if part of a game is missing
+      Pixels                smooth or sharp
+      Scanlines             dark lines across the picture, like on an old TV
+  "Automatic" leaves it to the launcher and the emulator. A yellow dot shows a page with changes.
+  The changes count from the next time you start the game, not for a paused or saved one.
+  Each game that you change gets a text file in AGM Data/Game settings, with the same name as the game file.
+  If you know the emulator (Amiberry), you can add its settings to that file on a PC, one on each line, such as:   ntsc=true
+  They win over the launcher's own, and a wrong one can stop the game from starting. Delete the line, or the file, to undo it.
+
+COVERS, SCREENSHOTS, DATES AND DESCRIPTIONS
+  Amiga Game Manager Companion, the program for Windows, Mac and Linux, fetches a cover, up to two screenshots, the release
+  date and a short description for each game from the LaunchBox Games Database (gamesdb.launchbox-app.com) and puts them in the folder Covers.
   Without it: put the stick in a Windows PC and double-click "Get covers and details.bat" at the top of the stick.
+  That gets no screenshots.
 
   To use your own instead, for a game called Lemmings_v1.0.lha:
   Lemmings_v1.0.jpg (or .png) is the cover. Put it next to the game or in Covers.
+  Lemmings_v1.0.screenshot1.jpg and Lemmings_v1.0.screenshot2.jpg (or .png) are screenshots, in the same places.
   Lemmings_v1.0.nfo is a text file: line 1 shows under the name, the rest is the description.
   For the type filter, end line 1 with the type, for example:   1991  ·  Psygnosis  ·  Puzzle
   For an ADF game, leave the disk number out: Turrican.jpg for Turrican (Disk 1 of 2).adf.

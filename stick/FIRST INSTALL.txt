@@ -3,12 +3,16 @@ From an empty USB stick to your first game. Nothing is installed on the THEA1200
 
 1. FORMAT THE STICK
    Already have a stick with games that the THEA1200 can read? Skip this step and keep your games.
-   But if it has files called thea1200_system.hdf and thea1200_system.uae, they are your own Workbench, and step 3
-   would replace them. Copy them somewhere safe first, or use another stick.
+   But if it already has files called thea1200_system, such as thea1200_system.uae and thea1200_system.vhd, they are
+   your own Workbench. Keep them: in step 3, copy everything except thea1200_system.hdf and thea1200_system.uae.
+   The launcher then starts from Media Access, but not by itself at power-on.
    Use a spare USB stick, formatted as exFAT or FAT32 (MBR). Formatting erases everything on it.
    On a Mac: in Disk Utility, choose View > Show All Devices, choose the stick itself and press Erase.
    Set Format to ExFAT and Scheme to Master Boot Record. (The Mac steps have not been tried on a real Mac yet.)
    On Linux: give the stick an MBR (msdos) partition table with one FAT32 or exFAT partition, for example in GParted.
+
+   STEPS 2 AND 3 IN ONE GO: Amiga Game Manager Companion 0.15 or later can do them for you. Choose the stick there
+   and click "Prepare this stick". It never formats a stick or replaces a file.
 
 2. ADD RETRO GAMES' WHDLOAD PACKAGE
    Download it from https://retrogames.biz/support/thea1200/whdload/ and unzip it to the top of the stick, not into a folder.

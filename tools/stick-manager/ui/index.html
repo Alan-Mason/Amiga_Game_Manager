@@ -9,7 +9,7 @@
 --accent:light-dark(#0b57a8,#7db5ff);--onaccent:light-dark(#fff,#0a1420);--pick:light-dark(#dfecfb,#20344f);--orange:light-dark(#9a4600,#ffb26b);--orangebg:light-dark(#ffecd9,#3f2a15);--bluebg:light-dark(#dfecfb,#1d3350);
 --bad:light-dark(#b3261e,#ff9a90);--ok:light-dark(#156a3a,#74dba0);--cols:22px minmax(0,1fr) 60px 60px 84px 130px}
 #table[data-tab=whd]{--cols:22px minmax(0,1fr) 60px 84px 110px}
-#table[data-tab=stick]{--cols:minmax(0,1fr) 92px 60px 60px 84px 150px}
+#table[data-tab=stick]{--cols:22px minmax(0,1fr) 92px 60px 60px 84px 150px}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;height:100vh;display:grid;grid-template:auto 1fr auto/280px minmax(0,1fr) clamp(380px,37vw,760px);background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
@@ -18,6 +18,7 @@ button{background:var(--panel);border:1px solid var(--line);border-radius:6px;pa
 button:hover:not(:disabled){border-color:var(--accent)}
 button:disabled{opacity:.5;cursor:default}
 button.main{background:var(--accent);color:var(--onaccent);border-color:var(--accent);font-weight:600}
+button.danger{background:var(--bad);color:var(--onaccent);border-color:var(--bad);font-weight:600}
 button.link{border:0;background:none;padding:2px 4px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 input[type=text],input[type=search],input[type=number],select{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%;min-width:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
@@ -33,6 +34,10 @@ header section{border-left:1px solid var(--line)}
 h2{font-size:16px;margin:0 0 4px;font-weight:600}
 .box{border:1px solid var(--line);border-radius:6px;background:var(--bg);max-height:150px;overflow:auto}
 .path{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 12px;min-height:40px}
+.prepare{display:flex;gap:12px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);background:var(--bluebg)}
+.prepare span{flex:1}
+#prWarn{background:var(--orangebg);border-left:4px solid var(--orange);border-radius:6px;padding:10px 14px}
+#prList li{margin:7px 0}
 .path+.path{border-top:1px solid var(--line)}
 .path .p{overflow-wrap:anywhere;line-height:1.3}
 .path svg{width:20px;height:20px;display:block;fill:var(--orange)}
@@ -86,10 +91,9 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(
 #list:focus-visible{outline:0}
 #list:focus-visible .row.at{outline:2px solid var(--accent);outline-offset:-2px}
 .row.on{background:var(--pick)}
-.row.there{cursor:default}
 .row div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row b{font-size:16px;font-weight:600}
-.row small{display:block;color:var(--dim);font-size:13.5px;overflow:hidden;text-overflow:ellipsis}
+.row small{display:block;color:var(--dim);font-size:13.5px;overflow:hidden;text-overflow:ellipsis}.row small.bad{color:var(--bad)}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .kind{display:inline-block;border-radius:5px;font-size:13px;font-weight:600;padding:2px 8px}
 .kind.whd{color:var(--accent);background:var(--bluebg)}.kind.adf{color:var(--orange);background:var(--orangebg)}
@@ -135,8 +139,11 @@ dialog h1{font-size:19px;margin:0 0 12px}
 .go{display:flex;gap:6px}
 progress{width:100%;height:14px;accent-color:var(--accent)}
 #msgText{white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto}
+#rmList{max-height:260px;overflow:auto;margin:10px 0;padding:8px 12px;list-style:none;border:1px solid var(--line);border-radius:6px;background:var(--bg);overflow-wrap:anywhere}
+#rmList small{display:block;color:var(--dim)}#rmList li+li{margin-top:6px}
+#remove{font-size:16px;padding:10px 22px}
 #problems{max-height:180px;overflow:auto;margin:8px 0;padding-left:20px;overflow-wrap:anywhere}
-@media (max-width:1900px){#head,.row{gap:10px}#table{--cols:22px minmax(0,1fr) 44px 40px 64px 84px}#table[data-tab=whd]{--cols:22px minmax(0,1fr) 44px 64px 84px}#table[data-tab=stick]{--cols:minmax(0,1fr) 84px 44px 40px 64px 100px}}
+@media (max-width:1900px){#head,.row{gap:10px}#table{--cols:22px minmax(0,1fr) 44px 40px 64px 84px}#table[data-tab=whd]{--cols:22px minmax(0,1fr) 44px 64px 84px}#table[data-tab=stick]{--cols:22px minmax(0,1fr) 84px 44px 40px 64px 100px}}
 @media (max-width:1400px){#logo{width:auto}#logo span{display:none}body{grid-template-columns:240px minmax(0,1fr) 36vw}}
 @media (max-width:1150px){body{grid-template-columns:220px minmax(0,1fr) 320px}#info{padding:16px}#info .title{display:block}#info .title>:last-child{margin-top:10px}}
 @media (max-width:1300px){
@@ -146,7 +153,7 @@ header section{padding:12px 14px 8px}.top button{padding:5px 9px}
 aside{padding:16px}#info{padding:18px}
 aside button{white-space:normal;text-align:left}
 #tabs{padding:12px 8px 0;gap:0}#tabs button{padding:9px 8px;font-size:14px}#tabs small{margin-left:4px;font-size:12.5px}
-#table{--cols:22px minmax(0,1fr) 40px 40px 60px 0px!important}#table[data-tab=whd]{--cols:22px minmax(0,1fr) 40px 60px 0px!important}#table[data-tab=stick]{--cols:minmax(0,1fr) 78px 40px 40px 60px 0px!important}
+#table{--cols:22px minmax(0,1fr) 40px 40px 60px 0px!important}#table[data-tab=whd]{--cols:22px minmax(0,1fr) 40px 60px 0px!important}#table[data-tab=stick]{--cols:22px minmax(0,1fr) 78px 40px 40px 60px 0px!important}
 #tools,#bar{padding-inline:12px}
 #head,.row{gap:10px;padding:0 12px}
 }
@@ -156,7 +163,7 @@ aside button{white-space:normal;text-align:left}
   <div id="news" role="status" hidden></div>
   <div id="logo"><img alt=""><span>Amiga Game<br>Manager<br>Companion</span></div>
   <section aria-label="Your game folders"><div class="top"><h2>1. Folders with your games</h2><button id="rescan">Scan again</button><button id="addSource">Add folder…</button></div><div class="box" id="sources"></div><div class="under" id="looking"></div></section>
-  <section aria-label="Your USB stick"><div class="top"><h2>2. Your USB stick</h2><button id="covers" hidden>Get covers</button><button id="pickStick">Choose stick…</button></div><div class="box" id="stick"></div><div class="under" id="onstick"></div></section>
+  <section aria-label="Your USB stick"><div class="top"><h2>2. Your USB stick</h2><button id="covers" hidden>Get covers</button><button id="eject" hidden>Eject stick</button><button id="pickStick">Choose stick…</button></div><div class="box" id="stick"></div><div class="under" id="onstick"></div></section>
 </header>
 
 <aside aria-label="Filters">
@@ -191,7 +198,7 @@ aside button{white-space:normal;text-align:left}
 
 <aside id="info" aria-label="About the game"></aside>
 
-<footer><div id="sum"></div><span class="grow"></span><button id="none" class="link">Untick all</button><label class="check" id="too"><input type="checkbox" id="getCovers"><span>Get covers and descriptions too<small id="firstTime"></small></span></label><button id="copy" class="main">Copy to stick</button></footer>
+<footer><div id="sum"></div><span class="grow"></span><button id="none" class="link">Untick all</button><label class="check" id="too"><input type="checkbox" id="getCovers"><span>Get covers, screenshots and descriptions too<small id="firstTime"></small></span></label><button id="copy" class="main">Copy to stick</button><button id="remove" class="danger" hidden>Remove from stick…</button></footer>
 
 <dialog id="chooser"><h1 id="chTitle"></h1>
   <form class="go" id="chGo"><input type="text" id="chPath" aria-label="Folder path" placeholder="Pick below, or paste a path"><button>Open</button></form>
@@ -204,16 +211,21 @@ aside button{white-space:normal;text-align:left}
 <dialog id="big" aria-label="Picture"><img alt=""><div><button id="bigBack">Previous</button><span></span><button id="bigNext">Next</button><button id="bigClose">Close</button></div></dialog>
 <dialog id="updating"><h1 id="upTitle"></h1><p id="upText"></p><progress id="upBar"></progress>
   <div class="actions"><button id="upCancel">Cancel</button><button id="upGo" class="main">Update stick</button></div></dialog>
+<dialog id="preparing"><h1 id="prTitle"></h1><p id="prText"></p><ul id="prList"></ul><p id="prWarn" role="alert" hidden></p><p id="prNote"></p><progress id="prBar"></progress>
+  <div class="actions"><button id="prCancel">Cancel</button><button id="prGo" class="main"></button></div></dialog>
+<dialog id="removing"><h1 id="rmTitle"></h1><p id="rmText"></p><p id="rmOnly" class="bad"></p><ul id="rmList" tabindex="0" aria-label="Games to remove"></ul><p id="rmKept" class="dim"></p>
+  <label class="check" id="rmSaves"><input type="checkbox" id="rmToo"><span id="rmSavesText"></span></label>
+  <div class="actions"><button id="rmCancel" autofocus>Cancel</button><button id="rmGo" class="danger"></button></div></dialog>
 <dialog id="message"><p id="msgText"></p><div class="actions"><button class="main" id="msgOk">OK</button></div></dialog>
 
 <script>
 "use strict";
 const $ = id => document.getElementById(id), KEY = new URLSearchParams(location.search).get("k"), ROW = 58;
 document.querySelector("link").href = document.querySelector("#logo img").src = "/icon?k=" + KEY;
-let state = { sources: [], stick: {}, selected: [] }, games = [], shown = [], picked = new Set(), byId = new Map(), scan = {}, listNo = -1, lastClick = -1, gone = false;
+let state = { sources: [], stick: {}, selected: [] }, games = [], shown = [], picked = new Set(), leaving = new Set(), byId = new Map(), scan = {}, listNo = -1, lastClick = -1, gone = false;
 const LANGS = { en: "English", de: "German", fr: "French", it: "Italian", es: "Spanish", pl: "Polish", nl: "Dutch", da: "Danish", sv: "Swedish", fi: "Finnish", no: "Norwegian", cs: "Czech", el: "Greek", hu: "Hungarian", pt: "Portuguese", tr: "Turkish", hr: "Croatian", ru: "Russian", multi: "Several languages" };
 const ONLY = [["aga", "AGA (A1200, A4000)"], ["plain", "Older Amigas (OCS, ECS)"], ["cd32", "CD32"], ["cdtv", "CDTV"], ["ntsc", "NTSC"]];
-const HIDE = [["ntsc", "NTSC versions", "Made for American TVs: may run faster or be cut off"], ["missing", "Games with missing disks", ""], ["bad", "Bad or virus copies", ""], ["demo", "Demos and previews", ""], ["extra", "Data and save disks", "Not a game of their own"],
+const HIDE = [["ntsc", "NTSC versions", "Made for American TVs: may run faster or be cut off"], ["missing", "Games with missing disks", ""], ["installer", "Installers without a game", "WHDLoad files that only install a game from its original disks"], ["bad", "Bad or virus copies", ""], ["demo", "Demos and previews", ""], ["extra", "Data and save disks", "Not a game of their own"],
   ["alt", "Alternative copies", "Another copy of the same version"], ["trained", "With trainer", "Cheats such as endless lives were added"], ["hacked", "Changed copies", "Someone changed the disk"], ["fixed", "Fixed copies", "Mended to run on more Amigas"], ["cracked", "Cracked copies", "Copy protection was removed. Most ADF collections are cracked."]];
 const WORDS = { aga: "AGA", cd32: "CD32", cdtv: "CDTV", ntsc: "NTSC", demo: "demo", cracked: "cracked", trained: "trainer", fixed: "fixed", hacked: "changed", alt: "alternative", extra: "data or save disk", bad: "bad or virus", verified: "verified" };
 let sort = "name", tab = "whd";
@@ -230,11 +242,15 @@ const el = (tag, text, cls) => { const e = document.createElement(tag); if (text
 const size = n => n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.ceil(n / 1e3) + " KB";
 const many = (n, w) => n.toLocaleString() + " " + w + (n === 1 ? "" : "s");
 
-const can = g => g.source >= 0 && g.stick !== "yes"; // what is on the stick already can't be chosen
+const INSTALLER = "This file only installs the game from its original disks. The game itself isn't in it, so it won't start.";
+const can = g => g.source >= 0 && g.stick !== "yes"; // what is on the stick already can't be chosen to copy, only to remove
+const ticks = () => tab === "stick" ? leaving : picked; // the ticks of the tab that shows: games to copy, or to remove
+const inAll = g => tab === "stick" || !g.installer; // "Tick all" doesn't choose installers to copy, but does to remove
 
 // ---------- filters ----------
 function has(g, m) {
   if (m === "missing") return !!g.missing;
+  if (m === "installer") return !!g.installer;
   if (m === "plain") return !g.set.has("aga") && !g.set.has("cd32") && !g.set.has("cdtv");
   return g.set.has(m);
 }
@@ -242,6 +258,7 @@ function score(g) { // which version of a game to show first
   let s = g.stick === "yes" ? 5000 : 0; // with one version on the stick, no other needs copying
   if (g.type === "whd") s += 1000;
   if (g.missing) s -= 600;
+  if (g.installer) s -= 6000; // no game at all
   if (g.set.has("extra")) s -= 550;
   if (g.set.has("bad")) s -= 500;
   if (g.set.has("demo")) s -= 400;
@@ -324,7 +341,7 @@ function active() {
 const COLS = { whd: ["name", "year", "size"], adf: ["name", "year", "disks", "size"], stick: ["name", "kind", "year", "disks", "size"] };
 function head() {
   if (!COLS[tab].includes(sort)) sort = "name"; $("table").dataset.tab = tab;
-  $("head").replaceChildren(...(tab === "stick" ? [] : [el("span")]), ...COLS[tab].map(k => { const t = { name: "Game", kind: "Kind", year: "Year", disks: "Disks", size: "Size" }[k], b = el("button", t + (sort === k ? (k === "size" || k === "disks" ? " ▾" : " ▴") : ""), k === "name" || k === "kind" ? "" : "num");
+  $("head").replaceChildren(el("span"), ...COLS[tab].map(k => { const t = { name: "Game", kind: "Kind", year: "Year", disks: "Disks", size: "Size" }[k], b = el("button", t + (sort === k ? (k === "size" || k === "disks" ? " ▾" : " ▴") : ""), k === "name" || k === "kind" ? "" : "num");
     b.title = "Sort by " + t.toLowerCase(); b.setAttribute("aria-pressed", sort === k); b.onclick = () => { sort = k; head(); apply(); }; return b; }), el("span"));
 }
 head();
@@ -334,16 +351,16 @@ $("one").onchange = () => { F.one = $("one").checked; apply(); };
 
 // ---------- the list: only the rows in view exist ----------
 function row(g, i) {
-  const r = el("div", undefined, "row" + (picked.has(g.id) ? " on" : "") + (i === focus ? " at" : "")); r.style.top = i * ROW + "px"; r.dataset.i = i;
-  const c = el("input"); c.type = "checkbox"; c.checked = picked.has(g.id); c.tabIndex = -1; c.setAttribute("aria-label", g.name); if (!can(g)) { c.style.visibility = "hidden"; r.classList.add("there"); }
+  const r = el("div", undefined, "row" + (ticks().has(g.id) ? " on" : "") + (i === focus ? " at" : "")); r.style.top = i * ROW + "px"; r.dataset.i = i;
+  const c = el("input"); c.type = "checkbox"; c.checked = ticks().has(g.id); c.tabIndex = -1; c.setAttribute("aria-label", g.name); 
   const kind = el("div"); kind.append(el("span", g.type === "whd" ? "WHDLoad" : "ADF", "kind " + g.type));
   const about = [...(g.genres || []).slice(0, 2), ...(g.marks || []).map(m => WORDS[m])]; if (g.kick) about.push("Kickstart " + g.kick);
   if (g.langs.length > 1 || g.langs[0] !== "en") about.push(g.langs.map(x => LANGS[x] || x).join(", ")); if (g.version) about.push("version " + g.version); if (g.maker) about.splice(Math.min(2, (g.genres || []).length), 0, g.maker);
-  const name = el("div"); name.append(el("b", g.name), el("small", $("names").checked ? g.file : about.join(" · ") || "\u00a0"));
+  const name = el("div"); name.append(el("b", g.name), g.installer ? el("small", "Only the installer, the game isn't in it", "bad") : el("small", $("names").checked ? g.file : about.join(" · ") || "\u00a0"));
   const st = g.missing ? [(g.missing.length > 1 ? "Disks " : "Disk ") + g.missing.join(", ") + " missing", "bad"] : g.stick === "yes" ? [g.source < 0 ? "Not in your folders" : "✓ Also in folders", "ok"] : g.stick === "part" ? ["Some disks", "dim"] : g.stick === "other" ? ["Different file", "bad"] : ["", ""];
   const cell = { name, kind, year: el("div", g.year || "", "num dim"), disks: el("div", g.type === "whd" ? "" : g.count, "num dim"), size: el("div", size(g.size), "num dim") };
-  const t = el("div", undefined, "tick"); t.append(c); r.append(...(tab === "stick" ? [] : [t]), ...COLS[tab].map(k => cell[k]), el("div", st[0], st[1]));
-  r.title = g.file + "\n" + g.disks.map(d => d.path).join("\n") + (g.also ? "\nThe same in: " + g.also.join(", ") : "") + (g.maker ? "\n" + g.maker : "") + (g.stick === "other" ? "\nA different file with this name is on the stick. It will not be replaced." : "");
+  const t = el("div", undefined, "tick"); t.append(c); r.append(t, ...COLS[tab].map(k => cell[k]), el("div", st[0], st[1]));
+  r.title = g.file + "\n" + g.disks.map(d => d.path).join("\n") + (g.also ? "\nThe same in: " + g.also.join(", ") : "") + (g.maker ? "\n" + g.maker : "") + (g.installer ? "\n" + INSTALLER : "") + (g.stick === "other" ? "\nA different file with this name is on the stick. It will not be replaced." : "");
   return r;
 }
 function draw() {
@@ -365,11 +382,11 @@ function draw() {
 $("list").onscroll = () => requestAnimationFrame(draw);
 addEventListener("resize", draw);
 let saveLater;
-function changed() { clearTimeout(saveLater); saveLater = setTimeout(() => api("select", { ids: [...picked] }).catch(() => {}), 500); if (F.ticked) apply(true); else { draw(); summary(); } about(aboutNow ? byId.get(aboutNow.id) : null); }
+function changed() { clearTimeout(saveLater); saveLater = setTimeout(() => api("select", { ids: [...picked] }).catch(() => {}), 500); if (F.ticked && tab !== "stick") apply(true); else { draw(); summary(); } about(aboutNow ? byId.get(aboutNow.id) : null); }
 function pick(i, range) {
-  const g = shown[i]; if (!g || !can(g)) return; const on = !picked.has(g.id);
+  const g = shown[i]; if (!g) return; const on = !ticks().has(g.id);
   const [a, b] = range && lastClick >= 0 ? [Math.min(i, lastClick), Math.max(i, lastClick)] : [i, i];
-  for (let k = a; k <= b; k++) if (can(shown[k])) on ? picked.add(shown[k].id) : picked.delete(shown[k].id);
+  for (let k = a; k <= b; k++) if (tab === "stick" || k === i || !shown[k].installer) on ? ticks().add(shown[k].id) : ticks().delete(shown[k].id);
   lastClick = focus = i; changed();
 }
 $("rows").onclick = e => { const r = e.target.closest(".row"); if (!r) return; const i = +r.dataset.i; if (e.target.closest(".tick") || e.shiftKey) pick(i, e.shiftKey); else { focus = i; draw(); } about(shown[i]); };
@@ -381,16 +398,17 @@ $("list").onkeydown = e => {
   if (y < L.scrollTop) L.scrollTop = y; else if (y + ROW > L.scrollTop + L.clientHeight) L.scrollTop = y + ROW - L.clientHeight;
   draw(); about(shown[focus]);
 };
-$("all").onchange = () => { for (const g of shown) if (can(g)) $("all").checked ? picked.add(g.id) : picked.delete(g.id); changed(); };
-$("none").onclick = () => { picked.clear(); changed(); };
+$("all").onchange = () => { for (const g of shown) $("all").checked && inAll(g) ? ticks().add(g.id) : ticks().delete(g.id); changed(); };
+$("none").onclick = () => { ticks().clear(); changed(); };
 const initial = g => { const c = g.name.normalize("NFD").replace(/^[^A-Za-z0-9]+/, "")[0]; return /[A-Za-z]/.test(c || "") ? c.toUpperCase() : "#"; };
 $("az").replaceChildren(...["#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(c => { const b = el("button", c); b.onclick = () => { let i = shown.findIndex(g => initial(g) === c); if (i < 0) i = shown.findIndex(g => c !== "#" && initial(g) > c); if (i >= 0) { $("list").scrollTop = i * ROW; focus = i; } }; return b; }));
 
 function chosen() { return [...picked].map(i => byId.get(i)).filter(Boolean); }
 function summary() {
-  const n = shown.reduce((s, g) => s + picked.has(g.id), 0); const free = tab === "stick" ? 0 : shown.length;
+  const whole = shown.filter(inAll), n = whole.reduce((s, g) => s + ticks().has(g.id), 0), free = whole.length, here = tab === "stick";
   $("all").checked = n > 0 && n === free; $("all").indeterminate = n > 0 && n < free; $("all").disabled = !free;
-  $("all").hidden = tab === "stick"; $("count").textContent = tab === "stick" ? `${many(shown.length, "game")} on your stick` : `Tick all ${many(free, "game")} in this list`; $("more_").textContent = "";
+  $("count").textContent = `Tick all ${many(free, "game")} in this list`; $("more_").textContent = "";
+  $("copy").hidden = $("too").hidden = here; $("remove").hidden = !here; if (here) return removable();
   const l = chosen(), files = new Map(); for (const g of l) { for (const d of g.disks) files.set(d.path, d.size); }
   const need = [...files.values()].reduce((a, b) => a + b, 0), s = state.stick, full = s.ok && need > s.free;
   const out = [];
@@ -403,17 +421,24 @@ function summary() {
   $("copy").textContent = l.length ? `Copy ${many(l.length, "game")} to stick` : "Copy to stick"; $("copy").disabled = !s.ok || !files.size || full || scan.running; $("none").hidden = !picked.size;
 }
 
+function removable() { // the bar at the bottom of the tab "On your stick"
+  const l = [...leaving].map(i => byId.get(i)).filter(Boolean), s = state.stick, n = many(l.length, "game");
+  $("sum").replaceChildren(...!s.ok ? [el("strong", "Choose your USB stick at the top")] : !l.length ? [el("strong", "Tick games to remove them from the stick"), el("span", ` · ${size(s.free)} free`, "dim")]
+    : [el("strong", n + " ticked to remove"), el("span", ` · ${size(l.reduce((a, g) => a + g.size, 0))} · ${size(s.free)} free now`, "dim")]);
+  $("remove").textContent = l.length ? `Remove ${n} from stick…` : "Remove from stick…"; $("remove").disabled = !s.ok || !l.length || scan.running; $("none").hidden = !leaving.size;
+}
+
 // ---------- the game on the right ----------
 let aboutNow = null, aboutLater, aboutKey = "";
 function about(g) {
-  const k = g ? [g.id, picked.has(g.id), g.stick, state.details].join() : "none" + state.details; if (k === aboutKey) return; aboutKey = k;
+  const on = g && (can(g) ? picked : leaving), k = g ? [g.id, on.has(g.id), g.stick, state.details].join() : "none" + state.details; if (k === aboutKey) return; aboutKey = k;
   const same = aboutNow && g && aboutNow.id === g.id && aboutNow.details === state.details; clearTimeout(aboutLater);
   if (!g) { aboutNow = null; $("info").replaceChildren(el("p", "Click a game to see more about it. Use its tick box to choose it.", "dim")); return; }
-  const top = el("div", undefined, "title"), b = el("button", picked.has(g.id) ? "Untick" : "Tick this game", picked.has(g.id) ? "" : "main");
-  const say_ = !can(g) ? el("div", "✓ On your stick", "ok") : b; b.onclick = () => { picked.has(g.id) ? picked.delete(g.id) : picked.add(g.id); changed(); }; if (can(g)) b.setAttribute("aria-pressed", picked.has(g.id));
+  const top = el("div", undefined, "title"), b = el("button", on.has(g.id) ? "Untick" : can(g) ? "Tick this game" : "Tick to remove", on.has(g.id) || !can(g) ? "" : "main");
+  b.onclick = () => { on.has(g.id) ? on.delete(g.id) : on.add(g.id); changed(); }; b.setAttribute("aria-pressed", on.has(g.id));
   let more = $("more-info"); if (!same || !more) { more = el("div"); more.id = "more-info"; }
   const file = el("div", undefined, "file"); for (const d of g.disks) file.append(el("div", d.path));
-  top.append(el("h2", g.name), say_); $("info").replaceChildren(top, more, file);
+  top.append(el("h2", g.name), b); if (!can(g)) file.prepend(el("div", "✓ On your stick", "ok")); $("info").replaceChildren(top, ...(g.installer ? [el("p", INSTALLER, "bad")] : []), more, file);
   if (same) return;
   aboutNow = { id: g.id, details: state.details }; $("info").scrollTop = 0;
   if (!state.details) { const get = el("button", "Get game types and pictures"); get.onclick = getDetails; more.append(el("p", "Pictures and descriptions come from the LaunchBox games database, one download of about 110 MB.", "dim"), get); return; }
@@ -450,6 +475,7 @@ function pathRow(icon, path, note, cls, button) {
   v.setAttribute("viewBox", "0 0 20 20"); v.setAttribute("aria-hidden", "true"); q.setAttribute("d", ICON[icon]); q.setAttribute("fill-rule", "evenodd"); v.append(q);
   d.append(v, el("span", path, "p"), el("span", note, "c " + cls), button || el("span")); return d;
 }
+let ejecting = false;
 function top_() {
   $("sources").replaceChildren(...state.sources.map(s => {
     const c = !s.ok ? ["folder not found", "bad"] : scan.running || s.games < 0 ? ["searching…", "dim"] : s.games ? [many(s.games, "game"), "ok"] : s.in ? ["part of a folder above or below", "dim"] : ["no games in this folder", "bad"];
@@ -459,8 +485,11 @@ function top_() {
   $("rescan").hidden = !state.sources.length; $("rescan").disabled = scan.running; looking();
   const s = state.stick;
   $("stick").replaceChildren(s.path ? pathRow("stick", s.path, !s.ok ? "not connected" : scan.running ? "looking…" : many(s.games, "game"), s.ok ? "ok" : "bad") : el("div", "No stick chosen yet.", "none"));
-  $("onstick").textContent = !s.ok ? "" : [size(s.free) + " free", s.launcher ? `Amiga Game Manager ${s.version ? s.version + " " : ""}is on it` : "Amiga Game Manager is not on it, but you can still copy games", scan.running || !s.games ? "" : s.noCover ? `${s.noCover.toLocaleString()} without a cover or details` : "all with a cover and details"].filter(Boolean).join(" · ");
+  $("onstick").textContent = !s.ok ? "" : [size(s.free) + " free", s.launcher ? `Amiga Game Manager ${s.version ? s.version + " " : ""}is on it` : "Amiga Game Manager is not on it, but you can still copy games", scan.running || !s.games ? "" : s.noCover ? `${s.noCover.toLocaleString()} without a cover, details or screenshots` : "all with a cover, details and screenshots"].filter(Boolean).join(" · ");
+  if (s.canPrepare && !scan.running) { const d = el("div", undefined, "prepare"), b = el("button", "Prepare this stick…", "main"); b.onclick = askPrepare; d.append(el("span", s.empty ? "This stick is empty." : "This stick isn't ready for the THEA1200 yet."), b); $("stick").append(d); }
   $("covers").hidden = !s.ok || !s.games; $("covers").disabled = scan.running || !s.noCover;
+  if (ejecting) $("onstick").textContent = "Trying to eject the stick. Leave it in for now…";
+  $("eject").hidden = !s.canEject; $("eject").disabled = scan.running || ejecting; $("eject").textContent = ejecting ? "Ejecting…" : "Eject stick";
 }
 function looking() { // the folder that is being read now
   $("looking").textContent = scan.running && state.sources.length ? "Looking in " + (scan.folder || "…") : state.sources.length ? "Folders inside these are searched too." : ""; $("looking").title = scan.running ? scan.folder || "" : "";
@@ -489,6 +518,12 @@ async function browse(kind) {
   } finally { for (const b of l) b.disabled = false; }
 }
 $("addSource").onclick = guard(() => browse("add")); $("pickStick").onclick = guard(() => browse("stick"));
+$("eject").title = "Makes the stick safe to take out";
+$("eject").onclick = guard(async () => {
+  ejecting = true; top_();
+  try { await api("eject", {}); } finally { ejecting = false; await load(); }
+  say("You can take the stick out now.");
+});
 $("chGo").onsubmit = e => { e.preventDefault(); guard(() => openDir($("chPath").value))(); };
 $("chCancel").onclick = () => $("chooser").close(); $("msgOk").onclick = () => $("message").close();
 $("chOk").onclick = guard(async () => { await api(choose, { path: at }); $("chooser").close(); await load(); });
@@ -506,6 +541,28 @@ function versions() {
   $("newest").textContent = `This is Companion ${state.version}. ` + (!u.on ? "" : !u.checked ? "The newest versions aren't known now." : l.length ? "See the top of the window." : "Nothing newer was found.");
 }
 $("checkNew").onchange = guard(async () => { $("checkNew").disabled = true; try { await api("updates", { path: $("checkNew").checked ? "on" : "off" }); } finally { $("checkNew").disabled = false; } await load(); });
+let prState = "";
+const OWNWB = "There are thea1200_system files on this stick that aren't from Amiga Game Manager. They are probably your own Workbench. They stay as they are, so Amiga Game Manager starts from Media Access, and not by itself at power-on.";
+function prShow(st, title, text, list, note) {
+  $("prWarn").hidden = true;
+  prState = st; $("prTitle").textContent = title; $("prText").textContent = text; $("prList").replaceChildren(...list.map(t => el("li", t))); $("prNote").textContent = note;
+  $("prText").hidden = !text; $("prList").hidden = !list.length; $("prNote").hidden = !note; $("prBar").hidden = st !== "busy"; $("prGo").hidden = st === "busy"; $("prCancel").hidden = st !== "ask";
+  $("prGo").textContent = st === "ask" ? "Prepare stick" : st === "done" ? "Choose games" : "Close";
+  if (!$("preparing").open) $("preparing").showModal();
+}
+function askPrepare() {
+  const s = state.stick, v = state.updates.stick;
+  prShow("ask", `Prepare ${s.path} for the THEA1200?`, "This puts on the stick:", [`Amiga Game Manager${v ? " " + v : ", the newest version"}, from its own page on GitHub`, s.package ? "The WHDLoad package is there already and stays as it is" : `WHDLoad package 1.0.0, from Retro Games' website (4 MB)`], "Nothing on the stick is erased or replaced. No games are included: you add your own afterwards.");
+  $("prWarn").hidden = !s.ownWorkbench; $("prWarn").replaceChildren(el("b", "Warning: "), OWNWB);
+}
+$("prCancel").onclick = () => $("preparing").close(); $("preparing").oncancel = e => { if (prState === "busy") e.preventDefault(); };
+$("prGo").onclick = async () => {
+  if (prState !== "ask") return $("preparing").close();
+  prShow("busy", "Preparing your stick", "Leave the stick in until this is done.", [], "");
+  try { const v = await api("prepare", {}); prShow("done", "Your stick is ready", "", [`Amiga Game Manager ${v} and the WHDLoad package are on it.`, "Every new file was read back and checked."].concat(state.stick.ownWorkbench ? "Start it from Media Access. Your own Workbench is still there." : []), "Next: tick the games you want and copy them. Then eject the stick and put it in the THEA1200."); }
+  catch (x) { prShow("failed", "The stick is not ready", x.message, [], ""); }
+  load().catch(() => {});
+};
 let upState = "";
 function upShow(st, title, text) {
   upState = st; $("upTitle").textContent = title; $("upText").textContent = text; $("upBar").hidden = st !== "busy";
@@ -546,13 +603,41 @@ function covering(c, copied) { // copied: the copy that it follows
   if (closed || !c.running && !c.finished) return;
   if (!$("copying").open) $("copying").showModal();
   const no = [...(copied ? copied.problems || [] : []), ...(c.missing || [])], lost = (c.missing || []).length, mb = c.step.startsWith("Downloading the games");
-  $("cpTitle").textContent = c.running ? (c.kind === "details" ? "Getting game types and pictures" : "Getting covers and details") : c.error ? copied ? "Games copied, but not all covers" : "That didn't work" : c.stopped ? copied ? "Games copied, covers stopped" : "Stopped" : c.kind === "details" ? "Game types and descriptions added" : copied ? copied.problems ? "Copied, but some files were left out" : "Games and covers copied" : "Covers and details added";
+  $("cpTitle").textContent = c.running ? (c.kind === "details" ? "Getting game types and pictures" : "Getting covers and screenshots") : c.error ? copied ? "Games copied, but not all covers" : "That didn't work" : c.stopped ? copied ? "Games copied, covers stopped" : "Stopped" : c.kind === "details" ? "Game types and descriptions added" : copied ? copied.problems ? "Copied, but some files were left out" : "Games and covers copied" : "Covers, screenshots and details added";
   if (c.running && !c.all) $("cpBar").removeAttribute("value"); else { $("cpBar").max = c.all || 1; $("cpBar").value = c.all ? c.done : 1; }
   $("cpStop").hidden = !c.running; $("cpClose").hidden = c.running;
   $("cpText").textContent = c.running ? c.step + (c.all ? `: ${mb ? size(c.done) + " of " + size(c.all) : c.done.toLocaleString() + " of " + c.all.toLocaleString()}` : "") + "."
     : c.kind === "details" ? c.error ? c.error + "." : c.stopped ? "Nothing was changed." : `Found ${many(c.notes, "game")} of your ${games.length.toLocaleString()}. Click a game to see its picture and description.`
-    : (copied ? `${many(copied.done, "file")} copied${copied.skipped ? `, ${copied.skipped.toLocaleString()} already there` : ""}. ` : "") + `${c.error ? c.error + ". " : ""}Added ${many(c.pictures, "cover")} and details for ${many(c.notes, "game")}.` + (lost ? ` Nothing or only part was found for ${lost.toLocaleString()}, listed here and in Covers/Not found.txt.` : c.stopped || c.error ? " Get covers again to carry on." : " Eject the stick before you take it out.");
+    : (copied ? `${many(copied.done, "file")} copied${copied.skipped ? `, ${copied.skipped.toLocaleString()} already there` : ""}. ` : "") + `${c.error ? c.error + ". " : ""}Added ${many(c.pictures, "cover")}, screenshots for ${many(c.shots, "game")} and details for ${many(c.notes, "game")}.` + (lost ? ` Nothing or only part was found for ${lost.toLocaleString()}, listed here and in Covers/Not found.txt.` : c.stopped || c.error ? " Get covers again to carry on." : " Eject the stick before you take it out.");
   $("problems").hidden = !no.length; if (!c.running) $("problems").replaceChildren(...no.map(p => el("li", p)));
+}
+
+// ---------- removing from the stick ----------
+let asked = null;
+$("remove").onclick = guard(async () => {
+  $("remove").disabled = true;
+  try { asked = await api("unstick", { ids: [...leaving] }); } finally { summary(); }
+  const l = asked.games, only = l.filter(g => g.only).length, saves = l.filter(g => g.saves).length, one = l.length === 1;
+  $("rmTitle").textContent = `Remove ${many(l.length, "game")} from your stick?`; $("rmGo").textContent = `Remove ${many(l.length, "game")}`;
+  $("rmText").textContent = `This deletes ${one ? "this game" : "these games"} from ${state.stick.path}, with ${one ? "its cover, screenshots and description" : "their covers, screenshots and descriptions"}. It frees ${size(asked.bytes)}. The games in your own folders stay as they are.`;
+  $("rmOnly").hidden = !only; $("rmOnly").textContent = (one ? "This game is" : only === l.length ? "All of them are" : `${only.toLocaleString()} of them ${only === 1 ? "is" : "are"}`) + " in none of your folders, so the stick may have your only copy.";
+  $("rmList").replaceChildren(...l.map(g => { const r = el("li", g.name); r.append(el("small", g.file + (g.only ? " · not in your folders" : "") + (g.saves ? " · has saved games" : ""))); return r; }));
+  $("rmKept").hidden = !asked.kept; $("rmKept").textContent = `${many(asked.kept, "disk")} will stay, because another version on the stick needs ${asked.kept === 1 ? "it" : "them"}.`;
+  $("rmToo").checked = false; $("rmSaves").hidden = !saves; $("rmSavesText").textContent = one ? "Delete its saved games too" : `Delete their saved games too (${many(saves, "game")} ${saves === 1 ? "has" : "have"} some)`;
+  $("removing").showModal(); $("rmList").scrollTop = 0;
+});
+$("rmCancel").onclick = () => $("removing").close();
+$("rmGo").onclick = guard(async () => { $("removing").close(); closed = false; await api("unstickNow", { key: asked.key, saves: $("rmToo").checked && !$("rmSaves").hidden }); });
+function removed(c) {
+  if (c.running) closed = false;
+  if (closed) return;
+  if (!$("copying").open) $("copying").showModal();
+  const bad = c.problems || [], left = c.games - c.done;
+  $("cpTitle").textContent = c.running ? "Removing games from the stick" : c.error ? "Removing stopped" : c.stopped ? "Stopped" : left ? "Some games were not removed" : bad.length ? "Games removed, but some files stayed" : "Games removed";
+  $("cpBar").max = c.games || 1; $("cpBar").value = c.done; $("cpStop").hidden = !c.running; $("cpClose").hidden = c.running;
+  $("cpText").textContent = c.running ? `${c.done.toLocaleString()} of ${many(c.games, "game")}. ${c.current}`
+    : `${c.error ? c.error + " " : ""}${many(c.done, "game")} removed, ${size(c.bytes)} freed.${left ? ` ${many(left, "game")} not removed.` : ""} Eject the stick before you take it out.`;
+  $("problems").hidden = !bad.length; $("problems").replaceChildren(...bad.map(p => el("li", p)));
 }
 
 // ---------- news from the program ----------
@@ -560,20 +645,22 @@ let chain = Promise.resolve(), last = "";
 let stay = 0, newsNo = 0;
 async function news(m) {
   const was = scan.running; scan = m.scan; looking();
-  $("status").textContent = scan.running ? `Looking: ${scan.files.toLocaleString()} files` + (scan.zipsAll ? `, opened ${scan.zips.toLocaleString()} of ${scan.zipsAll.toLocaleString()} zips` : "") : scan.quiet ? "Checking your folders for changes…" : scan.ignored ? `${many(scan.ignored, "file")} skipped` : "";
+  $("status").textContent = scan.running ? `Looking: ${scan.files.toLocaleString()} files` + (scan.zipsAll ? `, opened ${scan.zips.toLocaleString()} of ${scan.zipsAll.toLocaleString()}` : "") : scan.quiet ? "Checking your folders for changes…" : scan.ignored ? `${many(scan.ignored, "file")} skipped` : "";
   $("status").title = "Skipped: .zip files without an .adf and kinds that Amiga Game Manager can't play, such as .lzx, .dms and .ipf";
   if (scan.errors && !scan.running && !scan.quiet) { const b = el("button", `${many(scan.errors.length, "file")} not readable`, "link"); b.onclick = () => say(scan.errors.join("\n")); $("status").append(" ", b); }
   if (m.list !== listNo) {
     let less = false; listNo = m.list; games = (await api("games")) || []; byId = new Map(); state = await api("state"); versions();
     for (const g of games) { g.set = new Set(g.marks || []); g.langs ||= ["en"]; g.size = g.disks.reduce((s, d) => s + d.size, 0); g.text = (g.name + " " + g.file + " " + (g.maker || "") + " " + (g.genres || []).join(" ")).toLowerCase(); byId.set(g.id, g); if (!can(g) && picked.delete(g.id)) less = true; }
+    for (const i of leaving) if (!byId.has(i) || can(byId.get(i))) leaving.delete(i);
     if (less) api("select", { ids: [...picked] }).catch(() => {});
     top_(); filters(); apply(true); about(aboutNow ? byId.get(aboutNow.id) : null);
   } else if (was !== scan.running) { top_(); draw(); summary(); }
-  if (m.covers.after && !m.copy.running) covering(m.covers, m.copy);
+  if (m.remove.running || m.remove.finished) { last = "remove"; removed(m.remove); }
+  else if (m.covers.after && !m.copy.running) covering(m.covers, m.copy);
   else if (m.covers.running || last === "covers" && !m.copy.running) { last = "covers"; covering(m.covers); } else { if (m.copy.running) last = "copy"; copying(m.copy); }
   if (m.news !== newsNo) { newsNo = m.news; await load(); }
   // last, so that it opens on top of the copy window
-  if (m.stay > stay) { stay = m.stay; say(m.updating ? "Your stick is still being updated. Wait until that's done. Then you can close this window." : m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
+  if (m.stay > stay) { stay = m.stay; say(m.preparing ? "Your stick is still being prepared. Wait until that's done. Then you can close this window." : m.ejecting ? "The stick is still being ejected. Wait until that's done. Then you can close this window." : m.updating ? "Your stick is still being updated. Wait until that's done. Then you can close this window." : m.remove.running ? "Games are still being removed from the stick. Wait until that's done, or press Stop first. Then you can close this window." : m.copy.running ? "Your games are still being copied to the stick. Wait until that's done, or press Stop first. Then you can close this window." : "The covers are still being saved on the stick. Wait until that's done, or press Stop first. Then you can close this window."); }
 }
 (async () => {
   state = await api("state"); $("getCovers").checked = state.getCovers; picked = new Set(state.selected || []); top_(); versions(); filters(); apply();

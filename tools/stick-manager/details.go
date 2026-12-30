@@ -219,7 +219,7 @@ func (a *App) startDetails() error {
 		return err
 	}
 	a.stopWork.Store(false)
-	a.covers = CoverState{Kind: "details", Running: true}
+	a.covers, a.remove = CoverState{Kind: "details", Running: true}, RemoveState{}
 	tell := func(f func(*CoverState)) { a.mu.Lock(); f(&a.covers); a.mu.Unlock() }
 	go func() {
 		x, err := freshIndex(a.home, tell, a.stopWork.Load)

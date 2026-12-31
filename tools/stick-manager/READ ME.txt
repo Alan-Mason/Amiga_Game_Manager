@@ -1,4 +1,4 @@
-AMIGA GAME MANAGER COMPANION 0.15 (test version)
+AMIGA GAME MANAGER COMPANION 0.16 (test version)
 Choose Amiga games from folders on your computer and copy them to the USB stick for Amiga Game Manager on THEA1200.
 
 START IT
@@ -30,6 +30,7 @@ USE IT
      picture to see it larger. "Get game types and pictures" fetches the
      LaunchBox Games Database for that, about 110 MB. Pictures are fetched when you click a game, and kept.
   4. Copy to stick. WHDLoad games go in the folder WHDLoad, floppy games in ADF, with all their disks.
+     From a folder named Demos, Music or Programs, they go to a folder with that name inside WHDLoad or ADF.
      With "Get covers, screenshots and descriptions too" ticked, a cover, up to two screenshots, a date and a
      description for those games follow.
   5. Get covers: adds a cover, screenshots, date and description for every game on the stick without them, also for games
@@ -49,7 +50,7 @@ GOOD TO KNOW
     Amiga Game Manager stay, unless you tick the box to delete them too. What a WHDLoad game saved by itself always stays.
     A floppy disk that another version on the stick needs stays as well.
   - When there is a newer Companion or a newer Amiga Game Manager, a line at the top says so. "Update stick" replaces
-    only the program's own files in AGM Data, and READ ME.txt. Your games, covers, saves, favourites and settings stay.
+    only the program's own files in AGM Data, its start files, and READ ME.txt. Your own Workbench, games, covers, saves, favourites and settings stay.
     A newer Companion you install yourself, with the button "Download".
   - The tabs WHDLoad and ADF show what you can copy. "On your stick" shows what is there already.
     That compares file names and sizes, so a renamed file or another version counts as a different game.

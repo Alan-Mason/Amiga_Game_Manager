@@ -35,7 +35,7 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 - Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with HOME + R.
 - Picks the Amiga and Kickstart for each floppy game: A500, A500 Plus or A1200. You can choose another one.
 - Settings for each game: speed, Amiga model, autofire, gamepad type, 50 or 60 Hz, scanlines and more. Fast mode also makes the floppy drives quicker and silent.
-- Never changes your `.adf` files. If a game saves on its disk, the saved copy is kept separately.
+- Never changes your `.adf` files. If a game saves on its disk, the saved copy is kept separately. A game that wants an empty disk to save on can get one.
 - Can use a newer WHDLoad than the one in Retro Games' package.
 
 **Saved games**
@@ -49,14 +49,16 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 - Three layouts: carousel, tiles and list.
 - Tabs for all games, favourites, WHDLoad and ADF.
 - A filter by type of game, such as puzzle, shooter or platform.
+- Separate groups for games, demos, music and programs, by the folder they are in, such as `WHDLoad/Demos` or `ADF/Music`.
 - Favourites, and jumping from letter to letter.
-- Covers, screenshots, release dates, makers and descriptions.
+- Covers, screenshots, release dates, makers and descriptions. A game without a cover gets a picture with its name.
 
 **The rest**
 - Works with THEGamepad or a keyboard. The buttons on screen have the gamepad's colours.
 - Eight Amiga style themes: dusk, grid, copper bars, plasma, floppy disks, blue, grey and demo. The last three also have square boxes and a pixel font from the Amiga scene.
 - Can start by itself when you switch the THEA1200 on.
 - Opens the THEA1200's own Workbench when you want it.
+- Switches the THEA1200 off from the menu, and closes the stick first.
 - Help page and version number on screen, and a log file if something goes wrong.
 
 ## Screenshots
@@ -77,15 +79,15 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![Searching for TU, with the letters on the screen and the four games that fit](docs/search.jpg)
 
-**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model and more), the controls (autofire, gamepad type, second gamepad or mouse) and the screen (50 or 60 Hz, whole picture, pixels, scanlines).
+**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model, a blank save disk and more), the controls (autofire, gamepad type, second gamepad or mouse) and the screen (50 or 60 Hz, whole picture, pixels, scanlines).
 
 ![The settings of one game, with the pages Game, Controls and Screen](docs/settings.jpg)
 
-**Layout, type of game and theme:** press MENU or Esc.
+**Layout, type of game and theme:** press MENU or Esc. The buttons at the top and with the game show what to press for them, on the gamepad and on the keyboard.
 
-![The menu, with the settings for this game, the list of games and the program](docs/menu.jpg)
+![The list of games, with the buttons of the game under it and the menu open](docs/menu.jpg)
 
-**Themes:** press F5, or use the menu, to choose one of eight from a list. Each one shows as you move over it. These are blue, grey and demo:
+**Themes:** in the menu, change it with Left and Right, or press F5 for a list. There are eight, and each one shows at once. These are blue, grey and demo:
 
 ![The blue, grey and demo themes, each with the carousel and the list](docs/looks.jpg)
 
@@ -93,7 +95,7 @@ And these are dusk, grid, copper bars, plasma and floppy disks:
 
 ![The five themes with their own background](docs/backgrounds.jpg)
 
-*Made with version 0.27 on a PC, with example games and saves. The covers and game pictures belong to their owners and are only here to show how the program looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
+*Made with version 0.28 on a PC, with example games and saves. The covers and game pictures belong to their owners and are only here to show how the program looks. Games and covers are not included. If you own one and want it removed, please open an issue.*
 
 ## Install it
 
@@ -107,7 +109,7 @@ The controls, saving, speed settings and cover file names are in [`stick/READ ME
 
 ## Open the THEA1200's own Workbench
 
-1. In the launcher, press **MENU** on the gamepad or **Esc** on the keyboard, and choose **Go to the THEA1200's Workbench**. The launcher closes.
+1. In the launcher, press **MENU** on the gamepad or **Esc** on the keyboard, and choose **THEA1200's Workbench**. The launcher closes.
 2. In the THEA1200's own menu, choose **Switch to Workbench mode**, or **Start Workbench** if you see that instead.
 3. The first time, wait while the THEA1200 copies its Workbench to the stick. This needs some free space.
 
@@ -145,4 +147,4 @@ Copyright (C) 2026 Alan-Mason. Both programs are free to use, with no warranty.
 - **Amiga Game Manager up to 0.27 and the Companion up to 0.15** are free software under the [GNU GPL version 3](LICENSE-GPL-3.txt), and [their source](https://github.com/Alan-Mason/Amiga_Game_Manager/tree/v0.27) stays available.
 - **Newer versions** have [their own licence](LICENSE), and their source is not public. You may pass on complete, unchanged copies for free, but not sell them or share changed versions.
 
-The parts made by others keep their own licences, and the source of BusyBox is in [third-party/busybox](third-party/busybox).
+The parts made by others keep their own licences.

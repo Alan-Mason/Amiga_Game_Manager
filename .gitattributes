@@ -7,7 +7,7 @@ stick/**/*.txt text eol=crlf
 *.sh text eol=lf
 *.uae text eol=lf
 *.cfg text eol=lf
-"stick/AGM Data/busybox" binary
 *.ttf binary
 *.zip binary
-src/starter/LauncherStart binary
+"stick/AGM Data/splash" binary
+*.png binary

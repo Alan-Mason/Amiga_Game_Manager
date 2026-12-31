@@ -4,6 +4,31 @@ What changed in each release, the newest first. The files are on the [releases p
 
 Amiga Game Manager, the program on the USB stick, and the Companion, the app for your computer, have their own version numbers.
 
+## [0.28](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.28) · 31 December 2026
+
+Amiga Game Manager 0.28, Companion 0.16
+
+### Fixed
+
+- Floppy games at normal speed have the sound of the drive ([#49](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/49)). It was never turned on. Fast mode stays silent.
+- **THEA1200's Workbench** could lead back to the THEA1200's games when its Work drive was on the stick without its system drive. That Work drive now goes to `AGM Data/Old Workbench`, so the THEA1200 can make both again.
+
+### Added
+
+- A blank save disk for floppy games that want to save on a disk of their own, such as Ultimate Soccer Manager ([#45](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/45)). Hold A on the game and set **Save disk** to On. The disk comes after the game's last one: use HOME + R when the game asks for it. What is saved on it stays on the stick, in `AGM Data/Saved disks`.
+- Groups for games, demos, music and programs, at the top of the list **Type of game** ([#9](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/9)). The folder decides: put demos in a folder `Demos` and music disks in a folder `Music`, at the top of the stick or inside `WHDLoad` or `ADF`. The groups only show when the stick has more than games.
+- **Switch off** in the menu closes the stick and switches the THEA1200 off ([#58](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/58)). It asks for a second press first.
+- The Companion keeps demos, music and programs apart: from a folder with such a name on your computer, they go to a folder `Demos`, `Music` or `Programs` inside `WHDLoad` or `ADF` on the stick. Files that are already on the stick stay where they are.
+
+### Changed
+
+- A picture with a loading bar shows while Amiga Game Manager starts, instead of an Amiga shell window ([#54](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/54)). **Update stick** in the new Companion also replaces the start files that this needs.
+- New look for the menu and the bottom bar ([#39](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/39)). Everything you can do with a game is under it or beside it, with the button and the key to press. Search, type of game, layout and the menu are at the top. The bottom bar shows how to get around. All buttons work as before.
+- Games without a cover get a nicer picture: a joystick in front of a sunset, with the name of the game. The colours differ from game to game ([#51](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/51)).
+- Change the theme in the menu with Left and Right, like the layout. F5 still opens the list.
+- Amiga Game Manager starts with one small program of its own now, instead of two scripts and BusyBox ([#53](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/53)). **Update stick** in Companion 0.16 takes the old files off the stick. With an older Companion the update works too, but the old start files stay, and you don't see the start picture.
+- New [licence](LICENSE): both programs stay free to use, and you may pass on unchanged copies for free, but not sell them or share changed versions. The source of new versions is not public. Versions up to 0.27 and Companion 0.15 stay free software under the GNU GPL version 3.
+
 ## [0.27](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.27) · 30 December 2026
 
 Amiga Game Manager 0.27, Companion 0.15

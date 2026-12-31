@@ -8,12 +8,12 @@ You don't need it to play: you can also copy games to the stick by hand.
 
 **[Download for Windows (.exe)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Windows.exe)** · **[Download for Mac (.dmg)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Mac.dmg)** · **[Download for Linux (.tar.gz)](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/latest/download/Amiga-Game-Manager-Companion-Linux.tar.gz)** · **[Report a problem](https://github.com/Alan-Mason/Amiga_Game_Manager/issues)**
 
-> **Test version.** Tried on Windows. The Mac version has worked for a few people, on a Mac mini with an M2 for example. The Linux version is new: it has been tried on test systems with Ubuntu and Debian, and one person has opened it with their own USB stick. Linux on ARM hasn't been tried. **Prepare this stick**, **Eject stick** and **Remove from stick** work with real sticks on Windows, but have only been tried with test disks on Mac and Linux.
+> **Test version.** Tried on Windows. The Mac version has worked for a few people, on a Mac mini with an M2 for example. The Linux version is new: it has been tried on test systems with Ubuntu and Debian, and one person has opened it with their own USB stick. Linux on ARM hasn't been tried. **Prepare this stick**, **Eject stick**, **Update stick** and **Remove from stick** work with real sticks on Windows. On a Mac, **Update stick** and **Remove from stick** have worked for one person. The rest has only been tried with test disks on Mac and Linux.
 
 ## Features
 
 - Finds WHDLoad games (`.lha`) and floppy games (`.adf`, or `.zip` with the `.adf` inside) in your folders and the folders inside them.
-- Copies the games you tick to the right folder on the stick, with all their disks.
+- Copies the games you tick to the right folder on the stick, with all their disks. Demos, music and programs, by the name of the folder they come from, get a folder of their own there, which Amiga Game Manager shows as a group.
 - Adds a cover, release date, type and description for each copied game. **Get covers** does the same for games that were on the stick already.
 - Shows pictures and a description before you choose, from the LaunchBox Games Database.
 - Filters by type of game, AGA or older Amigas, CD32, CDTV, NTSC, language, year, number of disks and Kickstart. They go by what the file names say, and the types come from LaunchBox.
@@ -30,7 +30,7 @@ You don't need it to play: you can also copy games to the stick by hand.
 
 ![After copying: 7 files copied, with covers, screenshots and details for 7 games](../../docs/companion-copied.jpg)
 
-*Made with version 0.15 and example files. The covers and game pictures belong to their owners and are only here to show how the program looks.*
+*Made with version 0.16 and example files. The covers and game pictures belong to their owners and are only here to show how the program looks.*
 
 ## Install it
 

@@ -1,4 +1,4 @@
-AMIGA GAME MANAGER 0.27 (test version)
+AMIGA GAME MANAGER 0.28 (test version)
 For the THEA1200. Unofficial, and not connected to the owners of the Amiga or THEA1200 names. Test version: most games are untested. Use a spare USB stick.
 
 Setting up a stick for the first time? See FIRST INSTALL.txt. It also explains how to add a newer WHDLoad.
@@ -32,9 +32,10 @@ KEYS
   F5                  themes
   B or F7             saved games
   HOME or F6          resume the paused game
-  Esc or MENU         menu: settings for this game, layout, type of game, theme, help, Workbench, leave
+  Esc or MENU         menu: settings for this game, layout, type of game, theme, help, Workbench, leave, switch off
   F10                 help page with all buttons
-  The bottom row shows the buttons you need most, for the gamepad or the keyboard, whichever you used last.
+  The buttons at the top and with the game show what to press for them, and the bottom row shows how to get around.
+  Each one shows the button on the gamepad and the key on the keyboard.
   In a game, HOME or the game's own quit key should bring you back to the launcher.
   A WHDLoad game can show a black screen for half a minute or more while it loads. That is normal.
   The launcher says so with your first game only. To see that message again, delete the line   black-screen-told *   from AGM Data/my games.txt.
@@ -58,15 +59,20 @@ THE MENU
   The layout is remembered. The tab and the type start at All again each time.
   The types come from the first line of each game's .nfo file in Covers, which the two tools below make.
   Games without one are under "Type not known".
+  Demos, music and programs have their own lines at the top of that list. They show once the stick has any. The folder decides:
+    Demos, Music or Programs    at the top of the stick, or inside WHDLoad or ADF. Names such as "Amiga - Demos - Music" work too.
+    Everything else is under Games. .zip files with floppies are only found inside ADF, so put those in ADF/Demos or ADF/Music.
 
 THEMES
-  Press F5, or choose "Theme" in the menu (MENU or Esc). Go up and down the list to see each theme.
+  In the menu (MENU or Esc), change "Theme" with Left and Right. Each one shows at once. F5 opens them as a list.
   A or Enter keeps it, B or Esc goes back to the one you had. Your choice is remembered.
     Dusk, grid, copper bars, plasma, floppy disks     round corners, each with its own background
     Blue, grey                                        square boxes, few colours and a pixel font
     Demo                                              the same font, with colour bars and stars on black
 
 SWITCHING OFF
+  Press MENU or Esc, choose "Switch off" and press again to confirm. Wait until the power light is off before you take the stick out.
+  If it is still on after half a minute, use the power button. You can also do without the menu:
   Press HOME to leave the game first. Then wait until you see the list of games and the drive light has stopped flashing.
   You can switch the THEA1200 off right there. If Windows still wants to scan and fix the stick, let it. That is safe.
 
@@ -81,7 +87,7 @@ SAVING WHILE YOU PLAY
 
 THE THEA1200'S OWN WORKBENCH
   To open it:
-    1. In the launcher, press MENU or Esc and choose "Go to the THEA1200's Workbench". The launcher closes.
+    1. In the launcher, press MENU or Esc and choose "THEA1200's Workbench". The launcher closes.
     2. In the THEA1200's own menu, choose "Switch to Workbench mode", or "Start Workbench" if you see that instead.
     3. The first time, wait while the THEA1200 copies its Workbench to the stick. This needs some free space.
   To go back to the launcher, save your work, close your programs, then do one of these:
@@ -101,6 +107,9 @@ ADF GAMES
   Does a game not start? Hold A or Enter on it and try another "Amiga model". WHDLoad games choose their own Kickstart.
   A game that saves on its disk never changes your .adf file. The saved copy is in AGM Data/Saved disks.
   Delete that copy to go back to the original disk.
+  Some games want an empty disk to save on. Hold A or Enter on the game and set "Save disk" to on. The blank disk comes after
+  the game's last disk: when the game asks for it, use HOME + R until it is in. It is already formatted, and a game can format
+  it again. It is kept as "save disk.adf" in AGM Data/Saved disks, in the folder of the game. Delete it to get a new, blank one.
   Favourites, the layout and the theme are in AGM Data/my games.txt.
 
 SPEED
@@ -119,6 +128,7 @@ SETTINGS FOR EACH GAME
       Amiga model           ADF games only: which Amiga and Kickstart
       Exact timing          for demos and games that flicker or go wrong. It needs much more power, so a game can get too slow.
       Faster graphics chip  can make a slow game quicker, or spoil its picture
+      Save disk             ADF games only: an extra, blank disk for a game that saves on a disk of its own
     CONTROLS
       Gamepad type          joystick, or the CD32's gamepad for games that use all its buttons
       Autofire              fires again and again, while you hold fire or all the time
@@ -146,7 +156,7 @@ COVERS, SCREENSHOTS, DATES AND DESCRIPTIONS
   Lemmings_v1.0.nfo is a text file: line 1 shows under the name, the rest is the description.
   For the type filter, end line 1 with the type, for example:   1991  ·  Psygnosis  ·  Puzzle
   For an ADF game, leave the disk number out: Turrican.jpg for Turrican (Disk 1 of 2).adf.
-  Games without a picture get a plain card with their name.
+  Games without a picture get one of a joystick in front of a sunset, with their name.
 
 IF IT GOES WRONG
   Nothing is written to the THEA1200 itself. Switch it off, take the stick out, and it is as it was.

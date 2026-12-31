@@ -11,7 +11,7 @@ This guide sets up a USB stick with Amiga Game Manager, from an empty stick to y
 
 ## 1. Format the stick
 
-**Already have a stick with games that the THEA1200 can read?** Skip this step and keep your games. The launcher finds `.lha` and `.adf` files in the folders `WHDLoad`, `ADF`, `Games`, `Demos` and `Programs` at the top of the stick. If the stick already has files called `thea1200_system`, such as `thea1200_system.uae` and `thea1200_system.vhd`, they are your own Workbench. Keep them: in step 3, copy everything except `thea1200_system.hdf` and `thea1200_system.uae`. The launcher then starts from **Media Access**, but not by itself at power-on.
+**Already have a stick with games that the THEA1200 can read?** Skip this step and keep your games. The launcher finds `.lha` and `.adf` files in the folders `WHDLoad`, `ADF`, `Games`, `Demos`, `Programs` and `Music` at the top of the stick. If the stick already has files called `thea1200_system`, such as `thea1200_system.uae` and `thea1200_system.vhd`, they are your own Workbench. Keep them: in step 3, copy everything except `thea1200_system.hdf` and `thea1200_system.uae`. The launcher then starts from **Media Access**, but not by itself at power-on.
 
 This gives you a clean stick that the THEA1200 can read. **It erases everything on the stick**, so copy anything you want to keep first.
 
@@ -120,7 +120,9 @@ Your saved games are only on the stick. To keep everything, copy these to your P
 
 ## Switching off
 
-Switch the THEA1200 off while you see the list of games, not during a game, and after the drive light has stopped flashing. The launcher closes a FAT32 stick by itself when nothing is being saved. Without that, Windows asks to scan and fix the stick the next time you plug it in. If it still asks, let it: that is safe.
+Press MENU or Esc, choose **Switch off** and press again to confirm. The launcher closes the stick and switches the THEA1200 off. Wait until the power light is off before you take the stick out. If it is still on after half a minute, use the power button.
+
+You can also use the power button straight away. Switch the THEA1200 off while you see the list of games, not during a game, and after the drive light has stopped flashing. The launcher closes a FAT32 stick by itself when nothing is being saved. Without that, Windows asks to scan and fix the stick the next time you plug it in. If it still asks, let it: that is safe.
 
 ## If it doesn't work
 

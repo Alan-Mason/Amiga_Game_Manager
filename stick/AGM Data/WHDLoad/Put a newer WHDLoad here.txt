@@ -1,6 +1,0 @@
-This folder is only for a newer WHDLoad. It is optional: without it, the launcher uses the WHDLoad from Retro Games' package.
-
-Download WHDLoad_usr.lha from https://whdload.de, open it with a program such as 7-Zip, and copy the file
-WHDLoad from its folder WHDLoad/C to here. The file has no extension. Don't put games here.
-
-To go back to the other WHDLoad, delete the file WHDLoad from this folder.

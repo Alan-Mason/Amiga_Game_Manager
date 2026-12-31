@@ -120,47 +120,9 @@ Save your work and close your programs first. Then use one of these:
 - **Without switching off:** hold the **HOME** button on the side of the THEA1200 for two seconds, and choose **Switch to Carousel mode**. Then open **Media Access** and choose **Amiga Game Manager**.
 - **By switching off and on:** if **Boot mode** is set to **Workbench mode**, the launcher starts by itself. Otherwise, open **Media Access** and choose **Amiga Game Manager**.
 
-## What's where
-
-| Folder | What it holds |
-| --- | --- |
-| `src/launcher` | The launcher itself: C, SDL2, runs on the THEA1200's Linux |
-| `src/starter` | The small Amiga program that copies the launcher to memory and starts it |
-| `src/linux` | The scripts that pause the THEA1200's menu and bring it back afterwards |
-| `stick` | Files that go on the stick as they are |
-| `build` | Build scripts |
-| `docs` | Pictures for these pages |
-| `releases` | The newest zip and Windows installer |
-| `tools/stick-manager` | Amiga Game Manager Companion, the program for Windows, Mac and Linux that copies games to the stick and fetches covers |
-| `third-party` | Source of BusyBox, which the launcher's scripts use |
-
-## Build it
-
-On Ubuntu 24.04:
-
-```sh
-sudo apt install gcc-arm-linux-gnueabihf gcc-m68k-linux-gnu python3 zip curl
-pip install amitools        # makes the Amiga disk images
-build/sysroot.sh            # once: fetches the ARM libraries
-build/build.sh              # makes releases/amiga-game-manager-<VERSION>.zip
-```
-
-## How it starts
-
-1. The THEA1200 starts a tiny Amiga disk, which copies the launcher to `/tmp` and asks Linux to run it.
-2. `run.sh` pauses the THEA1200's menu, waits for the emulator to end, and shows the launcher.
-3. For a WHDLoad game, the launcher writes an emulator configuration and a boot script. For a floppy game, it copies the disks to memory, so your `.adf` files never change; if the game saves on its disk, the saved copy goes to `AGM Data/Saved disks`. Then it starts the emulator.
-4. For a floppy game it picks the Kickstart from the tags in the name (`[KS1.2]`, `[KS2.0]`, `(AGA)`) or the disk's format; the game's settings override it. Games run fast by default (`cpu_speed=max` for WHDLoad, `floppy_speed=800` for floppies); the game's settings can switch it to normal speed.
-5. HOME leaves a game and makes the emulator write a snapshot (`-ssoe`). `-restore` resumes it, and saving copies it to `AGM Data/Saved games`.
-6. For the THEA1200's own Workbench, the launcher uses bind mounts to show the THEA1200 the stick without the launcher's `thea1200_system.*` starter. The THEA1200 then puts its Workbench in `AGM Data/Workbench`. The THEA1200 may show that folder without the mounts inside it, so it also gets real copies of the files that the launcher needs to start. The mounts are gone after a power-off.
-7. A WHDLoad program in `AGM Data/WHDLoad` on the stick is used instead of the 19.1 in Retro Games' package. It is not included here, because its licence doesn't say that it may be passed on.
-8. When you leave, the THEA1200's menu carries on.
-
-Nothing is written to the THEA1200 itself, only to its memory and the stick.
-
 ## Not included
 
-Games, Kickstart ROMs, AmigaOS and the WHDLoad package are not in this repo, and `.gitignore` keeps them out. Please don't add them.
+Games, Kickstart ROMs, AmigaOS and the WHDLoad package are not included.
 
 Other people's work used here is listed in [`stick/AGM Data/licences`](stick/AGM%20Data/licences). This is an unofficial project. It is not connected to Amiga Corporation, AmigaKit Ltd, Retro Games Ltd or LaunchBox. Amiga, A1200 and THEA1200 are trademarks of their owners.
 
@@ -170,7 +132,7 @@ Thank you to **Dimitri Hilverda**, whose work on [OMEGA Carousel](https://retros
 
 ## Take part
 
-Ideas, bug reports and changes are welcome. You can ask for help and share ideas in the [Facebook group](https://www.facebook.com/groups/amigagamemanager/). Problems and ideas are tracked as [issues](https://github.com/Alan-Mason/Amiga_Game_Manager/issues), so you can also add them there yourself. Changes come in as pull requests, and Alan-Mason looks at each one before it goes in. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Ideas and reports of games that work, or don't, are welcome. You can ask for help and share ideas in the [Facebook group](https://www.facebook.com/groups/amigagamemanager/). Problems and ideas are tracked as [issues](https://github.com/Alan-Mason/Amiga_Game_Manager/issues), so you can also add them there yourself. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support the project
 
@@ -178,4 +140,9 @@ Amiga Game Manager is free. If you're enjoying it, you can [buy me a coffee on K
 
 ## Licence
 
-Copyright (C) 2026 Alan-Mason. Both programs are free software under the [GNU GPL version 3](LICENSE): you may use, change and share them, but versions you share must stay open source under the same licence. They come with no warranty. The parts made by others keep their own licences.
+Copyright (C) 2026 Alan-Mason. Both programs are free to use, with no warranty.
+
+- **Amiga Game Manager up to 0.27 and the Companion up to 0.15** are free software under the [GNU GPL version 3](LICENSE-GPL-3.txt), and [their source](https://github.com/Alan-Mason/Amiga_Game_Manager/tree/v0.27) stays available.
+- **Newer versions** have [their own licence](LICENSE), and their source is not public. You may pass on complete, unchanged copies for free, but not sell them or share changed versions.
+
+The parts made by others keep their own licences, and the source of BusyBox is in [third-party/busybox](third-party/busybox).

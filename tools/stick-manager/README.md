@@ -68,33 +68,6 @@ From version 0.13 it has a window of its own, before that it opened in your brow
 
 More tips are in [`READ ME.txt`](READ%20ME.txt).
 
-## For developers
-
-One Go program. It serves its page (`ui/index.html`) to this computer only, on a random port and with a random key.
-
-- `names.go`: what file names mean. `diskPart` and `pretty` follow `disk_part` and `pretty` in the launcher, so change them together.
-- `scan.go`: finds the games and groups their disks as the launcher does (`add_disk`, `complete_sets`).
-- `covers.go`: covers, screenshots and details from the LaunchBox Games Database. `Get covers and details.cs` on the stick has the same matching, so change them together.
-- `details.go`: types, pictures and descriptions for the list, and the list remembered from last time.
-- `window_*.go`: the program's own window, with the web view that the system has: WebView2, WKWebView or WebKitGTK. No C compiler is needed, thanks to [go-webview2](https://github.com/wailsapp/go-webview2) and [purego](https://github.com/ebitengine/purego). Without a web view, the page opens in the browser.
-- `browse_*.go`: the folder window of Windows, macOS and Linux, else one in the page.
-- `linux/`: installs and removes the program on Linux.
-- `copy.go`: copies to the stick, never replacing a file.
-- `remove.go`: removes games from the stick. It first lists what would go, and deletes only that, after a yes.
-- `eject*.go`: ejects the stick, with Windows itself, `diskutil` on a Mac and `udisksctl` on Linux. It never forces it.
-- `prepare.go`: puts Amiga Game Manager and Retro Games' WHDLoad package on a new stick. The package is downloaded from Retro Games and never kept here. Its version, address and checksum are at the top of the file: change them when there is a newer one, also in `ui/index.html`.
-- `update.go`: looks for new versions and updates the program on the stick. It reads the numbers from `VERSION` and `tools/stick-manager/VERSION` at the tag of the newest release, so merge before you publish. It compares the zip with the checksum that GitHub gives.
-- `test/window.py`: opens the real window, copies and closes it. `.github/workflows/companion.yml` runs it on Windows, Macs and Linux for every pull request.
-- `setup.nsi`: the Windows installer, for the current user only.
-- `icon/`: the logo. `icon/make.sh` makes the icon files from the two drawings (the small one for 32 pixels and below).
-
-```sh
-go test .
-RCODESIGN=/path/to/rcodesign ./build.sh   # needs apple-codesign (cargo), nsis and genisoimage; makes everything in out/
-```
-
-The Mac app gets an ad hoc signature, not Apple's, so macOS asks before it opens it the first time.
-
 ## Licence
 
-Copyright (C) 2026 Alan-Mason. Free software under the [GNU GPL version 3](LICENSE.txt), with no warranty. This is an unofficial project, not connected to Amiga Corporation, Retro Games Ltd or LaunchBox. Amiga, A1200 and THEA1200 are trademarks of their owners.
+Copyright (C) 2026 Alan-Mason. Free to use, with no warranty: see the [licence](../../LICENSE). Versions up to 0.15 are free software under the [GNU GPL version 3](../../LICENSE-GPL-3.txt), and [their source](https://github.com/Alan-Mason/Amiga_Game_Manager/tree/v0.27) stays available. This is an unofficial project, not connected to Amiga Corporation, Retro Games Ltd or LaunchBox. Amiga, A1200 and THEA1200 are trademarks of their owners.

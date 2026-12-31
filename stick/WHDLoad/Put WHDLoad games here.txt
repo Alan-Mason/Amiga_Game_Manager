@@ -1,2 +1,0 @@
-Put WHDLoad games (.lha) here. Folders inside this one are fine.
-The game itself must be in the file. The files on whdload.de only install a game from its original disks.

@@ -1,6 +1,6 @@
 # Amiga Game Manager
 
-Play your own WHDLoad games (`.lha`) and floppy disk games (`.adf`) from a USB stick on the THEA1200, with covers, favourites and saved games. No Workbench needed, and nothing is installed on the THEA1200 itself.
+Play your own WHDLoad games (`.lha`), floppy disk games (`.adf`) and CD32 games (`.cue` or `.iso`) from a USB stick on the THEA1200, with covers, favourites and saved games. No Workbench needed, and nothing is installed on the THEA1200 itself.
 
 ![Amiga Game Manager with a game in the middle, its screenshots and description on the right, and the buttons at the bottom](docs/screen.jpg)
 
@@ -9,7 +9,7 @@ There are two programs here:
 | Program | Runs on | What it does |
 | --- | --- | --- |
 | **Amiga Game Manager** | THEA1200, from a USB stick | Shows your games and plays them. This page is about it. |
-| **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows, Mac and Linux | Optional. Prepares a new stick, finds the games on your computer, copies them to the stick and fetches covers, screenshots and descriptions. |
+| **[Amiga Game Manager Companion](tools/stick-manager/README.md)** | Windows, Mac and Linux | Optional. Prepares a new stick, finds the games on your computer, also those in hard disk files (`.hdf`), copies them to the stick and fetches covers, screenshots and descriptions. |
 
 ## Download
 
@@ -25,31 +25,36 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 **Questions, news and tips:** join the [Amiga Game Manager group on Facebook](https://www.facebook.com/groups/amigagamemanager/).
 
-> **Test version.** Playing, pausing, saving, changing disks and the settings for each game work on a real THEA1200 (firmware 1.0.5), with both WHDLoad and floppy games. Most games are untested.
+> **Test version.** Playing, pausing, saving, changing disks and the settings for each game work on a real THEA1200 (firmware 1.0.5), with WHDLoad, floppy and CD32 games. Most games are untested.
 
 ## Features
 
 **Games**
 - Plays WHDLoad games straight from their `.lha` files, without unpacking them.
 - Plays floppy games from `.adf` files, or `.zip` files with the `.adf` inside.
+- Plays CD32 games from a `.cue` with its files, or a single `.iso`, with their CD music. What a game saves in the CD32's own memory is kept for each game.
 - Shows a game on several disks as one game, puts the first four disks in the four drives, and changes disks with HOME + R.
 - Picks the Amiga and Kickstart for each floppy game: A500, A500 Plus or A1200. You can choose another one.
-- Settings for each game: speed, Amiga model, autofire, gamepad type, 50 or 60 Hz, scanlines and more. Fast mode also makes the floppy drives quicker and silent.
+- Many games that need special settings get them from the start, when the Companion copies them.
+- Settings for each game or for all games at once: speed, Amiga model, autofire, gamepad type, 50 or 60 Hz, scanlines and more. Fast mode also makes the floppy drives quicker and silent.
 - Never changes your `.adf` files. If a game saves on its disk, the saved copy is kept separately. A game that wants an empty disk to save on can get one.
 - Can use a newer WHDLoad than the one in Retro Games' package.
 
 **Saved games**
 - Press HOME to pause any game and go back to your games, and HOME again to carry on.
-- Four save slots for every game, WHDLoad or floppy, each with a small picture of where you were.
+- Four save slots for every game, each with a small picture of where you were.
 - A blue floppy mark shows which games have a save.
 - A pause mark shows which game is paused, and the bottom row names it: HOME or F6 resumes it.
 
 **Finding a game**
 - Search by any part of the name, with a keyboard or with letters on the screen.
 - Three layouts: carousel, tiles and list.
-- Tabs for all games, favourites, WHDLoad and ADF.
+- Tabs for all games, favourites, WHDLoad, ADF and CD32.
+- Your own name for a game, if you don't like the one it has.
+- Shows how long you have played each game.
 - A filter by type of game, such as puzzle, shooter or platform.
 - Separate groups for games, demos, music and programs, by the folder they are in, such as `WHDLoad/Demos` or `ADF/Music`.
+- Your own folders as groups too: games in folders such as `WHDLoad/Platform` and `ADF/Platform` are under **Platform** in the list **Type of game**.
 - Favourites, and jumping from letter to letter.
 - Covers, screenshots, release dates, makers and descriptions. A game without a cover gets a picture with its name.
 
@@ -79,7 +84,9 @@ Then follow the **[first installation guide](INSTALL.md)**. The links always giv
 
 ![Searching for TU, with the letters on the screen and the four games that fit](docs/search.jpg)
 
-**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model, a blank save disk and more), the controls (autofire, gamepad type, second gamepad or mouse) and the screen (50 or 60 Hz, whole picture, pixels, scanlines).
+**Settings for one game:** hold A or Enter on it. Three pages: the game (speed, Amiga model, a blank save disk and more), the controls (autofire, gamepad type, second gamepad or mouse) and the screen (50 or 60 Hz, whole picture, 4:3 shape, pixels, scanlines).
+
+**Settings for all games:** in the menu. Choose sharp pixels, scanlines, speed and more once, for every game. What you choose for one game wins.
 
 ![The settings of one game, with the pages Game, Controls and Screen](docs/settings.jpg)
 

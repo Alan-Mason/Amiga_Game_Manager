@@ -1,4 +1,4 @@
-AMIGA GAME MANAGER COMPANION 0.16 (test version)
+AMIGA GAME MANAGER COMPANION 0.17 (test version)
 Choose Amiga games from folders on your computer and copy them to the USB stick for Amiga Game Manager on THEA1200.
 
 START IT
@@ -17,7 +17,7 @@ START IT
   "sudo apt install libwebkit2gtk-4.1-0" on Ubuntu, Debian and Mint, or "sudo dnf install webkit2gtk4.1" on Fedora.
   It uses the internet only for covers, "Get game types and pictures", the pictures of a game you click,
   "Prepare this stick", "Update stick",
-  and to ask GitHub for the newest version when it starts. Untick "Look for new versions" on the left to turn that off.
+  and to ask GitHub for the newest version when it starts. Untick "Look for new versions" in Settings to turn that off.
 
 USE IT
   1. Choose stick: pick your USB stick.
@@ -30,9 +30,10 @@ USE IT
      picture to see it larger. "Get game types and pictures" fetches the
      LaunchBox Games Database for that, about 110 MB. Pictures are fetched when you click a game, and kept.
   4. Copy to stick. WHDLoad games go in the folder WHDLoad, floppy games in ADF, with all their disks.
+     CD32 games go in the folder CD, each in a folder of its own, with their music. From a .zip they are unpacked.
      From a folder named Demos, Music or Programs, they go to a folder with that name inside WHDLoad or ADF.
-     With "Get covers, screenshots and descriptions too" ticked, a cover, up to two screenshots, a date and a
-     description for those games follow.
+     A cover, up to two screenshots, a date and a description for those games follow, unless you turn that off in
+     Settings.
   5. Get covers: adds a cover, screenshots, date and description for every game on the stick without them, also for games
      that you put there yourself. They come from the LaunchBox Games Database. It uses the same download.
   6. Remove games: open the tab "On your stick", tick the games and choose "Remove from stick". It shows a list and asks
@@ -40,11 +41,32 @@ USE IT
   7. Eject stick: click this before you take the stick out, and wait until it says that you can. If it says the stick is
      still in use, close other programs and windows that show files on it. A USB hard disk may not get this button on
      Windows: eject it in Windows itself.
+  8. Your own name for a game: click the game, and choose "Give it your own name" on the right. The stick has to be in.
+     This list and Amiga Game Manager show, sort and search by that name. No file is renamed. "Use the normal name"
+     takes it away again. The names are on the stick, in AGM Data/my names.txt.
+
+SETTINGS
+  Choose Settings at the bottom left. Changes are saved straight away.
+  - Folder that opens first: where the window of Add folder starts.
+  - Check every file after copying: on, unless you turn it off. Copying is faster without it, but a bad stick isn't noticed.
+  - Give known games their best settings: on, unless you turn it off.
+  - Get covers, screenshots and descriptions: on, unless you turn it off.
+  - Look for new versions: on, unless you turn it off.
 
 GOOD TO KNOW
   - The list of games is remembered. When you start the program it shows at once, and your folders are checked for
     changes in the meantime.
   - Your game folders are only read. Copying never replaces or deletes anything on the stick.
+  - Every file is read back from the stick after copying and compared with the original. A file that differs is removed
+    again, and the program says so.
+  - If you stop while a CD32 game is being copied, the part of it that was copied is removed again.
+  - Some games need settings to work right, such as another Amiga model, one disk drive or extra memory. Those that are
+    known get them while they are copied, in AGM Data/Game settings. Settings that you chose yourself stay as they are.
+    Games that are on the stick already stay as they are. To give one its settings, remove it from the stick and copy it again.
+    Floppy games are recognised by what is on their first disk. Most of these settings come from OpenRetro's database
+    (openretro.org), which people made for another emulator, so not all of them were tried on a THEA1200.
+  - WHDLoad games get their settings from a list that comes with the WHDLoad package. If a game isn't in it, the program
+    puts the newest list on the stick, from its own page on GitHub, at most once a week.
   - "Remove from stick" deletes the games you ticked from the stick only, with their covers, screenshots and descriptions. The question
     says which games are in none of your folders, because the stick may then have your only copy. Games you saved with
     Amiga Game Manager stay, unless you tick the box to delete them too. What a WHDLoad game saved by itself always stays.
@@ -52,16 +74,25 @@ GOOD TO KNOW
   - When there is a newer Companion or a newer Amiga Game Manager, a line at the top says so. "Update stick" replaces
     only the program's own files in AGM Data, its start files, and READ ME.txt. Your own Workbench, games, covers, saves, favourites and settings stay.
     A newer Companion you install yourself, with the button "Download".
-  - The tabs WHDLoad and ADF show what you can copy. "On your stick" shows what is there already.
+  - The tabs WHDLoad, ADF and CD32 show what you can copy. "On your stick" shows what is there already.
     That compares file names and sizes, so a renamed file or another version counts as a different game.
     "Not in your folders": the game is on the stick, but in none of your folders.
-  - Finds .lha, .adf, and .zip with the .adf inside: what Amiga Game Manager can play.
+  - Finds .lha, .adf, and .zip with the .adf inside, and CD32 games: a .cue with the files it names, an .iso
+    alone, or a .zip with those inside. CDs for other machines, and for the CDTV, are left out.
+  - Finds the WHDLoad games in hard disk files (.hdf) too, such as those of AmigaVision and AGS. You choose the games,
+    and each goes to the stick as one .lha file. The hard disk file is never changed. Games in it that don't use WHDLoad
+    are left out.
+    The list marks them with HDF, and "Show only" and "Hide" on the left have a line for them. On the stick they are .lha
+    files like any other.
+  - "File missing": the .cue of a CD32 game names a file that isn't there. It could not start, so it isn't copied.
   - "Only the installer, the game isn't in it": a WHDLoad file that installs a game from its original disks, such as the
     ones on whdload.de. It can't start on the THEA1200, so "Tick all" leaves it out.
   - The filters go by the file names, such as "Game_v1.0_AGA_NTSC.lha" or "Game (1992)(Maker)(AGA)(De)[cr].zip".
     A game whose name says nothing about its language counts as English.
   - "Show only" with two ticks shows games with either. NTSC narrows that down further.
   - Hold the mouse over a filter or a game to see more about it.
+  - Drag the lines between the parts of the window to change their size, for example to see more of your folders.
+    Double-click a line for the normal size. The program remembers the sizes.
   - A disk that is missing from one version is taken from another version of the same game, as Amiga Game Manager does.
   - Close the window and the program stops. While it is copying it stays open and says so.
     In a browser, it stops by itself a minute after you close the page.

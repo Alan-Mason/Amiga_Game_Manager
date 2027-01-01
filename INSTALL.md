@@ -7,7 +7,7 @@ This guide sets up a USB stick with Amiga Game Manager, from an empty stick to y
 - A THEA1200. Amiga Game Manager has been tried on firmware 1.0.5. To see yours, look in **Options > Advanced options > System information**.
 - A USB stick. Use a spare one, because step 1 erases it.
 - A computer with Windows, macOS or Linux. Where they differ, there are steps for each. The Mac and Linux steps have not been tried yet.
-- Your own games. WHDLoad games are `.lha` files, and floppy games are `.adf` files. No games are included.
+- Your own games. WHDLoad games are `.lha` files, floppy games are `.adf` files, and CD32 games are a `.cue` with its files or an `.iso`. No games are included.
 
 ## 1. Format the stick
 
@@ -79,6 +79,8 @@ thea1200_system.uae
 
 - **WHDLoad games:** copy the `.lha` files into the folder `WHDLoad` at the top of the stick. Don't unpack them. The game itself must be in the file: the packages on whdload.de only install a game from its original disks.
 - **Floppy games:** copy `.adf` files, or `.zip` files with an `.adf` inside, into `ADF`.
+- **CD32 games:** make a folder `CD` at the top of the stick, and in it a folder for each game. Put the `.cue` there with all the files that belong to it (`.iso` or `.bin`, and often `.wav` music), or the `.iso` if there is no `.cue`. Unpack a `.zip` first. The Companion does all of that for you.
+- **Games in a hard disk file (`.hdf`)**, such as those of AmigaVision and AGS: the Companion can copy the WHDLoad games out of it. Amiga Game Manager doesn't play from the `.hdf` itself.
 
 You can use folders inside these. If a game has several disks, give them matching names, such as `Turrican (Disk 1 of 2).adf` and `Turrican (Disk 2 of 2).adf`, and they show as one game.
 
@@ -116,7 +118,7 @@ In the THEA1200's own menu, set **Options > Device options > Boot mode** to **Wo
 
 ## Before you format the stick again
 
-Your saved games are only on the stick. To keep everything, copy these to your PC first: `ADF`, `WHDLoad`, `Covers`, and from `AGM Data` the folders `Game settings`, `Saved games`, `Saved disks`, `WHDLoad` and `Workbench` and the file `my games.txt`. Some of them only exist once you've used them.
+Your saved games are only on the stick. To keep everything, copy these to your PC first: `ADF`, `WHDLoad`, `CD`, `Covers`, and from `AGM Data` the folders `Game settings`, `Saved games`, `Saved disks`, `WHDLoad` and `Workbench` and the files `my games.txt`, `my names.txt` and `playtime.txt`. Some of them only exist once you've used them.
 
 ## Switching off
 
@@ -129,9 +131,10 @@ You can also use the power button straight away. Switch the THEA1200 off while y
 - **The THEA1200 doesn't see the stick at all:** try the other USB port, then another stick, if you can one of a known brand. Some sticks work on a PC but not on the THEA1200. A stick can also lack a partition table, and formatting it in File Explorer doesn't add one.
 - **Amiga Game Manager isn't in Media Access:** check that `Amiga Game Manager.adf` is at the top of the stick and not inside another folder.
 - **The screen stays black, or the launcher doesn't start:** check that the files are at the top of the stick, as in step 3, that the folder `THEA1200` is there, and that no other USB stick or drive is plugged in.
-- **The launcher shows no games:** check that they are in `WHDLoad` or `ADF` at the top of the stick.
+- **The launcher shows no games:** check that they are in `WHDLoad`, `ADF` or `CD` at the top of the stick. CD32 games in a `.zip` have to be unpacked.
 - **"The file is only an installer":** the `.lha` file is a package that installs the game from its original disks, and the game itself isn't in it. You need a file with the installed game.
 - **A floppy game doesn't start:** choose it and hold **A** or **Enter** and try another Amiga model, or normal speed.
+- **A CD32 game doesn't start:** hold **A** or **Enter** on it and try the other speed, **Extra memory** or **Start without the CD**. If a disc's own menu asks you to hold a button, keep holding it until the game appears.
 - **Anything else:** `AGM Data/log.txt` on the stick says what happened. The log of the time before is in `AGM Data/log before.txt`. You can also ask in the [Facebook group](https://www.facebook.com/groups/amigagamemanager/).
 
 To stop using the launcher, set **Boot mode** back to **Carousel mode**, switch the THEA1200 off and take the stick out.

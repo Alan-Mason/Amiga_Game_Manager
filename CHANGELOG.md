@@ -4,6 +4,35 @@ What changed in each release, the newest first. The files are on the [releases p
 
 Amiga Game Manager, the program on the USB stick, and the Companion, the app for your computer, have their own version numbers.
 
+## [0.29](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.29) · 1 January 2027
+
+Amiga Game Manager 0.29, Companion 0.17
+
+### Fixed
+
+- The WHDLoad game MadTV starts at normal speed by itself ([#42](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/42)). In fast mode it stopped with an error. You can still choose another speed in its settings.
+- On some THEA1200s every game stopped right away with error 134 ([#35](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/35)). Amiga Game Manager now starts the emulator with the rights it needs. We could not see this error ourselves, so please say so in the issue if you still get it.
+
+### Added
+
+- CD32 games ([#21](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/21)). The Companion finds them as a `.cue` with its files, a single `.iso`, or a `.zip` with those inside, and puts each in a folder of its own in `CD` on the stick. The CD32's Kickstart comes with Retro Games' WHDLoad package. HOME, save slots and what games save themselves all work. Discs with several games that restart the CD32 to start one work too, but not with every game on them. Most CD32 games are untested.
+- The Companion copies WHDLoad games out of hard disk files (`.hdf`), such as those of AmigaVision and AGS ([#32](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/32)). Add the folder with the file, tick games, and each goes to the stick as one `.lha`. The hard disk file is never changed. Amiga Game Manager itself doesn't play from such a file yet.
+- Your own folders in `WHDLoad`, `ADF` and `CD` are groups in **Type of game** ([#63](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/63)), also folders within folders.
+- Give a game your own name ([#50](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/50)): on the THEA1200 hold A on the game and press X, or press F2 on the keyboard. In the Companion, click the game on the tab **On your stick**. Cover, star, settings and saved games stay.
+- See how long you have played each game ([#60](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/60)).
+- The Companion has a settings page ([#68](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/68)).
+- Games that need special settings get them from the start ([#67](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/67)). The Companion adds them while it copies: about 2,000 versions of floppy games, recognised by what is on their first disk, and a few CD32 games. Most come from [OpenRetro](https://openretro.org), and not all of them were tried on a THEA1200. The settings page of a game says when its settings come from this list, and what you choose yourself always wins.
+- WHDLoad games that are newer than the list in the WHDLoad package get the settings of the version before. The Companion can also put the newest list on the stick.
+- New settings for a game: **Disk drives** for floppy games that only work with one or two, and **Start without the CD** for CD32 games that stop before they begin.
+- Floppy games with NTSC in their name run at 60 Hz.
+- New setting **Shape**, on the page Screen: 4:3 shows games the way an old TV did ([#57](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/57)), for one game or for all. Games with a low picture no longer look wide and flat with it.
+- **Settings for all games** in the menu: choose sharp pixels, scanlines, speed, autofire and more once, and every game starts with them ([#56](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/56)). What you choose for one game wins. The line `normal *` in `my games.txt` still works, and moves there when you change something.
+
+### Changed
+
+- Drag the edges of the panels in the Companion to make them wider or narrower ([#69](https://github.com/Alan-Mason/Amiga_Game_Manager/issues/69)). It remembers the sizes.
+- The Companion shows how fast it copies and how long it still takes, and takes away a half copied CD32 game when you stop.
+
 ## [0.28](https://github.com/Alan-Mason/Amiga_Game_Manager/releases/tag/v0.28) · 31 December 2026
 
 Amiga Game Manager 0.28, Companion 0.16

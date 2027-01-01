@@ -12,11 +12,15 @@ You don't need it to play: you can also copy games to the stick by hand.
 
 ## Features
 
-- Finds WHDLoad games (`.lha`) and floppy games (`.adf`, or `.zip` with the `.adf` inside) in your folders and the folders inside them.
+- Finds WHDLoad games (`.lha`), floppy games (`.adf`, or `.zip` with the `.adf` inside) and CD32 games (`.cue` with its files, `.iso`, or `.zip` with those inside) in your folders and the folders inside them.
+- Finds the WHDLoad games in hard disk files (`.hdf`), such as those of AmigaVision and AGS, and copies the ones you tick as `.lha` files. The list marks them with HDF, and a filter shows or hides them. The hard disk file is never changed. Tried on a THEA1200 with games from AGS version 30; AmigaVision has not been tried yet.
+- Gives many games that need special settings the right ones while it copies them.
+- Gives a game on the stick your own name.
 - Copies the games you tick to the right folder on the stick, with all their disks. Demos, music and programs, by the name of the folder they come from, get a folder of their own there, which Amiga Game Manager shows as a group.
 - Adds a cover, release date, type and description for each copied game. **Get covers** does the same for games that were on the stick already.
 - Shows pictures and a description before you choose, from the LaunchBox Games Database.
 - Filters by type of game, AGA or older Amigas, CD32, CDTV, NTSC, language, year, number of disks and Kickstart. They go by what the file names say, and the types come from LaunchBox.
+- Drag the lines between the parts of the window to change their size. Double-click a line for the normal size.
 - Hides what you may not want, such as NTSC versions, games with missing disks, bad copies, demos and data disks.
 - **One version of each game** leaves out duplicates, and floppy games that you also have as WHDLoad.
 - Shows what is on the stick already, how much space is free and which games have no cover.
@@ -62,7 +66,15 @@ It helps to hear that it works, too.
 6. To remove games, open the tab **On your stick**, tick them and click **Remove from stick**.
 7. Click **Eject stick** before you take it out, and wait until it says that you can.
 
-The program uses the internet for covers, types, pictures and descriptions, and to ask GitHub for the newest version when it starts. Untick **Look for new versions** on the left to turn that off.
+The program uses the internet for covers, types, pictures and descriptions, for the newest list of WHDLoad game settings, and to ask GitHub for the newest version when it starts. Untick **Look for new versions** in the settings to turn that off.
+
+**Settings**, at the bottom left, has:
+
+- the folder that **Add folder** opens first
+- checking every file after copying (on)
+- giving known games their best settings (on). Most of them come from [OpenRetro](https://openretro.org), made for the emulator FS-UAE, and the newest list for WHDLoad games from [Amiberry-XML-Builder](https://github.com/HoraceAndTheSpider/Amiberry-XML-Builder)
+- getting covers, screenshots and descriptions for the games you copy (on)
+- looking for new versions (on)
 
 From version 0.13 it has a window of its own, before that it opened in your browser. It still does that on a system without a web view, such as some Linux desktops. To get the window there, install WebKitGTK (`libwebkit2gtk-4.1-0` on Ubuntu, Debian and Mint, `webkit2gtk4.1` on Fedora).
 
